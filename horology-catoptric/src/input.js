@@ -1,3 +1,5 @@
+const GAMEPLAY_ACTION_EVENTS = new Set(['interact', 'reflector:rotate']);
+
 const KEY_ACTION_MAP = new Map([
   ['Space', { event: 'interact', label: 'SPACE · Interact' }],
   ['Escape', { event: 'pause', label: 'ESC · Pause' }],
@@ -130,7 +132,15 @@ export function createInputManager({
     const mapping = KEY_ACTION_MAP.get(code);
     if (mapping) {
       lastSignal = mapping.label;
-      emit(mapping.event, { ...(mapping.payload ?? {}), code });
+      const actionPayload = { ...(mapping.payload ?? {}), code };
+      emit(mapping.event, actionPayload);
+      if (GAMEPLAY_ACTION_EVENTS.has(mapping.event)) {
+        emit('gameplay:action', {
+          type: mapping.event,
+          source: 'keyboard',
+          ...actionPayload,
+        });
+      }
     } else {
       lastSignal = code;
     }
@@ -182,6 +192,7 @@ export function createInputManager({
 
     emit('reflector:select', { x, y });
     emit('interact', { source: 'mouse', x, y });
+    emit('gameplay:action', { type: 'reflector:select', source: 'mouse', x, y });
     emitFeedback();
   }
 

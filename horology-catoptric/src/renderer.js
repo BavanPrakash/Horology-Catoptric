@@ -1,5 +1,6 @@
 import { THEME } from './config.js';
 import { computeGearAngle, createDecorativeGears, drawGear } from './gears.js';
+import { getGravityState } from './gravity.js';
 import { createSunSource, traceSunbeam } from './light.js';
 import { applyReceiverIllumination, createReceiver } from './receivers.js';
 import { createReflector } from './reflectors.js';
@@ -697,9 +698,136 @@ function drawReceiver(ctx, receiver, timeSeconds) {
   ctx.restore();
 }
 
+function drawGravityIndicator(ctx, scene, state, gravityFeedback) {
+  const gravity = gravityFeedback ?? getGravityState(state);
+  const { cx, cy, innerRadius } = scene;
+  const dialX = cx - innerRadius * 0.56;
+  const dialY = cy + innerRadius * 0.04;
+  const dialR = Math.max(24, innerRadius * 0.14);
+
+  let rotationFlash = 0;
+  if (
+    gravityFeedback?.lastRotationAtMs !== null &&
+    gravityFeedback?.lastRotationAtMs !== undefined &&
+    typeof gravityFeedback.nowMs === 'number'
+  ) {
+    const ageMs = gravityFeedback.nowMs - gravityFeedback.lastRotationAtMs;
+    if (ageMs >= 0 && ageMs < 650) {
+      rotationFlash = 1 - ageMs / 650;
+    }
+  }
+
+  ctx.save();
+
+  // Subtle pocketwatch chamber pulse when gravity rotates
+  if (rotationFlash > 0) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerRadius - 3, 0, Math.PI * 2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = `rgba(255, 217, 112, ${(rotationFlash * 0.55).toFixed(3)})`;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(dialX, dialY, dialR + (1 - rotationFlash) * 18, 0, Math.PI * 2);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = `rgba(255, 217, 112, ${(rotationFlash * 0.85).toFixed(3)})`;
+    ctx.stroke();
+  }
+
+  // Sub-dial brass housing
+  ctx.beginPath();
+  ctx.arc(dialX, dialY, dialR, 0, Math.PI * 2);
+  ctx.fillStyle = THEME.cavityDeep;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = rotationFlash > 0 ? THEME.goldenSunlight : THEME.antiqueBrass;
+  ctx.stroke();
+
+  // Cardinal tick pips (DOWN, LEFT, UP, RIGHT)
+  const cardinals = [
+    { x: 0, y: 1, active: gravity.direction === 0 },
+    { x: -1, y: 0, active: gravity.direction === 1 },
+    { x: 0, y: -1, active: gravity.direction === 2 },
+    { x: 1, y: 0, active: gravity.direction === 3 },
+  ];
+  for (const dir of cardinals) {
+    ctx.beginPath();
+    ctx.arc(
+      dialX + dir.x * (dialR - 5),
+      dialY + dir.y * (dialR - 5),
+      dir.active ? 2.6 : 1.5,
+      0,
+      Math.PI * 2
+    );
+    ctx.fillStyle = dir.active ? THEME.goldenSunlight : THEME.agedBronze;
+    ctx.fill();
+  }
+
+  // Gravity direction compass needle
+  const vx = gravity.vector.x;
+  const vy = gravity.vector.y;
+  const tipX = dialX + vx * (dialR * 0.68);
+  const tipY = dialY + vy * (dialR * 0.68);
+  const tailX = dialX - vx * (dialR * 0.32);
+  const tailY = dialY - vy * (dialR * 0.32);
+  const perpX = -vy * 4.5;
+  const perpY = vx * 4.5;
+
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(dialX + perpX, dialY + perpY);
+  ctx.lineTo(tailX, tailY);
+  ctx.lineTo(dialX - perpX, dialY - perpY);
+  ctx.closePath();
+  ctx.fillStyle = THEME.goldenSunlight;
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = THEME.darkBronze;
+  ctx.stroke();
+
+  // Center jewel pivot
+  ctx.beginPath();
+  ctx.arc(dialX, dialY, 3.2, 0, Math.PI * 2);
+  ctx.fillStyle = THEME.rubyJewel;
+  ctx.fill();
+
+  // Action pip arc (5 pips) below sub-dial
+  const pipCount = gravity.threshold ?? 5;
+  const pipY = dialY + dialR + 12;
+  const pipSpacing = 9;
+  const pipStartX = dialX - ((pipCount - 1) * pipSpacing) / 2;
+  for (let i = 0; i < pipCount; i += 1) {
+    const lit = i < gravity.cycleActions;
+    ctx.beginPath();
+    ctx.arc(pipStartX + i * pipSpacing, pipY, 2.7, 0, Math.PI * 2);
+    ctx.fillStyle = lit ? THEME.goldenSunlight : '#241d15';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = lit ? THEME.sunlightCore : THEME.agedBronze;
+    ctx.stroke();
+  }
+
+  // Gravity & action counter text
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = THEME.goldenSunlight;
+  ctx.font = '600 10px Georgia, serif';
+  ctx.fillText(`GRAVITY ${gravity.name}`, dialX, pipY + 13);
+
+  ctx.fillStyle = THEME.ivoryText;
+  ctx.font = '10px Georgia, serif';
+  ctx.fillText(
+    `${gravity.cycleActions}/${gravity.threshold}`,
+    dialX,
+    pipY + 25
+  );
+
+  ctx.restore();
+}
+
 /**
  * Renders the full steampunk pocketwatch environment, sunbeam reflection paths,
- * reflectors, solar receivers, and optional non-gameplay input feedback.
+ * reflectors, solar receivers, gravity compass indicator, and input feedback.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} width
@@ -708,6 +836,7 @@ function drawReceiver(ctx, receiver, timeSeconds) {
  * @param {number} [timeSeconds=0]
  * @param {ReturnType<typeof createScene>} [scene]
  * @param {object | null} [inputFeedback=null]
+ * @param {object | null} [gravityFeedback=null]
  */
 export function renderEnvironment(
   ctx,
@@ -716,7 +845,8 @@ export function renderEnvironment(
   state,
   timeSeconds = 0,
   scene = createScene(width, height),
-  inputFeedback = null
+  inputFeedback = null,
+  gravityFeedback = null
 ) {
   drawWorkshopBackdrop(ctx, width, height);
   drawPocketwatchCasing(ctx, scene);
@@ -763,6 +893,7 @@ export function renderEnvironment(
   }
 
   drawDialInscription(ctx, scene, state);
+  drawGravityIndicator(ctx, scene, state, gravityFeedback);
   drawInputFeedback(ctx, inputFeedback);
 
   return trace;

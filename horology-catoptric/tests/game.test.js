@@ -278,4 +278,21 @@ describe('pocketwatch environment renderer', () => {
     assert.ok(trace.reflectionCount >= 2, 'expected beam to reflect across optical mirrors');
     assert.ok(trace.illuminatedReceiverIds.length >= 1, 'expected solar receiver illumination');
   });
+
+  it('displays gravity direction and action counter (X/5) on the Canvas', () => {
+    const canvas = createMockCanvas({ width: 960, height: 600 });
+    const scene = createScene(960, 600);
+    const state = createInitialState();
+    state.actions = 3;
+    state.gravityDirection = 0;
+
+    renderEnvironment(canvas._ctx, 960, 600, state, 0.5, scene);
+
+    const texts = canvas._calls
+      .filter(([name]) => name === 'fillText')
+      .map(([, text]) => String(text));
+
+    assert.ok(texts.some((t) => t.includes('DOWN')), 'expected gravity direction DOWN on canvas');
+    assert.ok(texts.some((t) => t.includes('3/5')), 'expected action counter 3/5 on canvas');
+  });
 });

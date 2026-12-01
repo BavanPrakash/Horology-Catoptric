@@ -1,4 +1,9 @@
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './src/config.js';
+import {
+  getGravityState,
+  registerSuccessfulAction,
+  resetGravityState,
+} from './src/gravity.js';
 import { createInputManager } from './src/input.js';
 import { createScene, renderEnvironment } from './src/renderer.js';
 import { createInitialState } from './src/state.js';
@@ -32,10 +37,12 @@ export function initGame(canvas, options = {}) {
   const state = createInitialState();
   const scene = createScene(canvas.width, canvas.height);
   const enableInput = options.enableInput ?? true;
+  const now = options.now ?? (() => Date.now());
   const input = enableInput
     ? createInputManager({
         target: options.target ?? globalThis.window,
         canvas,
+        now,
       })
     : null;
 
@@ -43,12 +50,84 @@ export function initGame(canvas, options = {}) {
   let running = false;
   let startTimeMs = null;
   let lastTrace = null;
+  let lastRotationAtMs = null;
+  const stateListeners = new Set();
+
+  function notifyStateChange() {
+    const gravity = getGravityState(state);
+    for (const listener of [...stateListeners]) {
+      listener(state, gravity);
+    }
+  }
+
+  function isActionValid(action) {
+    if (action === false || action?.valid === false) {
+      return false;
+    }
+    if (typeof options.validateAction === 'function' && !options.validateAction(action, state, scene)) {
+      return false;
+    }
+    if (action?.source === 'mouse' && typeof action.x === 'number' && typeof action.y === 'number') {
+      const dist = Math.hypot(action.x - scene.cx, action.y - scene.cy);
+      if (dist > scene.innerRadius) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function performAction(action = { type: 'interact', valid: true }) {
+    const valid = isActionValid(action);
+    const result = registerSuccessfulAction(state, {
+      valid,
+      type: action?.type ?? 'action',
+    });
+    if (result.rotated) {
+      lastRotationAtMs = now();
+    }
+    if (result.accepted) {
+      notifyStateChange();
+    }
+    return result;
+  }
+
+  const inputUnsubscribers = [];
+  if (input) {
+    inputUnsubscribers.push(
+      input.on('gameplay:action', (action) => performAction(action)),
+      input.on('pause', () => {
+        state.status = state.status === 'playing' ? 'paused' : 'playing';
+        notifyStateChange();
+      }),
+      input.on('restart', () => {
+        resetGravityState(state);
+        state.status = 'playing';
+        lastRotationAtMs = null;
+        notifyStateChange();
+      })
+    );
+  }
 
   function render(timeSeconds = 0) {
+    const nowMs = now();
     const feedback = input
-      ? { ...input.getFeedbackState(), nowMs: Date.now() }
+      ? { ...input.getFeedbackState(), nowMs }
       : null;
-    lastTrace = renderEnvironment(ctx, canvas.width, canvas.height, state, timeSeconds, scene, feedback);
+    const gravityFeedback = {
+      ...getGravityState(state),
+      lastRotationAtMs,
+      nowMs,
+    };
+    lastTrace = renderEnvironment(
+      ctx,
+      canvas.width,
+      canvas.height,
+      state,
+      timeSeconds,
+      scene,
+      feedback,
+      gravityFeedback
+    );
     return lastTrace;
   }
 
@@ -87,7 +166,20 @@ export function initGame(canvas, options = {}) {
 
   function destroy(caf = globalThis.cancelAnimationFrame) {
     stop(caf);
+    for (const unsub of inputUnsubscribers) {
+      unsub();
+    }
+    inputUnsubscribers.length = 0;
+    stateListeners.clear();
     input?.destroy();
+  }
+
+  function onStateChange(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    stateListeners.add(listener);
+    return () => stateListeners.delete(listener);
   }
 
   const initialTrace = render(0);
@@ -99,6 +191,9 @@ export function initGame(canvas, options = {}) {
     scene,
     input,
     getLastTrace: () => lastTrace ?? initialTrace,
+    getGravityState: () => getGravityState(state),
+    performAction,
+    onStateChange,
     render,
     start,
     stop,
@@ -138,6 +233,31 @@ function bindInputUiFeedback(input) {
   return input.on('feedback', syncUi);
 }
 
+function bindGravityHudFeedback(game) {
+  const actionsEl = document.getElementById('hud-actions');
+  const gravityEl = document.getElementById('hud-gravity');
+  const rotationsEl = document.getElementById('hud-rotations');
+  const statusEl = document.getElementById('hud-status');
+
+  const syncHud = (state, gravity) => {
+    if (actionsEl) {
+      actionsEl.textContent = `${gravity.cycleActions}/${gravity.threshold} (${gravity.totalActions})`;
+    }
+    if (gravityEl) {
+      gravityEl.textContent = `${gravity.angleDegrees}° · ${gravity.name}`;
+    }
+    if (rotationsEl) {
+      rotationsEl.textContent = String(gravity.rotationCount);
+    }
+    if (statusEl) {
+      statusEl.textContent = state.status;
+    }
+  };
+
+  syncHud(game.state, game.getGravityState());
+  return game.onStateChange(syncHud);
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -146,6 +266,7 @@ function bootstrapBrowserGame() {
 
   const game = initGame(canvas);
   const unsubscribeUi = bindInputUiFeedback(game.input);
+  const unsubscribeHud = bindGravityHudFeedback(game);
   const trace = game.getLastTrace?.();
   const receiverSlots = [...document.querySelectorAll('.hud-reserved-slots .receiver-slot')];
   if (trace && receiverSlots.length > 0) {
@@ -158,6 +279,7 @@ function bootstrapBrowserGame() {
 
   const cleanup = () => {
     unsubscribeUi();
+    unsubscribeHud();
     game.destroy();
   };
 
