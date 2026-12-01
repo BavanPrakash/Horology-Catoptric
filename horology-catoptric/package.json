@@ -1,0 +1,17 @@
+{
+  "name": "horology-catoptric",
+  "version": "0.1.0",
+  "description": "Horology Catoptric - A 2D mechanical optical puzzle platformer set inside an antique pocketwatch.",
+  "type": "module",
+  "main": "game.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "game",
+    "html5-canvas",
+    "puzzle-platformer",
+    "steampunk"
+  ],
+  "license": "ISC"
+}

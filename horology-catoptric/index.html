@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Horology Catoptric</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="watch-chamber">
+    <header class="watch-header">
+      <h1 class="watch-title">Horology Catoptric</h1>
+      <p class="watch-subtitle">Antique Pocketwatch Optical Puzzle Platformer</p>
+    </header>
+
+    <section class="watch-bezel" aria-label="Game Viewport">
+      <canvas id="game-canvas" width="960" height="600">
+        Your browser does not support the HTML5 Canvas element.
+      </canvas>
+    </section>
+
+    <footer class="watch-hud" aria-label="Mechanism Status">
+      <span class="hud-plate">Level: <strong id="hud-level">1</strong></span>
+      <span class="hud-plate">Actions: <strong id="hud-actions">0</strong></span>
+      <span class="hud-plate">Gravity: <strong id="hud-gravity">0°</strong></span>
+      <span class="hud-plate">Status: <strong id="hud-status">playing</strong></span>
+    </footer>
+  </main>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
