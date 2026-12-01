@@ -263,4 +263,19 @@ describe('pocketwatch environment renderer', () => {
       renderEnvironment(canvas._ctx, 800, 500, state, 2.5, scene);
     });
   });
+
+  it('traces and renders sunbeam paths, reflectors, reflection points, and illuminated receivers', () => {
+    const canvas = createMockCanvas({ width: 960, height: 600 });
+    const scene = createScene(960, 600);
+    const state = createInitialState();
+
+    assert.ok(scene.opticalDemo, 'expected scene.opticalDemo for Phase 4 optical showcase');
+    assert.ok(scene.opticalDemo.reflectors.length >= 2);
+    assert.ok(scene.opticalDemo.receivers.length >= 1);
+
+    const trace = renderEnvironment(canvas._ctx, 960, 600, state, 0.5, scene);
+    assert.ok(trace, 'expected renderEnvironment to return optical trace result');
+    assert.ok(trace.reflectionCount >= 2, 'expected beam to reflect across optical mirrors');
+    assert.ok(trace.illuminatedReceiverIds.length >= 1, 'expected solar receiver illumination');
+  });
 });

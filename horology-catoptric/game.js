@@ -42,12 +42,14 @@ export function initGame(canvas, options = {}) {
   let rafId = null;
   let running = false;
   let startTimeMs = null;
+  let lastTrace = null;
 
   function render(timeSeconds = 0) {
     const feedback = input
       ? { ...input.getFeedbackState(), nowMs: Date.now() }
       : null;
-    renderEnvironment(ctx, canvas.width, canvas.height, state, timeSeconds, scene, feedback);
+    lastTrace = renderEnvironment(ctx, canvas.width, canvas.height, state, timeSeconds, scene, feedback);
+    return lastTrace;
   }
 
   function start(raf = globalThis.requestAnimationFrame) {
@@ -88,9 +90,20 @@ export function initGame(canvas, options = {}) {
     input?.destroy();
   }
 
-  render(0);
+  const initialTrace = render(0);
 
-  return { canvas, ctx, state, scene, input, render, start, stop, destroy };
+  return {
+    canvas,
+    ctx,
+    state,
+    scene,
+    input,
+    getLastTrace: () => lastTrace ?? initialTrace,
+    render,
+    start,
+    stop,
+    destroy,
+  };
 }
 
 function bindInputUiFeedback(input) {
@@ -133,6 +146,14 @@ function bootstrapBrowserGame() {
 
   const game = initGame(canvas);
   const unsubscribeUi = bindInputUiFeedback(game.input);
+  const trace = game.getLastTrace?.();
+  const receiverSlots = [...document.querySelectorAll('.hud-reserved-slots .receiver-slot')];
+  if (trace && receiverSlots.length > 0) {
+    const hitCount = trace.illuminatedReceiverIds.length;
+    receiverSlots.forEach((slot, idx) => {
+      slot.classList.toggle('is-illuminated', idx < hitCount);
+    });
+  }
   game.start();
 
   const cleanup = () => {

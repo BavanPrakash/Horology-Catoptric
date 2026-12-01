@@ -1,5 +1,8 @@
 import { THEME } from './config.js';
 import { computeGearAngle, createDecorativeGears, drawGear } from './gears.js';
+import { createSunSource, traceSunbeam } from './light.js';
+import { applyReceiverIllumination, createReceiver } from './receivers.js';
+import { createReflector } from './reflectors.js';
 
 const ROMAN_CARDINALS = [
   { label: 'XII', angle: -Math.PI / 2 },
@@ -31,6 +34,45 @@ export function createScene(width, height) {
     phase: idx * 0.9,
   }));
 
+  const opticalDemo = {
+    sunSource: createSunSource({
+      x: sunX,
+      y: sunY,
+      direction: { x: 1, y: 0 },
+      maxLength: innerRadius * 4.5,
+      maxReflections: 8,
+      intensity: 0.95,
+    }),
+    reflectors: [
+      createReflector({
+        id: 'chamber-mirror-ne',
+        x: cx + innerRadius * 0.42,
+        y: sunY,
+        angle: Math.PI / 4,
+        length: innerRadius * 0.28,
+        thickness: 9,
+        reflectivity: 0.94,
+      }),
+      createReflector({
+        id: 'chamber-mirror-se',
+        x: cx + innerRadius * 0.42,
+        y: cy + innerRadius * 0.42,
+        angle: -Math.PI / 4,
+        length: innerRadius * 0.28,
+        thickness: 9,
+        reflectivity: 0.94,
+      }),
+    ],
+    receivers: [
+      createReceiver({
+        id: 'chamber-receiver-sw',
+        x: cx - innerRadius * 0.36,
+        y: cy + innerRadius * 0.42,
+        radius: Math.max(14, innerRadius * 0.095),
+      }),
+    ],
+  };
+
   return {
     width,
     height,
@@ -42,6 +84,7 @@ export function createScene(width, height) {
     sunY,
     gears: createDecorativeGears(cx, cy, innerRadius),
     motes,
+    opticalDemo,
   };
 }
 
@@ -286,25 +329,6 @@ function drawDecorativeOpticalRing(ctx, cx, cy, innerRadius, timeSeconds) {
   ctx.strokeStyle = THEME.antiqueBrass;
   ctx.stroke();
 
-  // Static decorative parabolic reflector cradle motif (no physics)
-  const mirrorX = cx + innerRadius * 0.38;
-  const mirrorY = cy + innerRadius * 0.14;
-  ctx.save();
-  ctx.translate(mirrorX, mirrorY);
-  ctx.rotate(-Math.PI * 0.24);
-  ctx.beginPath();
-  ctx.arc(0, 0, innerRadius * 0.14, -Math.PI * 0.42, Math.PI * 0.42);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = THEME.brightBrass;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(2, 0, innerRadius * 0.125, -Math.PI * 0.38, Math.PI * 0.38);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = THEME.sunlightCore;
-  ctx.stroke();
-  ctx.restore();
-
   ctx.restore();
 }
 
@@ -528,9 +552,154 @@ function drawInputFeedback(ctx, inputFeedback) {
   ctx.restore();
 }
 
+function drawSunbeamTrace(ctx, trace, timeSeconds) {
+  if (!trace || !Array.isArray(trace.segments) || trace.segments.length === 0) {
+    return;
+  }
+
+  const shimmer = 0.92 + 0.08 * Math.sin(timeSeconds * 4);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (const segment of trace.segments) {
+    const strength = Math.max(0.15, (segment.intensity ?? 1) * shimmer);
+
+    // Outer golden bloom
+    ctx.beginPath();
+    ctx.moveTo(segment.start.x, segment.start.y);
+    ctx.lineTo(segment.end.x, segment.end.y);
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = `rgba(255, 217, 112, ${(0.2 * strength).toFixed(3)})`;
+    ctx.stroke();
+
+    // Mid sunlight beam
+    ctx.beginPath();
+    ctx.moveTo(segment.start.x, segment.start.y);
+    ctx.lineTo(segment.end.x, segment.end.y);
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = `rgba(255, 224, 130, ${(0.62 * strength).toFixed(3)})`;
+    ctx.stroke();
+
+    // Crisp hot core
+    ctx.beginPath();
+    ctx.moveTo(segment.start.x, segment.start.y);
+    ctx.lineTo(segment.end.x, segment.end.y);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = `rgba(255, 248, 216, ${(0.95 * strength).toFixed(3)})`;
+    ctx.stroke();
+  }
+
+  // Reflection points
+  for (const point of trace.reflectionPoints) {
+    const glow = ctx.createRadialGradient(point.x, point.y, 1, point.x, point.y, 14);
+    glow.addColorStop(0, 'rgba(255, 248, 216, 0.95)');
+    glow.addColorStop(0.4, 'rgba(255, 217, 112, 0.55)');
+    glow.addColorStop(1, 'rgba(255, 217, 112, 0)');
+
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 14, 0, Math.PI * 2);
+    ctx.fillStyle = glow;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.sunlightCore;
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawReflector(ctx, reflector) {
+  if (!reflector || !reflector.active) {
+    return;
+  }
+
+  const half = reflector.length / 2;
+  const thickness = reflector.thickness ?? 8;
+
+  ctx.save();
+  ctx.translate(reflector.x, reflector.y);
+  ctx.rotate(reflector.angle);
+
+  // Bronze backing cradle
+  ctx.fillStyle = THEME.agedBronze;
+  ctx.fillRect(-half, -thickness / 2, reflector.length, thickness);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = THEME.darkBronze;
+  ctx.strokeRect(-half, -thickness / 2, reflector.length, thickness);
+
+  // Polished reflective silver-gold mirror face
+  ctx.beginPath();
+  ctx.moveTo(-half + 2, 0);
+  ctx.lineTo(half - 2, 0);
+  ctx.lineWidth = 2.6;
+  ctx.strokeStyle = THEME.sunlightCore;
+  ctx.stroke();
+
+  // Brass end caps / pivot studs
+  drawScrew(ctx, -half + 3, 0, 3.2);
+  drawScrew(ctx, half - 3, 0, 3.2);
+
+  ctx.restore();
+}
+
+function drawReceiver(ctx, receiver, timeSeconds) {
+  if (!receiver || !receiver.active) {
+    return;
+  }
+
+  const { x, y, radius, illuminated } = receiver;
+  const pulse = illuminated ? 0.92 + 0.08 * Math.sin(timeSeconds * 3.5) : 1;
+
+  ctx.save();
+
+  if (illuminated) {
+    const haloRadius = radius * 1.9 * pulse;
+    const halo = ctx.createRadialGradient(x, y, radius * 0.3, x, y, haloRadius);
+    halo.addColorStop(0, 'rgba(255, 244, 194, 0.72)');
+    halo.addColorStop(0.45, 'rgba(255, 217, 112, 0.32)');
+    halo.addColorStop(1, 'rgba(255, 217, 112, 0)');
+    ctx.beginPath();
+    ctx.arc(x, y, haloRadius, 0, Math.PI * 2);
+    ctx.fillStyle = halo;
+    ctx.fill();
+  }
+
+  // Outer brass receiver housing
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = illuminated ? THEME.agedBronze : THEME.darkBronze;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = illuminated ? THEME.goldenSunlight : THEME.antiqueBrass;
+  ctx.stroke();
+
+  // Inner optical collector core
+  const innerR = radius * 0.64;
+  ctx.beginPath();
+  ctx.arc(x, y, innerR, 0, Math.PI * 2);
+  if (illuminated) {
+    const coreGrad = ctx.createRadialGradient(x, y, 1, x, y, innerR);
+    coreGrad.addColorStop(0, THEME.sunlightCore);
+    coreGrad.addColorStop(0.65, THEME.goldenSunlight);
+    coreGrad.addColorStop(1, THEME.antiqueBrass);
+    ctx.fillStyle = coreGrad;
+  } else {
+    ctx.fillStyle = '#201a14';
+  }
+  ctx.fill();
+  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = THEME.brightBrass;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 /**
- * Renders the full Phase 2 steampunk pocketwatch environment onto a 2D canvas,
- * plus optional non-gameplay input cursor/click feedback.
+ * Renders the full steampunk pocketwatch environment, sunbeam reflection paths,
+ * reflectors, solar receivers, and optional non-gameplay input feedback.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} width
@@ -557,7 +726,44 @@ export function renderEnvironment(
   }
 
   drawMechanicalComponents(ctx, scene, timeSeconds);
+
+  const activeReflectors = state?.reflectors?.length
+    ? state.reflectors
+    : scene.opticalDemo.reflectors;
+  const activeReceivers = state?.receivers?.length
+    ? state.receivers
+    : scene.opticalDemo.receivers;
+  const sunSource = state?.sunSource ?? scene.opticalDemo.sunSource;
+
+  const trace = traceSunbeam({
+    origin: { x: sunSource.x, y: sunSource.y },
+    direction: sunSource.direction,
+    maxLength: sunSource.maxLength,
+    maxReflections: sunSource.maxReflections,
+    intensity: sunSource.intensity,
+    reflectors: activeReflectors,
+    receivers: activeReceivers,
+    chamberBounds: {
+      cx: scene.cx,
+      cy: scene.cy,
+      radius: scene.innerRadius,
+    },
+  });
+
+  applyReceiverIllumination(activeReceivers, trace.illuminatedReceiverIds);
+
   drawSunlightSource(ctx, scene, timeSeconds);
+  drawSunbeamTrace(ctx, trace, timeSeconds);
+
+  for (const reflector of activeReflectors) {
+    drawReflector(ctx, reflector);
+  }
+  for (const receiver of activeReceivers) {
+    drawReceiver(ctx, receiver, timeSeconds);
+  }
+
   drawDialInscription(ctx, scene, state);
   drawInputFeedback(ctx, inputFeedback);
+
+  return trace;
 }
