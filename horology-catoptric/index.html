@@ -7,25 +7,86 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main class="watch-chamber">
+  <div class="workshop-shell">
     <header class="watch-header">
-      <h1 class="watch-title">Horology Catoptric</h1>
+      <div class="header-ornament" aria-hidden="true">
+        <span class="ornament-line"></span>
+        <span class="ornament-diamond"></span>
+        <span class="ornament-line"></span>
+      </div>
+      <h1 class="watch-title">HOROLOGY CATOPTRIC</h1>
       <p class="watch-subtitle">Antique Pocketwatch Optical Puzzle Platformer</p>
     </header>
 
-    <section class="watch-bezel" aria-label="Game Viewport">
-      <canvas id="game-canvas" width="960" height="600">
-        Your browser does not support the HTML5 Canvas element.
-      </canvas>
-    </section>
+    <main class="watch-stage">
+      <section class="canvas-viewport" aria-label="Pocketwatch Mechanism Canvas">
+        <div class="watch-bezel">
+          <span class="bezel-rivet rivet-tl" aria-hidden="true"></span>
+          <span class="bezel-rivet rivet-tr" aria-hidden="true"></span>
+          <span class="bezel-rivet rivet-bl" aria-hidden="true"></span>
+          <span class="bezel-rivet rivet-br" aria-hidden="true"></span>
+          <canvas id="game-canvas" width="960" height="600">
+            Your browser does not support the HTML5 Canvas element.
+          </canvas>
+        </div>
+      </section>
 
-    <footer class="watch-hud" aria-label="Mechanism Status">
-      <span class="hud-plate">Level: <strong id="hud-level">1</strong></span>
-      <span class="hud-plate">Actions: <strong id="hud-actions">0</strong></span>
-      <span class="hud-plate">Gravity: <strong id="hud-gravity">0°</strong></span>
-      <span class="hud-plate">Status: <strong id="hud-status">playing</strong></span>
+      <aside class="hud-panel" aria-label="Horological Telemetry (Reserved for Gameplay HUD)">
+        <div class="hud-panel-header">
+          <span class="hud-heading">Mechanism Telemetry</span>
+          <span class="hud-badge">Phase II</span>
+        </div>
+
+        <dl class="hud-metrics">
+          <div class="hud-plate">
+            <dt>Chamber Level</dt>
+            <dd id="hud-level">1</dd>
+          </div>
+          <div class="hud-plate">
+            <dt>Player Actions</dt>
+            <dd id="hud-actions">0</dd>
+          </div>
+          <div class="hud-plate">
+            <dt>Gravity Vector</dt>
+            <dd id="hud-gravity">0°</dd>
+          </div>
+          <div class="hud-plate">
+            <dt>Mechanism State</dt>
+            <dd id="hud-status">playing</dd>
+          </div>
+        </dl>
+
+        <div class="hud-reserved">
+          <p class="hud-reserved-title">Optical Receivers</p>
+          <div class="hud-reserved-slots" aria-hidden="true">
+            <span class="receiver-slot"></span>
+            <span class="receiver-slot"></span>
+            <span class="receiver-slot"></span>
+          </div>
+          <p class="hud-reserved-note">Reserved for future level objectives &amp; solar relays.</p>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="controls-bar" aria-label="Controls and Help">
+      <div class="control-item">
+        <kbd>A</kbd><kbd>D</kbd>
+        <span>Traverse Chamber</span>
+      </div>
+      <div class="control-item">
+        <kbd>W</kbd> / <kbd>Space</kbd>
+        <span>Jump</span>
+      </div>
+      <div class="control-item">
+        <kbd>Q</kbd><kbd>E</kbd>
+        <span>Tilt Reflectors</span>
+      </div>
+      <div class="control-item">
+        <kbd>R</kbd>
+        <span>Reset Mechanism</span>
+      </div>
     </footer>
-  </main>
+  </div>
 
   <script type="module" src="./game.js"></script>
 </body>

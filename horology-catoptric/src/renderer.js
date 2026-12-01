@@ -1,0 +1,506 @@
+import { THEME } from './config.js';
+import { computeGearAngle, createDecorativeGears, drawGear } from './gears.js';
+
+const ROMAN_CARDINALS = [
+  { label: 'XII', angle: -Math.PI / 2 },
+  { label: 'III', angle: 0 },
+  { label: 'VI', angle: Math.PI / 2 },
+  { label: 'IX', angle: Math.PI },
+];
+
+/**
+ * Builds deterministic scene geometry for the pocketwatch environment.
+ *
+ * @param {number} width
+ * @param {number} height
+ * @returns {object}
+ */
+export function createScene(width, height) {
+  const cx = width / 2;
+  const cy = height * 0.54;
+  const outerRadius = Math.min(width, height) * 0.41;
+  const innerRadius = outerRadius * 0.85;
+  const sunX = cx - innerRadius * 0.52;
+  const sunY = cy - innerRadius * 0.48;
+
+  const motes = Array.from({ length: 14 }, (_, idx) => ({
+    baseOffsetX: ((idx * 37) % 100) / 100,
+    baseOffsetY: ((idx * 61) % 100) / 100,
+    radius: 1.1 + (idx % 3) * 0.65,
+    speed: 0.25 + (idx % 5) * 0.08,
+    phase: idx * 0.9,
+  }));
+
+  return {
+    width,
+    height,
+    cx,
+    cy,
+    outerRadius,
+    innerRadius,
+    sunX,
+    sunY,
+    gears: createDecorativeGears(cx, cy, innerRadius),
+    motes,
+  };
+}
+
+function drawWorkshopBackdrop(ctx, width, height) {
+  const bgGrad = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.48,
+    40,
+    width * 0.5,
+    height * 0.5,
+    Math.max(width, height) * 0.72
+  );
+  bgGrad.addColorStop(0, '#222026');
+  bgGrad.addColorStop(0.55, THEME.charcoalBg);
+  bgGrad.addColorStop(1, '#09090b');
+
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle horological drafting crosshairs behind the watch
+  ctx.save();
+  ctx.strokeStyle = 'rgba(200, 155, 60, 0.08)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 8]);
+  ctx.beginPath();
+  ctx.moveTo(0, height * 0.54);
+  ctx.lineTo(width, height * 0.54);
+  ctx.moveTo(width * 0.5, 0);
+  ctx.lineTo(width * 0.5, height);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Brass corner brackets and rivets
+  const inset = 18;
+  const arm = 26;
+  const corners = [
+    [inset, inset, 1, 1],
+    [width - inset, inset, -1, 1],
+    [inset, height - inset, 1, -1],
+    [width - inset, height - inset, -1, -1],
+  ];
+
+  ctx.strokeStyle = THEME.agedBronze;
+  ctx.lineWidth = 2;
+  for (const [x, y, sx, sy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(x + sx * arm, y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x, y + sy * arm);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x + sx * 8, y + sy * 8, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.antiqueBrass;
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPocketwatchCrown(ctx, cx, topY, outerRadius) {
+  const neckW = outerRadius * 0.14;
+  const neckH = outerRadius * 0.11;
+  const crownW = outerRadius * 0.2;
+  const crownH = outerRadius * 0.08;
+  const bowRadius = outerRadius * 0.14;
+
+  ctx.save();
+
+  // Hanging bow ring
+  ctx.beginPath();
+  ctx.arc(cx, topY - neckH - crownH * 0.7, bowRadius, Math.PI * 0.15, Math.PI * 0.85, true);
+  ctx.lineWidth = Math.max(4, outerRadius * 0.028);
+  ctx.strokeStyle = THEME.antiqueBrass;
+  ctx.stroke();
+
+  // Pendant stem
+  const stemGrad = ctx.createLinearGradient(cx - neckW / 2, 0, cx + neckW / 2, 0);
+  stemGrad.addColorStop(0, THEME.darkBronze);
+  stemGrad.addColorStop(0.5, THEME.brightBrass);
+  stemGrad.addColorStop(1, THEME.agedBronze);
+  ctx.fillStyle = stemGrad;
+  ctx.fillRect(cx - neckW / 2, topY - neckH, neckW, neckH + 4);
+
+  // Knurled winding crown
+  ctx.fillStyle = stemGrad;
+  ctx.fillRect(cx - crownW / 2, topY - neckH - crownH, crownW, crownH);
+  ctx.strokeStyle = THEME.darkBronze;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(cx - crownW / 2, topY - neckH - crownH, crownW, crownH);
+
+  ctx.restore();
+}
+
+function drawPocketwatchCasing(ctx, scene) {
+  const { cx, cy, outerRadius, innerRadius } = scene;
+  drawPocketwatchCrown(ctx, cx, cy - outerRadius, outerRadius);
+
+  ctx.save();
+
+  // Drop shadow behind pocketwatch
+  ctx.beginPath();
+  ctx.arc(cx, cy + 8, outerRadius + 6, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.fill();
+
+  // Outer brass bezel
+  const bezelGrad = ctx.createLinearGradient(
+    cx - outerRadius,
+    cy - outerRadius,
+    cx + outerRadius,
+    cy + outerRadius
+  );
+  bezelGrad.addColorStop(0, THEME.brightBrass);
+  bezelGrad.addColorStop(0.35, THEME.antiqueBrass);
+  bezelGrad.addColorStop(0.75, THEME.agedBronze);
+  bezelGrad.addColorStop(1, THEME.darkBronze);
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerRadius, 0, Math.PI * 2);
+  ctx.fillStyle = bezelGrad;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = THEME.darkBronze;
+  ctx.stroke();
+
+  // Inner chapter ring step
+  const chapterRadius = outerRadius * 0.93;
+  ctx.beginPath();
+  ctx.arc(cx, cy, chapterRadius, 0, Math.PI * 2);
+  ctx.fillStyle = THEME.interiorPanel;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = THEME.brightBrass;
+  ctx.stroke();
+
+  // Minute and hour chapter tick marks
+  for (let i = 0; i < 60; i += 1) {
+    const angle = (i * Math.PI * 2) / 60 - Math.PI / 2;
+    const isMajor = i % 5 === 0;
+    const rStart = chapterRadius - (isMajor ? 11 : 6);
+    const rEnd = chapterRadius - 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(angle) * rStart, cy + Math.sin(angle) * rStart);
+    ctx.lineTo(cx + Math.cos(angle) * rEnd, cy + Math.sin(angle) * rEnd);
+    ctx.lineWidth = isMajor ? 2 : 1;
+    ctx.strokeStyle = isMajor ? THEME.brightBrass : THEME.agedBronze;
+    ctx.stroke();
+  }
+
+  // Roman numeral cardinal markers
+  ctx.fillStyle = THEME.ivoryText;
+  ctx.font = `600 ${Math.round(outerRadius * 0.068)}px Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const numeralR = (chapterRadius + innerRadius) * 0.49;
+  for (const item of ROMAN_CARDINALS) {
+    ctx.fillText(
+      item.label,
+      cx + Math.cos(item.angle) * numeralR,
+      cy + Math.sin(item.angle) * numeralR
+    );
+  }
+
+  // Inner chamber cavity
+  const cavityGrad = ctx.createRadialGradient(cx, cy - 20, 20, cx, cy, innerRadius);
+  cavityGrad.addColorStop(0, '#1e1c22');
+  cavityGrad.addColorStop(0.75, THEME.cavityDeep);
+  cavityGrad.addColorStop(1, '#080709');
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerRadius, 0, Math.PI * 2);
+  ctx.fillStyle = cavityGrad;
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = THEME.antiqueBrass;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawScrew(ctx, x, y, radius = 3.5) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = THEME.brightBrass;
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = THEME.darkBronze;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(x - radius * 0.65, y - radius * 0.25);
+  ctx.lineTo(x + radius * 0.65, y + radius * 0.25);
+  ctx.stroke();
+}
+
+function drawDecorativeSpiralCoil(ctx, x, y, maxRadius, turns, timeSeconds) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin(timeSeconds * 1.4) * 0.08);
+  ctx.beginPath();
+  const steps = turns * 28;
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const angle = t * turns * Math.PI * 2;
+    const r = 3 + t * (maxRadius - 3);
+    const px = Math.cos(angle) * r;
+    const py = Math.sin(angle) * r;
+    if (i === 0) {
+      ctx.moveTo(px, py);
+    } else {
+      ctx.lineTo(px, py);
+    }
+  }
+  ctx.strokeStyle = THEME.copperAccent;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDecorativeOpticalRing(ctx, cx, cy, innerRadius, timeSeconds) {
+  ctx.save();
+
+  // Concentric brass calibration ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerRadius * 0.68, 0, Math.PI * 2);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(200, 155, 60, 0.28)';
+  ctx.stroke();
+
+  // Inner optical sighting reticle ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerRadius * 0.34, 0, Math.PI * 2);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(230, 194, 110, 0.35)';
+  ctx.stroke();
+
+  // Slowly drifting outer calibration vernier arc (purely decorative)
+  const sweepStart = timeSeconds * 0.12;
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerRadius * 0.72, sweepStart, sweepStart + Math.PI * 0.35);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = THEME.antiqueBrass;
+  ctx.stroke();
+
+  // Static decorative parabolic reflector cradle motif (no physics)
+  const mirrorX = cx + innerRadius * 0.38;
+  const mirrorY = cy + innerRadius * 0.14;
+  ctx.save();
+  ctx.translate(mirrorX, mirrorY);
+  ctx.rotate(-Math.PI * 0.24);
+  ctx.beginPath();
+  ctx.arc(0, 0, innerRadius * 0.14, -Math.PI * 0.42, Math.PI * 0.42);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = THEME.brightBrass;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(2, 0, innerRadius * 0.125, -Math.PI * 0.38, Math.PI * 0.38);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = THEME.sunlightCore;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+function drawMechanicalComponents(ctx, scene, timeSeconds) {
+  const { cx, cy, innerRadius } = scene;
+
+  ctx.save();
+
+  // Lower-right decorative balance wheel & spiral hairspring
+  const wheelX = cx + innerRadius * 0.18;
+  const wheelY = cy + innerRadius * 0.46;
+  const wheelR = innerRadius * 0.17;
+  const osc = Math.sin(timeSeconds * 2.1) * 0.22;
+
+  ctx.save();
+  ctx.translate(wheelX, wheelY);
+  ctx.rotate(osc);
+  ctx.beginPath();
+  ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = THEME.brightBrass;
+  ctx.stroke();
+
+  for (let i = 0; i < 3; i += 1) {
+    const a = (i * Math.PI * 2) / 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * wheelR, Math.sin(a) * wheelR);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = THEME.antiqueBrass;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  drawDecorativeSpiralCoil(ctx, wheelX, wheelY, wheelR * 0.62, 4, timeSeconds);
+
+  // Brass horological bridge plate spanning the balance wheel hub
+  ctx.beginPath();
+  ctx.moveTo(wheelX - wheelR * 1.1, wheelY + wheelR * 0.2);
+  ctx.quadraticCurveTo(wheelX, wheelY - wheelR * 0.35, wheelX + wheelR * 1.05, wheelY - wheelR * 0.05);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = THEME.agedBronze;
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = THEME.antiqueBrass;
+  ctx.stroke();
+
+  drawScrew(ctx, wheelX - wheelR * 0.95, wheelY + wheelR * 0.16, 3.2);
+  drawScrew(ctx, wheelX + wheelR * 0.9, wheelY - wheelR * 0.06, 3.2);
+
+  // Ruby jewel bearing at balance wheel center
+  ctx.beginPath();
+  ctx.arc(wheelX, wheelY, 4.5, 0, Math.PI * 2);
+  ctx.fillStyle = THEME.rubyJewel;
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = THEME.brightBrass;
+  ctx.stroke();
+
+  // Upper decorative brass anchor bridge
+  ctx.beginPath();
+  ctx.moveTo(cx - innerRadius * 0.24, cy - innerRadius * 0.62);
+  ctx.quadraticCurveTo(cx, cy - innerRadius * 0.74, cx + innerRadius * 0.28, cy - innerRadius * 0.58);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = THEME.darkBronze;
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = THEME.antiqueBrass;
+  ctx.stroke();
+
+  drawScrew(ctx, cx - innerRadius * 0.2, cy - innerRadius * 0.63, 3.2);
+  drawScrew(ctx, cx + innerRadius * 0.24, cy - innerRadius * 0.59, 3.2);
+
+  drawDecorativeOpticalRing(ctx, cx, cy, innerRadius, timeSeconds);
+
+  ctx.restore();
+}
+
+function drawSunlightSource(ctx, scene, timeSeconds) {
+  const { sunX, sunY, cx, cy, innerRadius, motes } = scene;
+  const pulse = 0.92 + 0.08 * Math.sin(timeSeconds * 1.6);
+
+  ctx.save();
+
+  // Soft golden ambient glow cone into the watch chamber
+  const glowRadius = innerRadius * 0.92 * pulse;
+  const ambientGrad = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, glowRadius);
+  ambientGrad.addColorStop(0, 'rgba(255, 244, 194, 0.55)');
+  ambientGrad.addColorStop(0.18, 'rgba(255, 217, 112, 0.24)');
+  ambientGrad.addColorStop(0.55, 'rgba(255, 217, 112, 0.07)');
+  ambientGrad.addColorStop(1, 'rgba(255, 217, 112, 0)');
+
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, glowRadius, 0, Math.PI * 2);
+  ctx.fillStyle = ambientGrad;
+  ctx.fill();
+
+  // Subtle volumetric light wash directed toward center dial (visual ambiance only)
+  const washGrad = ctx.createLinearGradient(sunX, sunY, cx + 60, cy + 60);
+  washGrad.addColorStop(0, 'rgba(255, 217, 112, 0.16)');
+  washGrad.addColorStop(1, 'rgba(255, 217, 112, 0)');
+  ctx.beginPath();
+  ctx.moveTo(sunX - 10, sunY + 12);
+  ctx.lineTo(sunX + 14, sunY - 10);
+  ctx.lineTo(cx + innerRadius * 0.55, cy + innerRadius * 0.22);
+  ctx.lineTo(cx + innerRadius * 0.18, cy + innerRadius * 0.55);
+  ctx.closePath();
+  ctx.fillStyle = washGrad;
+  ctx.fill();
+
+  // Brass solar oculus frame
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 17, 0, Math.PI * 2);
+  ctx.fillStyle = THEME.agedBronze;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = THEME.brightBrass;
+  ctx.stroke();
+
+  // Glowing golden sunlight aperture core
+  const coreGrad = ctx.createRadialGradient(sunX, sunY, 1, sunX, sunY, 13 * pulse);
+  coreGrad.addColorStop(0, THEME.sunlightCore);
+  coreGrad.addColorStop(0.55, THEME.goldenSunlight);
+  coreGrad.addColorStop(1, 'rgba(200, 155, 60, 0.2)');
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 13, 0, Math.PI * 2);
+  ctx.fillStyle = coreGrad;
+  ctx.fill();
+
+  // Drifting golden dust motes in the sunlight
+  for (const mote of motes) {
+    const mx = sunX + (mote.baseOffsetX - 0.15) * innerRadius * 0.95 + Math.sin(timeSeconds * mote.speed + mote.phase) * 8;
+    const my = sunY + (mote.baseOffsetY - 0.1) * innerRadius * 0.85 + Math.cos(timeSeconds * mote.speed + mote.phase) * 6;
+    const alpha = 0.25 + 0.25 * Math.sin(timeSeconds * 1.3 + mote.phase);
+    ctx.beginPath();
+    ctx.arc(mx, my, mote.radius, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255, 232, 158, ${alpha.toFixed(3)})`;
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawDialInscription(ctx, scene, state) {
+  const { cx, cy, innerRadius } = scene;
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Engraved nameplate backing inside the watch dial
+  const plateW = innerRadius * 0.98;
+  const plateH = 38;
+  const plateX = cx - plateW / 2;
+  const plateY = cy - plateH / 2 - innerRadius * 0.04;
+
+  ctx.fillStyle = 'rgba(13, 12, 15, 0.72)';
+  ctx.fillRect(plateX, plateY, plateW, plateH);
+  ctx.strokeStyle = 'rgba(200, 155, 60, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(plateX, plateY, plateW, plateH);
+
+  ctx.fillStyle = THEME.goldenSunlight;
+  ctx.font = `600 ${Math.round(innerRadius * 0.095)}px Georgia, serif`;
+  ctx.fillText('HOROLOGY CATOPTRIC', cx, plateY + 14);
+
+  ctx.fillStyle = THEME.mutedIvory;
+  ctx.font = `${Math.round(innerRadius * 0.055)}px Georgia, serif`;
+  ctx.fillText(
+    `LEVEL ${state.currentLevel}  •  CHAMBER STANDBY`,
+    cx,
+    plateY + 29
+  );
+
+  ctx.restore();
+}
+
+/**
+ * Renders the full Phase 2 steampunk pocketwatch environment onto a 2D canvas.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} width
+ * @param {number} height
+ * @param {object} state
+ * @param {number} [timeSeconds=0]
+ * @param {ReturnType<typeof createScene>} [scene]
+ */
+export function renderEnvironment(ctx, width, height, state, timeSeconds = 0, scene = createScene(width, height)) {
+  drawWorkshopBackdrop(ctx, width, height);
+  drawPocketwatchCasing(ctx, scene);
+
+  for (const gear of scene.gears) {
+    drawGear(ctx, gear, computeGearAngle(gear, timeSeconds));
+  }
+
+  drawMechanicalComponents(ctx, scene, timeSeconds);
+  drawSunlightSource(ctx, scene, timeSeconds);
+  drawDialInscription(ctx, scene, state);
+}

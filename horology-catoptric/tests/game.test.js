@@ -1,9 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState, initGame } from '../game.js';
+import { computeGearAngle, createDecorativeGears } from '../src/gears.js';
+import { createScene, renderEnvironment } from '../src/renderer.js';
 
 function createMockCanvas({ width = 0, height = 0, hasContext = true } = {}) {
   const calls = [];
+  const gradientStub = { addColorStop: () => {} };
   const ctx = hasContext
     ? {
         fillStyle: '',
@@ -12,14 +15,34 @@ function createMockCanvas({ width = 0, height = 0, hasContext = true } = {}) {
         font: '',
         textAlign: '',
         textBaseline: '',
+        globalAlpha: 1,
+        shadowColor: '',
+        shadowBlur: 0,
         fillRect: (...args) => calls.push(['fillRect', ...args]),
+        strokeRect: (...args) => calls.push(['strokeRect', ...args]),
         beginPath: () => calls.push(['beginPath']),
+        closePath: () => calls.push(['closePath']),
+        moveTo: (...args) => calls.push(['moveTo', ...args]),
+        lineTo: (...args) => calls.push(['lineTo', ...args]),
+        quadraticCurveTo: (...args) => calls.push(['quadraticCurveTo', ...args]),
         arc: (...args) => calls.push(['arc', ...args]),
+        ellipse: (...args) => calls.push(['ellipse', ...args]),
         stroke: () => calls.push(['stroke']),
         fill: () => calls.push(['fill']),
         fillText: (...args) => calls.push(['fillText', ...args]),
+        setLineDash: (...args) => calls.push(['setLineDash', ...args]),
+        translate: (...args) => calls.push(['translate', ...args]),
+        rotate: (...args) => calls.push(['rotate', ...args]),
         save: () => calls.push(['save']),
         restore: () => calls.push(['restore']),
+        createRadialGradient: (...args) => {
+          calls.push(['createRadialGradient', ...args]);
+          return gradientStub;
+        },
+        createLinearGradient: (...args) => {
+          calls.push(['createLinearGradient', ...args]);
+          return gradientStub;
+        },
       }
     : null;
 
@@ -90,5 +113,108 @@ describe('initGame', () => {
   it('throws when canvas is missing or 2D context is unavailable', () => {
     assert.throws(() => initGame(null), /canvas/i);
     assert.throws(() => initGame(createMockCanvas({ hasContext: false })), /2d/i);
+  });
+
+  it('exposes render, start, and stop controls using requestAnimationFrame', () => {
+    const canvas = createMockCanvas();
+    const game = initGame(canvas);
+
+    assert.equal(typeof game.render, 'function');
+    assert.equal(typeof game.start, 'function');
+    assert.equal(typeof game.stop, 'function');
+
+    const scheduled = [];
+    const cancelled = [];
+    const mockRaf = (cb) => {
+      scheduled.push(cb);
+      return scheduled.length;
+    };
+    const mockCaf = (id) => {
+      cancelled.push(id);
+    };
+
+    const initialCalls = canvas._calls.length;
+    game.start(mockRaf, mockCaf);
+    assert.equal(scheduled.length, 1);
+
+    // Simulate one animation frame at 1000ms
+    scheduled[0](1000);
+    assert.ok(canvas._calls.length > initialCalls, 'expected animation tick to render a frame');
+    assert.equal(scheduled.length, 2, 'expected next frame to be scheduled');
+
+    game.stop(mockCaf);
+    assert.deepStrictEqual(cancelled, [2]);
+  });
+});
+
+describe('decorative gears', () => {
+  it('creates multiple pocketwatch gears with valid geometric descriptors', () => {
+    const gears = createDecorativeGears(480, 300, 220);
+
+    assert.ok(Array.isArray(gears), 'expected an array of gears');
+    assert.ok(gears.length >= 4, 'expected at least 4 decorative gears');
+
+    for (const gear of gears) {
+      assert.equal(typeof gear.x, 'number');
+      assert.equal(typeof gear.y, 'number');
+      assert.ok(gear.radius > 0);
+      assert.ok(Number.isInteger(gear.teeth) && gear.teeth >= 8);
+      assert.equal(typeof gear.speed, 'number');
+      assert.ok(gear.speed !== 0);
+    }
+  });
+
+  it('computes deterministic rotation angles from gear speed and elapsed time', () => {
+    const gear = { speed: 0.5, phase: Math.PI / 4 };
+    const angleAtZero = computeGearAngle(gear, 0);
+    const angleAtTwo = computeGearAngle(gear, 2);
+
+    assert.ok(Math.abs(angleAtZero - Math.PI / 4) < 1e-9);
+    assert.ok(Math.abs(angleAtTwo - (Math.PI / 4 + 1)) < 1e-9);
+  });
+});
+
+describe('pocketwatch environment renderer', () => {
+  it('creates a scene descriptor with watch geometry, gears, and dust motes', () => {
+    const scene = createScene(960, 600);
+
+    assert.equal(typeof scene.cx, 'number');
+    assert.equal(typeof scene.cy, 'number');
+    assert.ok(scene.outerRadius > scene.innerRadius);
+    assert.ok(scene.innerRadius > 0);
+    assert.ok(Array.isArray(scene.gears) && scene.gears.length >= 4);
+    assert.ok(Array.isArray(scene.motes) && scene.motes.length >= 6);
+  });
+
+  it('renders pocketwatch casing, gears, sunlight glow, and title onto 2D context', () => {
+    const canvas = createMockCanvas({ width: 960, height: 600 });
+    const scene = createScene(960, 600);
+    const state = createInitialState();
+
+    renderEnvironment(canvas._ctx, 960, 600, state, 1.25, scene);
+
+    const methodCounts = canvas._calls.reduce((acc, [name]) => {
+      acc[name] = (acc[name] || 0) + 1;
+      return acc;
+    }, {});
+
+    assert.ok((methodCounts.fillRect || 0) >= 1, 'expected backdrop fillRect');
+    assert.ok((methodCounts.arc || 0) >= 10, 'expected concentric rings, gears, and glow arcs');
+    assert.ok((methodCounts.createRadialGradient || 0) >= 2, 'expected sunlight and chamber gradients');
+    assert.ok(
+      canvas._calls.some(([name, text]) => name === 'fillText' && String(text).includes('HOROLOGY CATOPTRIC')),
+      'expected HOROLOGY CATOPTRIC title inscription on canvas'
+    );
+  });
+
+  it('renders cleanly across animation timestamps and custom canvas dimensions', () => {
+    const canvas = createMockCanvas({ width: 800, height: 500 });
+    const scene = createScene(800, 500);
+    const state = createInitialState();
+
+    assert.doesNotThrow(() => {
+      renderEnvironment(canvas._ctx, 800, 500, state, 0, scene);
+      renderEnvironment(canvas._ctx, 800, 500, state, 2.5, scene);
+    });
   });
 });

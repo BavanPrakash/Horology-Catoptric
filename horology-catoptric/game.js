@@ -1,62 +1,23 @@
-import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH, THEME } from './src/config.js';
+import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './src/config.js';
+import { createScene, renderEnvironment } from './src/renderer.js';
 import { createInitialState } from './src/state.js';
 
 export { createInitialState };
 
 /**
- * Renders a minimal Phase 1 pocketwatch interior backdrop onto the canvas.
- *
- * @param {CanvasRenderingContext2D} ctx
- * @param {number} width
- * @param {number} height
- * @param {ReturnType<typeof createInitialState>} state
- */
-function renderFoundationFrame(ctx, width, height, state) {
-  ctx.save();
-
-  ctx.fillStyle = THEME.interiorDark;
-  ctx.fillRect(0, 0, width, height);
-
-  const centerX = width / 2;
-  const centerY = height / 2;
-  const bezelRadius = Math.min(width, height) * 0.42;
-
-  ctx.beginPath();
-  ctx.arc(centerX, centerY, bezelRadius, 0, Math.PI * 2);
-  ctx.fillStyle = THEME.interiorPanel;
-  ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = THEME.antiqueBrass;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(centerX, centerY, bezelRadius - 14, 0, Math.PI * 2);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = THEME.agedBronze;
-  ctx.stroke();
-
-  ctx.fillStyle = THEME.goldenSunlight;
-  ctx.font = '600 28px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('HOROLOGY CATOPTRIC', centerX, centerY - 16);
-
-  ctx.fillStyle = THEME.ivoryText;
-  ctx.font = '15px Georgia, serif';
-  ctx.fillText(
-    `Level ${state.currentLevel}  •  Status: ${state.status}  •  Phase 1 Foundation`,
-    centerX,
-    centerY + 20
-  );
-
-  ctx.restore();
-}
-
-/**
- * Initializes the HTML5 Canvas and creates the initial game state.
+ * Initializes the HTML5 Canvas, creates the initial game state,
+ * builds the pocketwatch scene, and prepares the animation loop.
  *
  * @param {HTMLCanvasElement} canvas
- * @returns {{ canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, state: ReturnType<typeof createInitialState> }}
+ * @returns {{
+ *   canvas: HTMLCanvasElement,
+ *   ctx: CanvasRenderingContext2D,
+ *   state: ReturnType<typeof createInitialState>,
+ *   scene: ReturnType<typeof createScene>,
+ *   render: (timeSeconds?: number) => void,
+ *   start: (raf?: typeof requestAnimationFrame) => void,
+ *   stop: (caf?: typeof cancelAnimationFrame) => void
+ * }}
  */
 export function initGame(canvas) {
   if (!canvas || typeof canvas.getContext !== 'function') {
@@ -76,9 +37,52 @@ export function initGame(canvas) {
   }
 
   const state = createInitialState();
-  renderFoundationFrame(ctx, canvas.width, canvas.height, state);
+  const scene = createScene(canvas.width, canvas.height);
 
-  return { canvas, ctx, state };
+  let rafId = null;
+  let running = false;
+  let startTimeMs = null;
+
+  function render(timeSeconds = 0) {
+    renderEnvironment(ctx, canvas.width, canvas.height, state, timeSeconds, scene);
+  }
+
+  function start(raf = globalThis.requestAnimationFrame) {
+    if (running || typeof raf !== 'function') {
+      return;
+    }
+
+    running = true;
+    startTimeMs = null;
+
+    const tick = (timestampMs) => {
+      if (!running) {
+        return;
+      }
+      if (startTimeMs === null) {
+        startTimeMs = timestampMs;
+      }
+      const elapsedSeconds = (timestampMs - startTimeMs) / 1000;
+      render(elapsedSeconds);
+      if (running) {
+        rafId = raf(tick);
+      }
+    };
+
+    rafId = raf(tick);
+  }
+
+  function stop(caf = globalThis.cancelAnimationFrame) {
+    running = false;
+    if (rafId !== null && typeof caf === 'function') {
+      caf(rafId);
+    }
+    rafId = null;
+  }
+
+  render(0);
+
+  return { canvas, ctx, state, scene, render, start, stop };
 }
 
 function bootstrapBrowserGame() {
@@ -88,6 +92,8 @@ function bootstrapBrowserGame() {
   }
 
   const game = initGame(canvas);
+  game.start();
+
   if (typeof window !== 'undefined') {
     window.__HOROLOGY_GAME__ = game;
   }
