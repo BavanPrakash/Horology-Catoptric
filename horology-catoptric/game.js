@@ -5,6 +5,7 @@ import {
   resetGravityState,
 } from './src/gravity.js';
 import { createInputManager } from './src/input.js';
+import { createLevelManager } from './src/levels/index.js';
 import { createScene, renderEnvironment } from './src/renderer.js';
 import { createInitialState } from './src/state.js';
 
@@ -35,6 +36,9 @@ export function initGame(canvas, options = {}) {
   }
 
   const state = createInitialState();
+  const levelManager = createLevelManager();
+  levelManager.loadLevel(options.levelId ?? 1);
+
   const scene = createScene(canvas.width, canvas.height);
   const enableInput = options.enableInput ?? true;
   const now = options.now ?? (() => Date.now());
@@ -56,8 +60,18 @@ export function initGame(canvas, options = {}) {
   function notifyStateChange() {
     const gravity = getGravityState(state);
     for (const listener of [...stateListeners]) {
-      listener(state, gravity);
+      listener(state, gravity, levelManager.getActiveLevel());
     }
+  }
+
+  function resetLevel() {
+    const freshLevel = levelManager.resetActiveLevel();
+    resetGravityState(state);
+    state.status = 'playing';
+    lastRotationAtMs = null;
+    notifyStateChange();
+    render(0);
+    return freshLevel;
   }
 
   function isActionValid(action) {
@@ -100,10 +114,7 @@ export function initGame(canvas, options = {}) {
         notifyStateChange();
       }),
       input.on('restart', () => {
-        resetGravityState(state);
-        state.status = 'playing';
-        lastRotationAtMs = null;
-        notifyStateChange();
+        resetLevel();
       })
     );
   }
@@ -126,7 +137,8 @@ export function initGame(canvas, options = {}) {
       timeSeconds,
       scene,
       feedback,
-      gravityFeedback
+      gravityFeedback,
+      levelManager.getActiveLevel()
     );
     return lastTrace;
   }
@@ -190,6 +202,9 @@ export function initGame(canvas, options = {}) {
     state,
     scene,
     input,
+    levelManager,
+    getActiveLevel: () => levelManager.getActiveLevel(),
+    resetLevel,
     getLastTrace: () => lastTrace ?? initialTrace,
     getGravityState: () => getGravityState(state),
     performAction,
@@ -234,12 +249,20 @@ function bindInputUiFeedback(input) {
 }
 
 function bindGravityHudFeedback(game) {
+  const levelEl = document.getElementById('hud-level');
+  const difficultyEl = document.getElementById('hud-difficulty');
   const actionsEl = document.getElementById('hud-actions');
   const gravityEl = document.getElementById('hud-gravity');
   const rotationsEl = document.getElementById('hud-rotations');
   const statusEl = document.getElementById('hud-status');
 
-  const syncHud = (state, gravity) => {
+  const syncHud = (state, gravity, activeLevel = game.getActiveLevel()) => {
+    if (levelEl && activeLevel) {
+      levelEl.textContent = `${activeLevel.id} · ${activeLevel.name}`;
+    }
+    if (difficultyEl && activeLevel) {
+      difficultyEl.textContent = activeLevel.difficulty;
+    }
     if (actionsEl) {
       actionsEl.textContent = `${gravity.cycleActions}/${gravity.threshold} (${gravity.totalActions})`;
     }
@@ -254,7 +277,7 @@ function bindGravityHudFeedback(game) {
     }
   };
 
-  syncHud(game.state, game.getGravityState());
+  syncHud(game.state, game.getGravityState(), game.getActiveLevel());
   return game.onStateChange(syncHud);
 }
 

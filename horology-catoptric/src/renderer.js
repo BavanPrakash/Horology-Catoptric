@@ -408,8 +408,10 @@ function drawMechanicalComponents(ctx, scene, timeSeconds) {
   ctx.restore();
 }
 
-function drawSunlightSource(ctx, scene, timeSeconds) {
-  const { sunX, sunY, cx, cy, innerRadius, motes } = scene;
+function drawSunlightSource(ctx, scene, timeSeconds, sunSource = null) {
+  const sunX = sunSource?.x ?? scene.sunX;
+  const sunY = sunSource?.y ?? scene.sunY;
+  const { cx, cy, innerRadius, motes } = scene;
   const pulse = 0.92 + 0.08 * Math.sin(timeSeconds * 1.6);
 
   ctx.save();
@@ -473,36 +475,64 @@ function drawSunlightSource(ctx, scene, timeSeconds) {
   ctx.restore();
 }
 
-function drawDialInscription(ctx, scene, state) {
-  const { cx, cy, innerRadius } = scene;
+function drawDialInscription(ctx, scene, state, levelConfig = null) {
+  const { width, cx, cy, innerRadius } = scene;
 
   ctx.save();
-  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Engraved nameplate backing inside the watch dial
-  const plateW = innerRadius * 0.98;
-  const plateH = 38;
-  const plateX = cx - plateW / 2;
-  const plateY = cy - plateH / 2 - innerRadius * 0.04;
+  if (levelConfig) {
+    // Top-left level title plaque on the dark workshop frame
+    ctx.textAlign = 'left';
+    ctx.fillStyle = THEME.goldenSunlight;
+    ctx.font = '600 14px Georgia, serif';
+    ctx.fillText(
+      `LEVEL ${levelConfig.id}: ${levelConfig.name.toUpperCase()}`,
+      36,
+      30
+    );
 
-  ctx.fillStyle = 'rgba(13, 12, 15, 0.72)';
-  ctx.fillRect(plateX, plateY, plateW, plateH);
-  ctx.strokeStyle = 'rgba(200, 155, 60, 0.45)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(plateX, plateY, plateW, plateH);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = THEME.mutedIvory;
+    ctx.font = '600 12px Georgia, serif';
+    ctx.fillText(
+      `DIFFICULTY: ${levelConfig.difficulty.toUpperCase()}`,
+      width - 36,
+      30
+    );
 
-  ctx.fillStyle = THEME.goldenSunlight;
-  ctx.font = `600 ${Math.round(innerRadius * 0.095)}px Georgia, serif`;
-  ctx.fillText('HOROLOGY CATOPTRIC', cx, plateY + 14);
+    // Subtle engraved brand mark at bottom of dial
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(200, 155, 60, 0.52)';
+    ctx.font = '600 11px Georgia, serif';
+    ctx.fillText('HOROLOGY CATOPTRIC', cx, cy + innerRadius * 0.84);
+  } else {
+    ctx.textAlign = 'center';
 
-  ctx.fillStyle = THEME.mutedIvory;
-  ctx.font = `${Math.round(innerRadius * 0.055)}px Georgia, serif`;
-  ctx.fillText(
-    `LEVEL ${state.currentLevel}  •  CHAMBER STANDBY`,
-    cx,
-    plateY + 29
-  );
+    // Engraved nameplate backing inside the watch dial
+    const plateW = innerRadius * 0.98;
+    const plateH = 38;
+    const plateX = cx - plateW / 2;
+    const plateY = cy - plateH / 2 - innerRadius * 0.04;
+
+    ctx.fillStyle = 'rgba(13, 12, 15, 0.72)';
+    ctx.fillRect(plateX, plateY, plateW, plateH);
+    ctx.strokeStyle = 'rgba(200, 155, 60, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(plateX, plateY, plateW, plateH);
+
+    ctx.fillStyle = THEME.goldenSunlight;
+    ctx.font = `600 ${Math.round(innerRadius * 0.095)}px Georgia, serif`;
+    ctx.fillText('HOROLOGY CATOPTRIC', cx, plateY + 14);
+
+    ctx.fillStyle = THEME.mutedIvory;
+    ctx.font = `${Math.round(innerRadius * 0.055)}px Georgia, serif`;
+    ctx.fillText(
+      `LEVEL ${state.currentLevel}  •  CHAMBER STANDBY`,
+      cx,
+      plateY + 29
+    );
+  }
 
   ctx.restore();
 }
@@ -612,6 +642,71 @@ function drawSunbeamTrace(ctx, trace, timeSeconds) {
   ctx.restore();
 }
 
+function drawStaticObstacles(ctx, obstacles) {
+  if (!Array.isArray(obstacles) || obstacles.length === 0) {
+    return;
+  }
+
+  ctx.save();
+  for (const obstacle of obstacles) {
+    const isBrass = obstacle.material === 'antique-brass';
+    ctx.fillStyle = isBrass ? THEME.agedBronze : THEME.darkBronze;
+    ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = isBrass ? THEME.brightBrass : THEME.antiqueBrass;
+    ctx.strokeRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+
+    // Top bevel highlight
+    ctx.beginPath();
+    ctx.moveTo(obstacle.x + 2, obstacle.y + 2);
+    ctx.lineTo(obstacle.x + obstacle.width - 2, obstacle.y + 2);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255, 244, 194, 0.35)';
+    ctx.stroke();
+
+    // Corner brass rivets
+    const rivetOffset = 6;
+    if (obstacle.width >= 28 && obstacle.height >= 12) {
+      drawScrew(ctx, obstacle.x + rivetOffset, obstacle.y + obstacle.height / 2, 2.6);
+      drawScrew(
+        ctx,
+        obstacle.x + obstacle.width - rivetOffset,
+        obstacle.y + obstacle.height / 2,
+        2.6
+      );
+    }
+  }
+  ctx.restore();
+}
+
+function drawLevelDecorations(ctx, decorativeObjects, timeSeconds) {
+  if (!Array.isArray(decorativeObjects) || decorativeObjects.length === 0) {
+    return;
+  }
+
+  for (const item of decorativeObjects) {
+    if (item.kind === 'gear') {
+      drawGear(ctx, item, computeGearAngle(item, timeSeconds));
+    } else if (item.kind === 'jewel-stud') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
+      ctx.fillStyle = THEME.agedBronze;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = THEME.brightBrass;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(item.x, item.y, item.radius * 0.48, 0, Math.PI * 2);
+      ctx.fillStyle = THEME.rubyJewel;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
 function drawReflector(ctx, reflector) {
   if (!reflector || !reflector.active) {
     return;
@@ -625,10 +720,10 @@ function drawReflector(ctx, reflector) {
   ctx.rotate(reflector.angle);
 
   // Bronze backing cradle
-  ctx.fillStyle = THEME.agedBronze;
+  ctx.fillStyle = reflector.accentColor ? THEME.darkBronze : THEME.agedBronze;
   ctx.fillRect(-half, -thickness / 2, reflector.length, thickness);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = THEME.darkBronze;
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = reflector.accentColor ?? THEME.darkBronze;
   ctx.strokeRect(-half, -thickness / 2, reflector.length, thickness);
 
   // Polished reflective silver-gold mirror face
@@ -644,6 +739,16 @@ function drawReflector(ctx, reflector) {
   drawScrew(ctx, half - 3, 0, 3.2);
 
   ctx.restore();
+
+  if (reflector.label) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = reflector.accentColor ?? THEME.ivoryText;
+    ctx.font = '600 10px Georgia, serif';
+    ctx.fillText(reflector.label, reflector.x, reflector.y - 24);
+    ctx.restore();
+  }
 }
 
 function drawReceiver(ctx, receiver, timeSeconds) {
@@ -694,6 +799,14 @@ function drawReceiver(ctx, receiver, timeSeconds) {
   ctx.lineWidth = 1.4;
   ctx.strokeStyle = THEME.brightBrass;
   ctx.stroke();
+
+  if (receiver.label) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = illuminated ? THEME.goldenSunlight : THEME.mutedIvory;
+    ctx.font = '600 9px Georgia, serif';
+    ctx.fillText(receiver.label, x, y + radius + 11);
+  }
 
   ctx.restore();
 }
@@ -826,8 +939,9 @@ function drawGravityIndicator(ctx, scene, state, gravityFeedback) {
 }
 
 /**
- * Renders the full steampunk pocketwatch environment, sunbeam reflection paths,
- * reflectors, solar receivers, gravity compass indicator, and input feedback.
+ * Renders the full steampunk pocketwatch environment, active level objects,
+ * sunbeam reflection paths, reflectors, solar receivers, gravity indicator,
+ * and optional non-gameplay input feedback.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} width
@@ -837,6 +951,7 @@ function drawGravityIndicator(ctx, scene, state, gravityFeedback) {
  * @param {ReturnType<typeof createScene>} [scene]
  * @param {object | null} [inputFeedback=null]
  * @param {object | null} [gravityFeedback=null]
+ * @param {object | null} [levelConfig=null]
  */
 export function renderEnvironment(
   ctx,
@@ -846,7 +961,8 @@ export function renderEnvironment(
   timeSeconds = 0,
   scene = createScene(width, height),
   inputFeedback = null,
-  gravityFeedback = null
+  gravityFeedback = null,
+  levelConfig = null
 ) {
   drawWorkshopBackdrop(ctx, width, height);
   drawPocketwatchCasing(ctx, scene);
@@ -855,15 +971,23 @@ export function renderEnvironment(
     drawGear(ctx, gear, computeGearAngle(gear, timeSeconds));
   }
 
+  if (levelConfig?.decorativeObjects) {
+    drawLevelDecorations(ctx, levelConfig.decorativeObjects, timeSeconds);
+  }
+
   drawMechanicalComponents(ctx, scene, timeSeconds);
+
+  if (levelConfig?.obstacles) {
+    drawStaticObstacles(ctx, levelConfig.obstacles);
+  }
 
   const activeReflectors = state?.reflectors?.length
     ? state.reflectors
-    : scene.opticalDemo.reflectors;
+    : levelConfig?.reflectors ?? scene.opticalDemo.reflectors;
   const activeReceivers = state?.receivers?.length
     ? state.receivers
-    : scene.opticalDemo.receivers;
-  const sunSource = state?.sunSource ?? scene.opticalDemo.sunSource;
+    : levelConfig?.receivers ?? scene.opticalDemo.receivers;
+  const sunSource = state?.sunSource ?? levelConfig?.sunSource ?? scene.opticalDemo.sunSource;
 
   const trace = traceSunbeam({
     origin: { x: sunSource.x, y: sunSource.y },
@@ -882,7 +1006,7 @@ export function renderEnvironment(
 
   applyReceiverIllumination(activeReceivers, trace.illuminatedReceiverIds);
 
-  drawSunlightSource(ctx, scene, timeSeconds);
+  drawSunlightSource(ctx, scene, timeSeconds, sunSource);
   drawSunbeamTrace(ctx, trace, timeSeconds);
 
   for (const reflector of activeReflectors) {
@@ -892,7 +1016,7 @@ export function renderEnvironment(
     drawReceiver(ctx, receiver, timeSeconds);
   }
 
-  drawDialInscription(ctx, scene, state);
+  drawDialInscription(ctx, scene, state, levelConfig);
   drawGravityIndicator(ctx, scene, state, gravityFeedback);
   drawInputFeedback(ctx, inputFeedback);
 
