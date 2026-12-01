@@ -6,17 +6,18 @@ import {
 } from './src/gravity.js';
 import { createInputManager } from './src/input.js';
 import { createLevelManager } from './src/levels/index.js';
+import { findReflectorAtPoint, rotateReflector } from './src/reflectors.js';
 import { createScene, renderEnvironment } from './src/renderer.js';
 import { createInitialState } from './src/state.js';
 
 export { createInitialState };
 
 /**
- * Initializes the HTML5 Canvas, creates the initial game state,
- * builds the pocketwatch scene, attaches input management, and prepares the animation loop.
+ * Initializes the HTML5 Canvas, loads Level 1, attaches input & gravity systems,
+ * and prepares the animation loop.
  *
  * @param {HTMLCanvasElement} canvas
- * @param {{ target?: EventTarget, enableInput?: boolean }} [options]
+ * @param {{ target?: EventTarget, enableInput?: boolean, levelId?: number, now?: () => number, validateAction?: Function }} [options]
  */
 export function initGame(canvas, options = {}) {
   if (!canvas || typeof canvas.getContext !== 'function') {
@@ -55,7 +56,26 @@ export function initGame(canvas, options = {}) {
   let startTimeMs = null;
   let lastTrace = null;
   let lastRotationAtMs = null;
+  let selectedReflectorId = null;
   const stateListeners = new Set();
+
+  function getActiveReflectors() {
+    if (state.reflectors?.length) {
+      return state.reflectors;
+    }
+    return levelManager.getActiveLevel()?.reflectors ?? [];
+  }
+
+  function getSelectedReflector() {
+    if (!selectedReflectorId) {
+      return null;
+    }
+    return (
+      getActiveReflectors().find(
+        (reflector) => reflector.id === selectedReflectorId && reflector.active
+      ) ?? null
+    );
+  }
 
   function notifyStateChange() {
     const gravity = getGravityState(state);
@@ -64,66 +84,14 @@ export function initGame(canvas, options = {}) {
     }
   }
 
-  function resetLevel() {
-    const freshLevel = levelManager.resetActiveLevel();
-    resetGravityState(state);
-    state.status = 'playing';
-    lastRotationAtMs = null;
-    notifyStateChange();
-    render(0);
-    return freshLevel;
-  }
-
-  function isActionValid(action) {
-    if (action === false || action?.valid === false) {
-      return false;
-    }
-    if (typeof options.validateAction === 'function' && !options.validateAction(action, state, scene)) {
-      return false;
-    }
-    if (action?.source === 'mouse' && typeof action.x === 'number' && typeof action.y === 'number') {
-      const dist = Math.hypot(action.x - scene.cx, action.y - scene.cy);
-      if (dist > scene.innerRadius) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function performAction(action = { type: 'interact', valid: true }) {
-    const valid = isActionValid(action);
-    const result = registerSuccessfulAction(state, {
-      valid,
-      type: action?.type ?? 'action',
-    });
-    if (result.rotated) {
-      lastRotationAtMs = now();
-    }
-    if (result.accepted) {
-      notifyStateChange();
-    }
-    return result;
-  }
-
-  const inputUnsubscribers = [];
-  if (input) {
-    inputUnsubscribers.push(
-      input.on('gameplay:action', (action) => performAction(action)),
-      input.on('pause', () => {
-        state.status = state.status === 'playing' ? 'paused' : 'playing';
-        notifyStateChange();
-      }),
-      input.on('restart', () => {
-        resetLevel();
-      })
-    );
-  }
-
   function render(timeSeconds = 0) {
     const nowMs = now();
-    const feedback = input
-      ? { ...input.getFeedbackState(), nowMs }
-      : null;
+    const baseFeedback = input ? input.getFeedbackState() : null;
+    const feedback = {
+      ...(baseFeedback ?? {}),
+      selectedReflectorId,
+      nowMs,
+    };
     const gravityFeedback = {
       ...getGravityState(state),
       lastRotationAtMs,
@@ -141,6 +109,127 @@ export function initGame(canvas, options = {}) {
       levelManager.getActiveLevel()
     );
     return lastTrace;
+  }
+
+  function selectReflectorAt(x, y) {
+    const hit = findReflectorAtPoint(getActiveReflectors(), x, y);
+    selectedReflectorId = hit ? hit.id : null;
+    render(0);
+    notifyStateChange();
+    return hit;
+  }
+
+  function cycleSelectedReflector() {
+    const active = getActiveReflectors().filter((r) => r && r.active);
+    if (active.length === 0) {
+      selectedReflectorId = null;
+      return null;
+    }
+    const idx = active.findIndex((r) => r.id === selectedReflectorId);
+    const next = active[(idx + 1) % active.length];
+    selectedReflectorId = next.id;
+    render(0);
+    notifyStateChange();
+    return next;
+  }
+
+  function isActionValid(action) {
+    if (action === false || action?.valid === false) {
+      return false;
+    }
+    if (
+      typeof options.validateAction === 'function' &&
+      !options.validateAction(action, state, scene)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  function performAction(action = { type: 'interact', valid: true }) {
+    const valid = isActionValid(action);
+    const result = registerSuccessfulAction(state, {
+      valid,
+      type: action?.type ?? 'action',
+    });
+    if (result.rotated) {
+      lastRotationAtMs = now();
+    }
+    if (result.accepted) {
+      render(0);
+      notifyStateChange();
+    }
+    return result;
+  }
+
+  function rotateSelectedReflector(direction, customStep) {
+    if (state.status !== 'playing') {
+      return { accepted: false, rotated: false };
+    }
+
+    const reflector = getSelectedReflector();
+    if (!reflector || !Number.isFinite(direction) || direction === 0) {
+      return { accepted: false, rotated: false };
+    }
+
+    const step = customStep ?? reflector.rotationStep ?? Math.PI / 36;
+    const rotResult = rotateReflector(reflector, direction * step);
+    if (!rotResult.rotated) {
+      return { accepted: false, rotated: false };
+    }
+
+    const actionResult = performAction({
+      type: 'reflector:rotate',
+      valid: true,
+      reflectorId: reflector.id,
+      direction,
+    });
+
+    return {
+      ...actionResult,
+      reflectorId: reflector.id,
+      angle: rotResult.angle,
+    };
+  }
+
+  function resetLevel() {
+    const freshLevel = levelManager.resetActiveLevel();
+    resetGravityState(state);
+    state.status = 'playing';
+    lastRotationAtMs = null;
+    selectedReflectorId = null;
+    render(0);
+    notifyStateChange();
+    return freshLevel;
+  }
+
+  const inputUnsubscribers = [];
+  if (input) {
+    inputUnsubscribers.push(
+      input.on('reflector:select', ({ x, y }) => {
+        selectReflectorAt(x, y);
+      }),
+      input.on('reflector:rotate', ({ direction }) => {
+        rotateSelectedReflector(direction);
+      }),
+      input.on('move', ({ axis, direction }) => {
+        if (axis === 'x') {
+          rotateSelectedReflector(direction);
+        }
+      }),
+      input.on('interact', (payload) => {
+        if (payload?.source !== 'mouse') {
+          cycleSelectedReflector();
+        }
+      }),
+      input.on('pause', () => {
+        state.status = state.status === 'playing' ? 'paused' : 'playing';
+        notifyStateChange();
+      }),
+      input.on('restart', () => {
+        resetLevel();
+      })
+    );
   }
 
   function start(raf = globalThis.requestAnimationFrame) {
@@ -204,6 +293,10 @@ export function initGame(canvas, options = {}) {
     input,
     levelManager,
     getActiveLevel: () => levelManager.getActiveLevel(),
+    getSelectedReflector,
+    getSelectedReflectorId: () => selectedReflectorId,
+    selectReflectorAt,
+    rotateSelectedReflector,
     resetLevel,
     getLastTrace: () => lastTrace ?? initialTrace,
     getGravityState: () => getGravityState(state),
@@ -255,6 +348,8 @@ function bindGravityHudFeedback(game) {
   const gravityEl = document.getElementById('hud-gravity');
   const rotationsEl = document.getElementById('hud-rotations');
   const statusEl = document.getElementById('hud-status');
+  const selectedEl = document.getElementById('hud-selected');
+  const receiverSlots = [...document.querySelectorAll('.hud-reserved-slots .receiver-slot')];
 
   const syncHud = (state, gravity, activeLevel = game.getActiveLevel()) => {
     if (levelEl && activeLevel) {
@@ -275,6 +370,18 @@ function bindGravityHudFeedback(game) {
     if (statusEl) {
       statusEl.textContent = state.status;
     }
+    if (selectedEl) {
+      const selected = game.getSelectedReflector();
+      selectedEl.textContent = selected ? `Mirror ${selected.label ?? selected.id}` : 'None';
+    }
+
+    const trace = game.getLastTrace?.();
+    if (trace && receiverSlots.length > 0) {
+      const hitCount = trace.illuminatedReceiverIds.length;
+      receiverSlots.forEach((slot, idx) => {
+        slot.classList.toggle('is-illuminated', idx < hitCount);
+      });
+    }
   };
 
   syncHud(game.state, game.getGravityState(), game.getActiveLevel());
@@ -290,14 +397,6 @@ function bootstrapBrowserGame() {
   const game = initGame(canvas);
   const unsubscribeUi = bindInputUiFeedback(game.input);
   const unsubscribeHud = bindGravityHudFeedback(game);
-  const trace = game.getLastTrace?.();
-  const receiverSlots = [...document.querySelectorAll('.hud-reserved-slots .receiver-slot')];
-  if (trace && receiverSlots.length > 0) {
-    const hitCount = trace.illuminatedReceiverIds.length;
-    receiverSlots.forEach((slot, idx) => {
-      slot.classList.toggle('is-illuminated', idx < hitCount);
-    });
-  }
   game.start();
 
   const cleanup = () => {

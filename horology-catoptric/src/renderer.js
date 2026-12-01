@@ -707,7 +707,7 @@ function drawLevelDecorations(ctx, decorativeObjects, timeSeconds) {
   }
 }
 
-function drawReflector(ctx, reflector) {
+function drawReflector(ctx, reflector, isSelected = false) {
   if (!reflector || !reflector.active) {
     return;
   }
@@ -717,13 +717,28 @@ function drawReflector(ctx, reflector) {
 
   ctx.save();
   ctx.translate(reflector.x, reflector.y);
+
+  if (isSelected) {
+    ctx.beginPath();
+    ctx.arc(0, 0, half + 10, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(255, 217, 112, 0.85)';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, half + 15, 0, Math.PI * 2);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255, 244, 194, 0.45)';
+    ctx.stroke();
+  }
+
   ctx.rotate(reflector.angle);
 
   // Bronze backing cradle
   ctx.fillStyle = reflector.accentColor ? THEME.darkBronze : THEME.agedBronze;
   ctx.fillRect(-half, -thickness / 2, reflector.length, thickness);
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = reflector.accentColor ?? THEME.darkBronze;
+  ctx.lineWidth = isSelected ? 2.2 : 1.6;
+  ctx.strokeStyle = isSelected ? THEME.goldenSunlight : reflector.accentColor ?? THEME.darkBronze;
   ctx.strokeRect(-half, -thickness / 2, reflector.length, thickness);
 
   // Polished reflective silver-gold mirror face
@@ -744,7 +759,7 @@ function drawReflector(ctx, reflector) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = reflector.accentColor ?? THEME.ivoryText;
+    ctx.fillStyle = isSelected ? THEME.goldenSunlight : reflector.accentColor ?? THEME.ivoryText;
     ctx.font = '600 10px Georgia, serif';
     ctx.fillText(reflector.label, reflector.x, reflector.y - 24);
     ctx.restore();
@@ -1009,8 +1024,9 @@ export function renderEnvironment(
   drawSunlightSource(ctx, scene, timeSeconds, sunSource);
   drawSunbeamTrace(ctx, trace, timeSeconds);
 
+  const selectedReflectorId = inputFeedback?.selectedReflectorId ?? null;
   for (const reflector of activeReflectors) {
-    drawReflector(ctx, reflector);
+    drawReflector(ctx, reflector, reflector.id === selectedReflectorId);
   }
   for (const receiver of activeReceivers) {
     drawReceiver(ctx, receiver, timeSeconds);

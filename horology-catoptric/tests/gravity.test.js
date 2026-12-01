@@ -293,32 +293,32 @@ describe('InputManager and initGame gravity integration', () => {
   it('counts only valid discrete actions and ignores mousemove, repeats, and invalid clicks', () => {
     const { target, canvas } = createInteractiveHarness();
     const game = initGame(canvas, { target });
+    const [r1] = game.getActiveLevel().reflectors;
 
     // Mouse movement should never increment actions
     canvas.dispatch('mousemove', { clientX: 480, clientY: 300 });
     canvas.dispatch('mousemove', { clientX: 500, clientY: 320 });
     assert.equal(game.state.actions, 0);
 
-    // Right click and left click outside the pocketwatch chamber should not count
-    canvas.dispatch('mousedown', { button: 2, clientX: 480, clientY: 324 });
+    // Right click, empty-space click, and selection click should not count
+    canvas.dispatch('mousedown', { button: 2, clientX: r1.x, clientY: r1.y });
     canvas.dispatch('mousedown', { button: 0, clientX: 10, clientY: 10 });
+    canvas.dispatch('mousedown', { button: 0, clientX: r1.x, clientY: r1.y });
     target.dispatch('mouseup', { button: 0 });
     assert.equal(game.state.actions, 0);
 
     // Repeated keydown should only count once until keyup
-    target.dispatch('keydown', { code: 'Space', key: ' ', repeat: false });
-    target.dispatch('keydown', { code: 'Space', key: ' ', repeat: true });
-    target.dispatch('keydown', { code: 'Space', key: ' ', repeat: false });
-    target.dispatch('keyup', { code: 'Space', key: ' ' });
+    target.dispatch('keydown', { code: 'KeyE', key: 'e', repeat: false });
+    target.dispatch('keydown', { code: 'KeyE', key: 'e', repeat: true });
+    target.dispatch('keydown', { code: 'KeyE', key: 'e', repeat: false });
+    target.dispatch('keyup', { code: 'KeyE', key: 'e' });
     assert.equal(game.state.actions, 1);
 
-    // 4 more valid actions (3 Space + 1 valid click inside watch dial) -> 5 actions -> LEFT
-    for (let i = 0; i < 3; i += 1) {
-      target.dispatch('keydown', { code: 'Space', key: ' ', repeat: false });
-      target.dispatch('keyup', { code: 'Space', key: ' ' });
+    // 4 more valid reflector rotations -> 5 actions -> LEFT
+    for (let i = 0; i < 4; i += 1) {
+      target.dispatch('keydown', { code: 'KeyE', key: 'e', repeat: false });
+      target.dispatch('keyup', { code: 'KeyE', key: 'e' });
     }
-    canvas.dispatch('mousedown', { button: 0, clientX: 480, clientY: 324 });
-    target.dispatch('mouseup', { button: 0 });
 
     assert.equal(game.state.actions, 5);
     assert.equal(game.state.gravityDirection, 1);
