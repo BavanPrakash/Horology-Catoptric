@@ -953,6 +953,112 @@ function drawGravityIndicator(ctx, scene, state, gravityFeedback) {
   ctx.restore();
 }
 
+function drawMainspringHazards(ctx, hazards, timeSeconds) {
+  if (!Array.isArray(hazards) || hazards.length === 0) {
+    return;
+  }
+
+  ctx.save();
+
+  for (const hazard of hazards) {
+    if (!hazard || !hazard.active) {
+      continue;
+    }
+
+    const { x, y, radius, axis, min, max, coils = 4, direction = 1 } = hazard;
+
+    // Guide track rail along the movement span
+    const startX = axis === 'horizontal' ? min : x;
+    const startY = axis === 'vertical' ? min : y;
+    const endX = axis === 'horizontal' ? max : x;
+    const endY = axis === 'vertical' ? max : y;
+
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.lineTo(endX, endY);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(74, 50, 25, 0.75)';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(startX, startY);
+    ctx.lineTo(endX, endY);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = THEME.antiqueBrass;
+    ctx.stroke();
+
+    drawScrew(ctx, startX, startY, 2.8);
+    drawScrew(ctx, endX, endY, 2.8);
+
+    // Serrated bronze outer hazard teeth
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(timeSeconds * 2.2 * direction);
+
+    const teeth = 10;
+    const step = (Math.PI * 2) / teeth;
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i += 1) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.5;
+      const rIn = radius * 0.8;
+      const rOut = radius * 1.04;
+      if (i === 0) {
+        ctx.moveTo(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
+      } else {
+        ctx.lineTo(Math.cos(a0) * rIn, Math.sin(a0) * rIn);
+      }
+      ctx.lineTo(Math.cos(a1) * rOut, Math.sin(a1) * rOut);
+    }
+    ctx.closePath();
+    ctx.fillStyle = THEME.darkBronze;
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = THEME.copperAccent;
+    ctx.stroke();
+
+    // Inner steel drum & tempered spiral mainspring coil
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.76, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.cavityDeep;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = THEME.antiqueBrass;
+    ctx.stroke();
+
+    ctx.beginPath();
+    const totalSteps = coils * 22;
+    for (let s = 0; s <= totalSteps; s += 1) {
+      const t = s / totalSteps;
+      const angle = t * coils * Math.PI * 2;
+      const r = 3 + t * (radius * 0.65 - 3);
+      const px = Math.cos(angle) * r;
+      const py = Math.sin(angle) * r;
+      if (s === 0) {
+        ctx.moveTo(px, py);
+      } else {
+        ctx.lineTo(px, py);
+      }
+    }
+    ctx.strokeStyle = THEME.brightBrass;
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+
+    // Ruby hazard hub
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(3.5, radius * 0.2), 0, Math.PI * 2);
+    ctx.fillStyle = THEME.rubyJewel;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = THEME.goldenSunlight;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
 function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback) {
   if (state?.status !== 'completed') {
     return;
@@ -1068,6 +1174,13 @@ export function renderEnvironment(
 
   if (levelConfig?.obstacles) {
     drawStaticObstacles(ctx, levelConfig.obstacles);
+  }
+
+  const activeHazards = state?.hazards?.length
+    ? state.hazards
+    : levelConfig?.hazards ?? [];
+  if (activeHazards.length > 0) {
+    drawMainspringHazards(ctx, activeHazards, timeSeconds);
   }
 
   const activeReflectors = state?.reflectors?.length
