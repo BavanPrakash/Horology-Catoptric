@@ -1,4 +1,5 @@
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './src/config.js';
+import { createInputManager } from './src/input.js';
 import { createScene, renderEnvironment } from './src/renderer.js';
 import { createInitialState } from './src/state.js';
 
@@ -6,20 +7,12 @@ export { createInitialState };
 
 /**
  * Initializes the HTML5 Canvas, creates the initial game state,
- * builds the pocketwatch scene, and prepares the animation loop.
+ * builds the pocketwatch scene, attaches input management, and prepares the animation loop.
  *
  * @param {HTMLCanvasElement} canvas
- * @returns {{
- *   canvas: HTMLCanvasElement,
- *   ctx: CanvasRenderingContext2D,
- *   state: ReturnType<typeof createInitialState>,
- *   scene: ReturnType<typeof createScene>,
- *   render: (timeSeconds?: number) => void,
- *   start: (raf?: typeof requestAnimationFrame) => void,
- *   stop: (caf?: typeof cancelAnimationFrame) => void
- * }}
+ * @param {{ target?: EventTarget, enableInput?: boolean }} [options]
  */
-export function initGame(canvas) {
+export function initGame(canvas, options = {}) {
   if (!canvas || typeof canvas.getContext !== 'function') {
     throw new Error('A valid HTML5 canvas element is required to initialize the game.');
   }
@@ -38,13 +31,23 @@ export function initGame(canvas) {
 
   const state = createInitialState();
   const scene = createScene(canvas.width, canvas.height);
+  const enableInput = options.enableInput ?? true;
+  const input = enableInput
+    ? createInputManager({
+        target: options.target ?? globalThis.window,
+        canvas,
+      })
+    : null;
 
   let rafId = null;
   let running = false;
   let startTimeMs = null;
 
   function render(timeSeconds = 0) {
-    renderEnvironment(ctx, canvas.width, canvas.height, state, timeSeconds, scene);
+    const feedback = input
+      ? { ...input.getFeedbackState(), nowMs: Date.now() }
+      : null;
+    renderEnvironment(ctx, canvas.width, canvas.height, state, timeSeconds, scene, feedback);
   }
 
   function start(raf = globalThis.requestAnimationFrame) {
@@ -80,9 +83,46 @@ export function initGame(canvas) {
     rafId = null;
   }
 
+  function destroy(caf = globalThis.cancelAnimationFrame) {
+    stop(caf);
+    input?.destroy();
+  }
+
   render(0);
 
-  return { canvas, ctx, state, scene, render, start, stop };
+  return { canvas, ctx, state, scene, input, render, start, stop, destroy };
+}
+
+function bindInputUiFeedback(input) {
+  if (!input) {
+    return () => {};
+  }
+
+  const cursorEl = document.getElementById('hud-cursor');
+  const signalEl = document.getElementById('hud-input-signal');
+  const keyBadges = [...document.querySelectorAll('.controls-bar kbd[data-key]')];
+
+  const syncUi = (feedback) => {
+    if (cursorEl) {
+      cursorEl.textContent = feedback.mouse.inside
+        ? `${Math.round(feedback.mouse.x)}, ${Math.round(feedback.mouse.y)}`
+        : '—';
+    }
+    if (signalEl) {
+      signalEl.textContent = feedback.lastSignal;
+    }
+
+    const pressed = new Set(feedback.pressedKeys);
+    for (const badge of keyBadges) {
+      const keys = badge.dataset.key.split(',');
+      const isMouseDown = keys.includes('MouseLeft') && feedback.mouse.isDown;
+      const isKeyActive = keys.some((code) => pressed.has(code));
+      badge.classList.toggle('is-active', isKeyActive || isMouseDown);
+    }
+  };
+
+  syncUi(input.getFeedbackState());
+  return input.on('feedback', syncUi);
 }
 
 function bootstrapBrowserGame() {
@@ -92,11 +132,16 @@ function bootstrapBrowserGame() {
   }
 
   const game = initGame(canvas);
+  const unsubscribeUi = bindInputUiFeedback(game.input);
   game.start();
 
-  if (typeof window !== 'undefined') {
-    window.__HOROLOGY_GAME__ = game;
-  }
+  const cleanup = () => {
+    unsubscribeUi();
+    game.destroy();
+  };
+
+  window.addEventListener('pagehide', cleanup, { once: true });
+  window.__HOROLOGY_GAME__ = game;
 }
 
 if (typeof document !== 'undefined') {

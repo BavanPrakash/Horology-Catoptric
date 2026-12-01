@@ -291,6 +291,16 @@ body {
   background: linear-gradient(180deg, #2b241d 0%, #17130f 100%);
   border: 1px solid var(--antique-brass);
   box-shadow: 0 2px 0 var(--dark-bronze);
+  transition: transform 80ms ease, box-shadow 80ms ease, background 80ms ease, color 80ms ease;
+}
+
+.control-item kbd.is-active {
+  color: #120e0b;
+  background: linear-gradient(180deg, var(--golden-sunlight) 0%, var(--antique-brass) 100%);
+  box-shadow:
+    0 0 12px rgba(255, 217, 112, 0.55),
+    0 1px 0 var(--dark-bronze);
+  transform: translateY(1px);
 }
 
 /* Responsive Breakpoints */

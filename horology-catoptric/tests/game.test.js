@@ -145,6 +145,52 @@ describe('initGame', () => {
     game.stop(mockCaf);
     assert.deepStrictEqual(cancelled, [2]);
   });
+
+  it('integrates InputManager, renders input feedback reticle, and cleans up on destroy', () => {
+    const targetListeners = new Map();
+    const fakeTarget = {
+      addEventListener(type, fn) {
+        if (!targetListeners.has(type)) targetListeners.set(type, new Set());
+        targetListeners.get(type).add(fn);
+      },
+      removeEventListener(type, fn) {
+        targetListeners.get(type)?.delete(fn);
+      },
+    };
+
+    const canvas = createMockCanvas({ width: 960, height: 600 });
+    const canvasListeners = new Map();
+    canvas.addEventListener = (type, fn) => {
+      if (!canvasListeners.has(type)) canvasListeners.set(type, new Set());
+      canvasListeners.get(type).add(fn);
+    };
+    canvas.removeEventListener = (type, fn) => {
+      canvasListeners.get(type)?.delete(fn);
+    };
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 480, height: 300 });
+
+    const game = initGame(canvas, { target: fakeTarget });
+    assert.ok(game.input, 'expected initGame to expose input manager');
+
+    // Simulate mouse move & left click on scaled canvas
+    for (const fn of canvasListeners.get('mousemove')) {
+      fn({ clientX: 240, clientY: 150 });
+    }
+    for (const fn of canvasListeners.get('mousedown')) {
+      fn({ button: 0, clientX: 240, clientY: 150 });
+    }
+
+    assert.deepStrictEqual(game.input.getMouseState().lastClick.x, 480);
+    assert.deepStrictEqual(game.input.getMouseState().lastClick.y, 300);
+
+    const callsBefore = canvas._calls.length;
+    game.render(0.1);
+    assert.ok(canvas._calls.length > callsBefore);
+
+    game.destroy();
+    assert.equal(targetListeners.get('keydown').size, 0);
+    assert.equal(canvasListeners.get('mousedown').size, 0);
+  });
 });
 
 describe('decorative gears', () => {

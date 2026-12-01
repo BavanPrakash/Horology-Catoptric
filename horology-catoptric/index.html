@@ -31,10 +31,10 @@
         </div>
       </section>
 
-      <aside class="hud-panel" aria-label="Horological Telemetry (Reserved for Gameplay HUD)">
+      <aside class="hud-panel" aria-label="Horological Telemetry">
         <div class="hud-panel-header">
           <span class="hud-heading">Mechanism Telemetry</span>
-          <span class="hud-badge">Phase II</span>
+          <span class="hud-badge">Phase III</span>
         </div>
 
         <dl class="hud-metrics">
@@ -54,6 +54,14 @@
             <dt>Mechanism State</dt>
             <dd id="hud-status">playing</dd>
           </div>
+          <div class="hud-plate">
+            <dt>Cursor (Canvas)</dt>
+            <dd id="hud-cursor">—</dd>
+          </div>
+          <div class="hud-plate">
+            <dt>Input Signal</dt>
+            <dd id="hud-input-signal">Standby</dd>
+          </div>
         </dl>
 
         <div class="hud-reserved">
@@ -70,20 +78,35 @@
 
     <footer class="controls-bar" aria-label="Controls and Help">
       <div class="control-item">
-        <kbd>A</kbd><kbd>D</kbd>
-        <span>Traverse Chamber</span>
+        <kbd data-key="KeyA,ArrowLeft">A / ←</kbd>
+        <kbd data-key="KeyD,ArrowRight">D / →</kbd>
+        <span>Move</span>
       </div>
       <div class="control-item">
-        <kbd>W</kbd> / <kbd>Space</kbd>
-        <span>Jump</span>
+        <kbd data-key="ArrowUp">↑</kbd>
+        <kbd data-key="ArrowDown">↓</kbd>
+        <span>Aim / Step</span>
       </div>
       <div class="control-item">
-        <kbd>Q</kbd><kbd>E</kbd>
-        <span>Tilt Reflectors</span>
+        <kbd data-key="Space">Space</kbd>
+        <span>Interact</span>
       </div>
       <div class="control-item">
-        <kbd>R</kbd>
-        <span>Reset Mechanism</span>
+        <kbd data-key="KeyQ">Q</kbd>
+        <kbd data-key="KeyE">E</kbd>
+        <span>Rotate</span>
+      </div>
+      <div class="control-item">
+        <kbd data-key="MouseLeft">Click</kbd>
+        <span>Select</span>
+      </div>
+      <div class="control-item">
+        <kbd data-key="Escape">Esc</kbd>
+        <span>Pause</span>
+      </div>
+      <div class="control-item">
+        <kbd data-key="KeyR">R</kbd>
+        <span>Restart</span>
       </div>
     </footer>
   </div>

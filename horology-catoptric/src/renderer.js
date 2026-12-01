@@ -482,8 +482,55 @@ function drawDialInscription(ctx, scene, state) {
   ctx.restore();
 }
 
+function drawInputFeedback(ctx, inputFeedback) {
+  const mouse = inputFeedback?.mouse;
+  if (!mouse) {
+    return;
+  }
+
+  ctx.save();
+
+  if (mouse.lastClick && typeof inputFeedback.nowMs === 'number') {
+    const ageMs = inputFeedback.nowMs - mouse.lastClick.timestamp;
+    if (ageMs >= 0 && ageMs < 450) {
+      const progress = ageMs / 450;
+      const rippleRadius = 8 + progress * 22;
+      const alpha = (1 - progress) * 0.75;
+      ctx.beginPath();
+      ctx.arc(mouse.lastClick.x, mouse.lastClick.y, rippleRadius, 0, Math.PI * 2);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = `rgba(255, 217, 112, ${alpha.toFixed(3)})`;
+      ctx.stroke();
+    }
+  }
+
+  if (mouse.inside) {
+    const r = 11;
+    ctx.strokeStyle = 'rgba(255, 217, 112, 0.68)';
+    ctx.lineWidth = 1.25;
+
+    ctx.beginPath();
+    ctx.arc(mouse.x, mouse.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(mouse.x - r - 4, mouse.y);
+    ctx.lineTo(mouse.x - r + 3, mouse.y);
+    ctx.moveTo(mouse.x + r - 3, mouse.y);
+    ctx.lineTo(mouse.x + r + 4, mouse.y);
+    ctx.moveTo(mouse.x, mouse.y - r - 4);
+    ctx.lineTo(mouse.x, mouse.y - r + 3);
+    ctx.moveTo(mouse.x, mouse.y + r - 3);
+    ctx.lineTo(mouse.x, mouse.y + r + 4);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 /**
- * Renders the full Phase 2 steampunk pocketwatch environment onto a 2D canvas.
+ * Renders the full Phase 2 steampunk pocketwatch environment onto a 2D canvas,
+ * plus optional non-gameplay input cursor/click feedback.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} width
@@ -491,8 +538,17 @@ function drawDialInscription(ctx, scene, state) {
  * @param {object} state
  * @param {number} [timeSeconds=0]
  * @param {ReturnType<typeof createScene>} [scene]
+ * @param {object | null} [inputFeedback=null]
  */
-export function renderEnvironment(ctx, width, height, state, timeSeconds = 0, scene = createScene(width, height)) {
+export function renderEnvironment(
+  ctx,
+  width,
+  height,
+  state,
+  timeSeconds = 0,
+  scene = createScene(width, height),
+  inputFeedback = null
+) {
   drawWorkshopBackdrop(ctx, width, height);
   drawPocketwatchCasing(ctx, scene);
 
@@ -503,4 +559,5 @@ export function renderEnvironment(ctx, width, height, state, timeSeconds = 0, sc
   drawMechanicalComponents(ctx, scene, timeSeconds);
   drawSunlightSource(ctx, scene, timeSeconds);
   drawDialInscription(ctx, scene, state);
+  drawInputFeedback(ctx, inputFeedback);
 }
