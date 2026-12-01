@@ -1,10 +1,14 @@
 import { createLevel1Config } from './level1.js';
+import { createLevel2Config } from './level2.js';
 
-const LEVEL_FACTORIES = new Map([[1, createLevel1Config]]);
+const LEVEL_FACTORIES = new Map([
+  [1, createLevel1Config],
+  [2, createLevel2Config],
+]);
 
 /**
  * Creates an extensible level manager prepared for Levels 1–5.
- * Currently supports loading and resetting Level 1 only.
+ * Currently supports loading and resetting Levels 1 and 2.
  */
 export function createLevelManager() {
   let activeLevel = null;
@@ -13,7 +17,7 @@ export function createLevelManager() {
     const factory = LEVEL_FACTORIES.get(levelId);
     if (!factory) {
       throw new Error(
-        `Level ${levelId} is not available yet. Only Level 1 is implemented in Phase 6.`
+        `Level ${levelId} is not available yet. Supported levels: ${[...LEVEL_FACTORIES.keys()].join(', ')}.`
       );
     }
 

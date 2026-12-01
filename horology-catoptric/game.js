@@ -3,7 +3,12 @@ import {
   getGravityState,
   registerSuccessfulAction,
   resetGravityState,
+  stepGravityMovement,
 } from './src/gravity.js';
+import {
+  checkMainspringCollisions,
+  updateMainspringHazards,
+} from './src/hazards/mainspring.js';
 import { createInputManager } from './src/input.js';
 import { createLevelManager } from './src/levels/index.js';
 import { findReflectorAtPoint, rotateReflector } from './src/reflectors.js';
@@ -13,8 +18,8 @@ import { createInitialState } from './src/state.js';
 export { createInitialState };
 
 /**
- * Initializes the HTML5 Canvas, loads Level 1, attaches input & gravity systems,
- * handles completion detection, and prepares the animation loop.
+ * Initializes the HTML5 Canvas, loads the requested level (default 1),
+ * attaches input, gravity, and hazard systems, and prepares the animation loop.
  *
  * @param {HTMLCanvasElement} canvas
  * @param {{ target?: EventTarget, enableInput?: boolean, levelId?: number, now?: () => number, validateAction?: Function }} [options]
@@ -38,7 +43,9 @@ export function initGame(canvas, options = {}) {
 
   const state = createInitialState();
   const levelManager = createLevelManager();
-  levelManager.loadLevel(options.levelId ?? 1);
+  const initialLevelId = options.levelId ?? 1;
+  levelManager.loadLevel(initialLevelId);
+  state.currentLevel = initialLevelId;
 
   const scene = createScene(canvas.width, canvas.height);
   const enableInput = options.enableInput ?? true;
@@ -54,11 +61,13 @@ export function initGame(canvas, options = {}) {
   let rafId = null;
   let running = false;
   let startTimeMs = null;
+  let lastFrameTimeMs = null;
   let lastTrace = null;
   let lastRotationAtMs = null;
   let completedAtMs = null;
   let hasCompleted = false;
   let selectedReflectorId = null;
+  let lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
   const stateListeners = new Set();
   const completionListeners = new Set();
 
@@ -74,6 +83,13 @@ export function initGame(canvas, options = {}) {
       return state.receivers;
     }
     return levelManager.getActiveLevel()?.receivers ?? [];
+  }
+
+  function getActiveHazards() {
+    if (state.hazards?.length) {
+      return state.hazards;
+    }
+    return levelManager.getActiveLevel()?.hazards ?? [];
   }
 
   function getSelectedReflector() {
@@ -117,6 +133,43 @@ export function initGame(canvas, options = {}) {
     );
   }
 
+  function evaluateCollisions() {
+    const activeLevel = levelManager.getActiveLevel();
+    const hazards = getActiveHazards();
+    if (!activeLevel?.gravityBody || hazards.length === 0) {
+      lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
+      return lastHazardCollision;
+    }
+    lastHazardCollision = checkMainspringCollisions(activeLevel.gravityBody, hazards);
+    return lastHazardCollision;
+  }
+
+  function update(dtSeconds) {
+    if (state.status !== 'playing' || !Number.isFinite(dtSeconds) || dtSeconds <= 0) {
+      return;
+    }
+
+    const activeLevel = levelManager.getActiveLevel();
+    const hazards = getActiveHazards();
+    if (hazards.length > 0) {
+      updateMainspringHazards(hazards, dtSeconds);
+    }
+
+    if (activeLevel?.gravityBody) {
+      stepGravityMovement(activeLevel.gravityBody, state, dtSeconds, {
+        acceleration: 260,
+        maxSpeed: 280,
+        bounds: {
+          cx: scene.cx,
+          cy: scene.cy,
+          radius: scene.innerRadius - 6,
+        },
+      });
+    }
+
+    evaluateCollisions();
+  }
+
   function renderFrame(timeSeconds, nowMs) {
     const baseFeedback = input ? input.getFeedbackState() : null;
     const feedback = {
@@ -133,6 +186,7 @@ export function initGame(canvas, options = {}) {
       completed: state.status === 'completed',
       completedAtMs,
       nowMs,
+      hazardCollision: lastHazardCollision,
     };
     return renderEnvironment(
       ctx,
@@ -150,6 +204,7 @@ export function initGame(canvas, options = {}) {
 
   function render(timeSeconds = 0) {
     const nowMs = now();
+    evaluateCollisions();
     lastTrace = renderFrame(timeSeconds, nowMs);
 
     if (state.status === 'playing' && !hasCompleted && isLevelSolved(lastTrace)) {
@@ -254,14 +309,31 @@ export function initGame(canvas, options = {}) {
     };
   }
 
-  function resetLevel() {
-    const freshLevel = levelManager.resetActiveLevel();
+  function loadLevel(levelId = 1) {
+    const loaded = levelManager.loadLevel(levelId);
+    state.currentLevel = loaded.id;
     resetGravityState(state);
     state.status = 'playing';
     hasCompleted = false;
     completedAtMs = null;
     lastRotationAtMs = null;
     selectedReflectorId = null;
+    lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
+    render(0);
+    notifyStateChange();
+    return loaded;
+  }
+
+  function resetLevel() {
+    const freshLevel = levelManager.resetActiveLevel();
+    state.currentLevel = freshLevel.id;
+    resetGravityState(state);
+    state.status = 'playing';
+    hasCompleted = false;
+    completedAtMs = null;
+    lastRotationAtMs = null;
+    selectedReflectorId = null;
+    lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
     render(0);
     notifyStateChange();
     return freshLevel;
@@ -306,6 +378,7 @@ export function initGame(canvas, options = {}) {
 
     running = true;
     startTimeMs = null;
+    lastFrameTimeMs = null;
 
     const tick = (timestampMs) => {
       if (!running) {
@@ -313,8 +386,13 @@ export function initGame(canvas, options = {}) {
       }
       if (startTimeMs === null) {
         startTimeMs = timestampMs;
+        lastFrameTimeMs = timestampMs;
       }
+      const dtSeconds = Math.min(0.1, Math.max(0, (timestampMs - lastFrameTimeMs) / 1000));
+      lastFrameTimeMs = timestampMs;
       const elapsedSeconds = (timestampMs - startTimeMs) / 1000;
+
+      update(dtSeconds);
       render(elapsedSeconds);
       if (running) {
         rafId = raf(tick);
@@ -371,9 +449,12 @@ export function initGame(canvas, options = {}) {
     getActiveLevel: () => levelManager.getActiveLevel(),
     getSelectedReflector,
     getSelectedReflectorId: () => selectedReflectorId,
+    getHazardCollision: () => evaluateCollisions(),
     selectReflectorAt,
     rotateSelectedReflector,
+    loadLevel,
     resetLevel,
+    update,
     getLastTrace: () => lastTrace ?? initialTrace,
     getGravityState: () => getGravityState(state),
     performAction,
@@ -427,6 +508,10 @@ function bindGravityHudFeedback(game) {
   const statusEl = document.getElementById('hud-status');
   const selectedEl = document.getElementById('hud-selected');
   const receiverSlots = [...document.querySelectorAll('.hud-reserved-slots .receiver-slot')];
+  const levelBtns = [
+    document.getElementById('btn-level-1'),
+    document.getElementById('btn-level-2'),
+  ];
 
   const syncHud = (state, gravity, activeLevel = game.getActiveLevel()) => {
     if (levelEl && activeLevel) {
@@ -452,6 +537,12 @@ function bindGravityHudFeedback(game) {
       const selected = game.getSelectedReflector();
       selectedEl.textContent = selected ? `Mirror ${selected.label ?? selected.id}` : 'None';
     }
+    for (const btn of levelBtns) {
+      if (btn) {
+        const btnLevel = Number(btn.dataset.level);
+        btn.classList.toggle('is-active', btnLevel === activeLevel?.id);
+      }
+    }
 
     const trace = game.getLastTrace?.();
     if (trace && receiverSlots.length > 0) {
@@ -472,17 +563,28 @@ function bootstrapBrowserGame() {
     return;
   }
 
-  const game = initGame(canvas);
+  const params = new URLSearchParams(window.location.search);
+  const requestedLevel = Number(params.get('level')) === 2 ? 2 : 1;
+
+  const game = initGame(canvas, { levelId: requestedLevel });
   const unsubscribeUi = bindInputUiFeedback(game.input);
   const unsubscribeHud = bindGravityHudFeedback(game);
   const restartBtn = document.getElementById('btn-restart');
+  const lvl1Btn = document.getElementById('btn-level-1');
+  const lvl2Btn = document.getElementById('btn-level-2');
   const onRestartClick = () => game.resetLevel();
+  const onLvl1Click = () => game.loadLevel(1);
+  const onLvl2Click = () => game.loadLevel(2);
   restartBtn?.addEventListener('click', onRestartClick);
+  lvl1Btn?.addEventListener('click', onLvl1Click);
+  lvl2Btn?.addEventListener('click', onLvl2Click);
 
   game.start();
 
   const cleanup = () => {
     restartBtn?.removeEventListener('click', onRestartClick);
+    lvl1Btn?.removeEventListener('click', onLvl1Click);
+    lvl2Btn?.removeEventListener('click', onLvl2Click);
     unsubscribeUi();
     unsubscribeHud();
     game.destroy();

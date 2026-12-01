@@ -1059,7 +1059,52 @@ function drawMainspringHazards(ctx, hazards, timeSeconds) {
   ctx.restore();
 }
 
-function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback) {
+function drawGravityBody(ctx, body, hazardCollision = null) {
+  if (!body) {
+    return;
+  }
+
+  const isHit = Boolean(hazardCollision?.collided);
+  const r = body.radius ?? 12;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(body.x, body.y, r + 3, 0, Math.PI * 2);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = isHit
+    ? 'rgba(220, 72, 72, 0.85)'
+    : 'rgba(255, 217, 112, 0.45)';
+  ctx.stroke();
+
+  const grad = ctx.createRadialGradient(
+    body.x - r * 0.3,
+    body.y - r * 0.3,
+    1,
+    body.x,
+    body.y,
+    r
+  );
+  grad.addColorStop(0, THEME.sunlightCore);
+  grad.addColorStop(0.55, THEME.antiqueBrass);
+  grad.addColorStop(1, THEME.darkBronze);
+
+  ctx.beginPath();
+  ctx.arc(body.x, body.y, r, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = isHit ? THEME.rubyJewel : THEME.brightBrass;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(body.x, body.y, Math.max(3, r * 0.32), 0, Math.PI * 2);
+  ctx.fillStyle = isHit ? THEME.rubyJewel : THEME.cavityDeep;
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback, levelConfig = null) {
   if (state?.status !== 'completed') {
     return;
   }
@@ -1116,13 +1161,16 @@ function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedbac
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
+  const levelNum = levelConfig?.id ?? state.currentLevel ?? 1;
+  const levelName = (levelConfig?.name ?? 'THE FIRST REFLECTION').toUpperCase();
+
   ctx.fillStyle = THEME.goldenSunlight;
   ctx.font = '600 18px Georgia, serif';
-  ctx.fillText('LEVEL 1 COMPLETE', cx, boxY + 28);
+  ctx.fillText(`LEVEL ${levelNum} COMPLETE`, cx, boxY + 28);
 
   ctx.fillStyle = THEME.ivoryText;
   ctx.font = '12px Georgia, serif';
-  ctx.fillText('THE FIRST REFLECTION SOLVED', cx, boxY + 49);
+  ctx.fillText(`${levelName} SOLVED`, cx, boxY + 49);
 
   ctx.fillStyle = THEME.mutedIvory;
   ctx.font = '11px Georgia, serif';
@@ -1183,6 +1231,10 @@ export function renderEnvironment(
     drawMainspringHazards(ctx, activeHazards, timeSeconds);
   }
 
+  if (levelConfig?.gravityBody) {
+    drawGravityBody(ctx, levelConfig.gravityBody, completionFeedback?.hazardCollision ?? null);
+  }
+
   const activeReflectors = state?.reflectors?.length
     ? state.reflectors
     : levelConfig?.reflectors ?? scene.opticalDemo.reflectors;
@@ -1221,7 +1273,7 @@ export function renderEnvironment(
 
   drawDialInscription(ctx, scene, state, levelConfig);
   drawGravityIndicator(ctx, scene, state, gravityFeedback);
-  drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback);
+  drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback, levelConfig);
   drawInputFeedback(ctx, inputFeedback);
 
   return trace;

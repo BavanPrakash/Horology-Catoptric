@@ -157,14 +157,40 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 16px;
-  padding: 18px;
+  gap: 12px;
+  padding: 15px;
   border-radius: 14px;
   background: linear-gradient(180deg, var(--bg-charcoal-light) 0%, var(--panel-dark) 100%);
   border: 2px solid var(--aged-bronze);
   box-shadow:
     0 18px 40px rgba(0, 0, 0, 0.6),
     inset 0 1px 0 rgba(230, 194, 110, 0.22);
+}
+
+.hud-level-switch {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.hud-level-btn {
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-ivory);
+  background: var(--panel-inset);
+  border: 1px solid var(--aged-bronze);
+  cursor: pointer;
+}
+
+.hud-level-btn.is-active {
+  color: #120e0b;
+  background: linear-gradient(180deg, var(--golden-sunlight) 0%, var(--antique-brass) 100%);
+  border-color: var(--golden-sunlight);
 }
 
 .hud-panel-header {
@@ -196,14 +222,14 @@ body {
 
 .hud-metrics {
   display: grid;
-  gap: 10px;
+  gap: 7px;
 }
 
 .hud-plate {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 7px 11px;
   border-radius: 8px;
   background-color: var(--panel-inset);
   border: 1px solid rgba(122, 84, 38, 0.65);

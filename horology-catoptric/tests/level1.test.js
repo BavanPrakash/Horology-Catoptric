@@ -138,8 +138,8 @@ describe('Level Manager (levels/index.js) and rendering integration', () => {
     assert.equal(active.id, 1);
     assert.equal(active.name, 'The First Reflection');
     assert.strictEqual(manager.getActiveLevel(), active);
-    assert.deepStrictEqual(manager.getSupportedLevelIds(), [1]);
-    assert.throws(() => manager.loadLevel(2), /level 2/i);
+    assert.ok(manager.getSupportedLevelIds().includes(1));
+    assert.throws(() => manager.loadLevel(99), /level 99/i);
   });
 
   it('8. reset restores a clean initial Level 1 configuration', () => {
