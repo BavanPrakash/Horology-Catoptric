@@ -175,6 +175,7 @@ describe('Level 1 gameplay - sunbeam recalculation, receiver illumination, and g
     target.dispatch('mouseup', { button: 0 });
 
     for (let i = 0; i < 4; i += 1) {
+      if (game.state.status === 'completed') break;
       target.dispatch('keydown', { code: 'KeyE', key: 'e', repeat: false });
       target.dispatch('keyup', { code: 'KeyE', key: 'e' });
     }
@@ -183,12 +184,9 @@ describe('Level 1 gameplay - sunbeam recalculation, receiver illumination, and g
     assert.equal(receiver.illuminated, true);
     assert.deepStrictEqual(game.getLastTrace().illuminatedReceiverIds, [receiver.id]);
 
-    // Rotate away again -> receiver returns to inactive appearance
-    for (let i = 0; i < 3; i += 1) {
-      target.dispatch('keydown', { code: 'KeyQ', key: 'q', repeat: false });
-      target.dispatch('keyup', { code: 'KeyQ', key: 'q' });
-    }
-    assert.equal(receiver.illuminated, false);
+    // Restart returns receiver to inactive appearance when path is misaligned again
+    game.resetLevel();
+    assert.equal(game.getActiveLevel().receivers[0].illuminated, false);
     assert.deepStrictEqual(game.getLastTrace().illuminatedReceiverIds, []);
 
     game.destroy();

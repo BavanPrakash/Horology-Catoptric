@@ -14,7 +14,7 @@ export { createInitialState };
 
 /**
  * Initializes the HTML5 Canvas, loads Level 1, attaches input & gravity systems,
- * and prepares the animation loop.
+ * handles completion detection, and prepares the animation loop.
  *
  * @param {HTMLCanvasElement} canvas
  * @param {{ target?: EventTarget, enableInput?: boolean, levelId?: number, now?: () => number, validateAction?: Function }} [options]
@@ -56,14 +56,24 @@ export function initGame(canvas, options = {}) {
   let startTimeMs = null;
   let lastTrace = null;
   let lastRotationAtMs = null;
+  let completedAtMs = null;
+  let hasCompleted = false;
   let selectedReflectorId = null;
   const stateListeners = new Set();
+  const completionListeners = new Set();
 
   function getActiveReflectors() {
     if (state.reflectors?.length) {
       return state.reflectors;
     }
     return levelManager.getActiveLevel()?.reflectors ?? [];
+  }
+
+  function getActiveReceivers() {
+    if (state.receivers?.length) {
+      return state.receivers;
+    }
+    return levelManager.getActiveLevel()?.receivers ?? [];
   }
 
   function getSelectedReflector() {
@@ -84,8 +94,30 @@ export function initGame(canvas, options = {}) {
     }
   }
 
-  function render(timeSeconds = 0) {
-    const nowMs = now();
+  function notifyLevelComplete() {
+    const payload = {
+      level: levelManager.getActiveLevel(),
+      state,
+      gravity: getGravityState(state),
+      trace: lastTrace,
+    };
+    for (const listener of [...completionListeners]) {
+      listener(payload);
+    }
+  }
+
+  function isLevelSolved(trace) {
+    const activeReceivers = getActiveReceivers().filter((r) => r && r.active);
+    if (activeReceivers.length === 0 || !trace) {
+      return false;
+    }
+    const hitSet = new Set(trace.illuminatedReceiverIds ?? []);
+    return activeReceivers.every(
+      (receiver) => receiver.illuminated && hitSet.has(receiver.id)
+    );
+  }
+
+  function renderFrame(timeSeconds, nowMs) {
     const baseFeedback = input ? input.getFeedbackState() : null;
     const feedback = {
       ...(baseFeedback ?? {}),
@@ -97,7 +129,12 @@ export function initGame(canvas, options = {}) {
       lastRotationAtMs,
       nowMs,
     };
-    lastTrace = renderEnvironment(
+    const completionFeedback = {
+      completed: state.status === 'completed',
+      completedAtMs,
+      nowMs,
+    };
+    return renderEnvironment(
       ctx,
       canvas.width,
       canvas.height,
@@ -106,12 +143,32 @@ export function initGame(canvas, options = {}) {
       scene,
       feedback,
       gravityFeedback,
-      levelManager.getActiveLevel()
+      levelManager.getActiveLevel(),
+      completionFeedback
     );
+  }
+
+  function render(timeSeconds = 0) {
+    const nowMs = now();
+    lastTrace = renderFrame(timeSeconds, nowMs);
+
+    if (state.status === 'playing' && !hasCompleted && isLevelSolved(lastTrace)) {
+      hasCompleted = true;
+      state.status = 'completed';
+      completedAtMs = nowMs;
+      selectedReflectorId = null;
+      lastTrace = renderFrame(timeSeconds, nowMs);
+      notifyLevelComplete();
+      notifyStateChange();
+    }
+
     return lastTrace;
   }
 
   function selectReflectorAt(x, y) {
+    if (state.status !== 'playing') {
+      return null;
+    }
     const hit = findReflectorAtPoint(getActiveReflectors(), x, y);
     selectedReflectorId = hit ? hit.id : null;
     render(0);
@@ -120,6 +177,9 @@ export function initGame(canvas, options = {}) {
   }
 
   function cycleSelectedReflector() {
+    if (state.status !== 'playing') {
+      return null;
+    }
     const active = getActiveReflectors().filter((r) => r && r.active);
     if (active.length === 0) {
       selectedReflectorId = null;
@@ -157,7 +217,9 @@ export function initGame(canvas, options = {}) {
     }
     if (result.accepted) {
       render(0);
-      notifyStateChange();
+      if (state.status !== 'completed') {
+        notifyStateChange();
+      }
     }
     return result;
   }
@@ -196,6 +258,8 @@ export function initGame(canvas, options = {}) {
     const freshLevel = levelManager.resetActiveLevel();
     resetGravityState(state);
     state.status = 'playing';
+    hasCompleted = false;
+    completedAtMs = null;
     lastRotationAtMs = null;
     selectedReflectorId = null;
     render(0);
@@ -223,6 +287,9 @@ export function initGame(canvas, options = {}) {
         }
       }),
       input.on('pause', () => {
+        if (state.status === 'completed') {
+          return;
+        }
         state.status = state.status === 'playing' ? 'paused' : 'playing';
         notifyStateChange();
       }),
@@ -272,6 +339,7 @@ export function initGame(canvas, options = {}) {
     }
     inputUnsubscribers.length = 0;
     stateListeners.clear();
+    completionListeners.clear();
     input?.destroy();
   }
 
@@ -281,6 +349,14 @@ export function initGame(canvas, options = {}) {
     }
     stateListeners.add(listener);
     return () => stateListeners.delete(listener);
+  }
+
+  function onLevelComplete(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    completionListeners.add(listener);
+    return () => completionListeners.delete(listener);
   }
 
   const initialTrace = render(0);
@@ -302,6 +378,7 @@ export function initGame(canvas, options = {}) {
     getGravityState: () => getGravityState(state),
     performAction,
     onStateChange,
+    onLevelComplete,
     render,
     start,
     stop,
@@ -369,6 +446,7 @@ function bindGravityHudFeedback(game) {
     }
     if (statusEl) {
       statusEl.textContent = state.status;
+      statusEl.classList.toggle('is-completed', state.status === 'completed');
     }
     if (selectedEl) {
       const selected = game.getSelectedReflector();
@@ -397,9 +475,14 @@ function bootstrapBrowserGame() {
   const game = initGame(canvas);
   const unsubscribeUi = bindInputUiFeedback(game.input);
   const unsubscribeHud = bindGravityHudFeedback(game);
+  const restartBtn = document.getElementById('btn-restart');
+  const onRestartClick = () => game.resetLevel();
+  restartBtn?.addEventListener('click', onRestartClick);
+
   game.start();
 
   const cleanup = () => {
+    restartBtn?.removeEventListener('click', onRestartClick);
     unsubscribeUi();
     unsubscribeHud();
     game.destroy();

@@ -953,10 +953,82 @@ function drawGravityIndicator(ctx, scene, state, gravityFeedback) {
   ctx.restore();
 }
 
+function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback) {
+  if (state?.status !== 'completed') {
+    return;
+  }
+
+  const { cx, cy, innerRadius } = scene;
+  const elapsedSec =
+    completionFeedback?.completedAtMs && typeof completionFeedback.nowMs === 'number'
+      ? Math.max(0, (completionFeedback.nowMs - completionFeedback.completedAtMs) / 1000)
+      : timeSeconds;
+  const pulse = 0.9 + 0.1 * Math.sin(elapsedSec * 4);
+
+  ctx.save();
+
+  // Golden celebration aura along the pocketwatch dial
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerRadius - 4, 0, Math.PI * 2);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = `rgba(255, 217, 112, ${(0.55 * pulse).toFixed(3)})`;
+  ctx.stroke();
+
+  // Orbiting celebratory golden spark motes around the chamber rim
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i * Math.PI * 2) / 8 + elapsedSec * 0.45;
+    const sparkR = innerRadius * 0.86;
+    const sx = cx + Math.cos(angle) * sparkR;
+    const sy = cy + Math.sin(angle) * sparkR;
+
+    ctx.beginPath();
+    ctx.arc(sx, sy, 2.5 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.sunlightCore;
+    ctx.fill();
+  }
+
+  // Steampunk brass completion plaque
+  const boxW = Math.min(340, innerRadius * 1.48);
+  const boxH = 88;
+  const boxX = cx - boxW / 2;
+  const boxY = cy - boxH / 2;
+
+  ctx.fillStyle = 'rgba(13, 12, 15, 0.9)';
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = THEME.goldenSunlight;
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = THEME.agedBronze;
+  ctx.strokeRect(boxX + 4, boxY + 4, boxW - 8, boxH - 8);
+
+  drawScrew(ctx, boxX + 10, boxY + 10, 2.4);
+  drawScrew(ctx, boxX + boxW - 10, boxY + 10, 2.4);
+  drawScrew(ctx, boxX + 10, boxY + boxH - 10, 2.4);
+  drawScrew(ctx, boxX + boxW - 10, boxY + boxH - 10, 2.4);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = THEME.goldenSunlight;
+  ctx.font = '600 18px Georgia, serif';
+  ctx.fillText('LEVEL 1 COMPLETE', cx, boxY + 28);
+
+  ctx.fillStyle = THEME.ivoryText;
+  ctx.font = '12px Georgia, serif';
+  ctx.fillText('THE FIRST REFLECTION SOLVED', cx, boxY + 49);
+
+  ctx.fillStyle = THEME.mutedIvory;
+  ctx.font = '11px Georgia, serif';
+  ctx.fillText('Press R or Click Restart to Play Again', cx, boxY + 69);
+
+  ctx.restore();
+}
+
 /**
  * Renders the full steampunk pocketwatch environment, active level objects,
  * sunbeam reflection paths, reflectors, solar receivers, gravity indicator,
- * and optional non-gameplay input feedback.
+ * completion celebration, and optional non-gameplay input feedback.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} width
@@ -967,6 +1039,7 @@ function drawGravityIndicator(ctx, scene, state, gravityFeedback) {
  * @param {object | null} [inputFeedback=null]
  * @param {object | null} [gravityFeedback=null]
  * @param {object | null} [levelConfig=null]
+ * @param {object | null} [completionFeedback=null]
  */
 export function renderEnvironment(
   ctx,
@@ -977,7 +1050,8 @@ export function renderEnvironment(
   scene = createScene(width, height),
   inputFeedback = null,
   gravityFeedback = null,
-  levelConfig = null
+  levelConfig = null,
+  completionFeedback = null
 ) {
   drawWorkshopBackdrop(ctx, width, height);
   drawPocketwatchCasing(ctx, scene);
@@ -1034,6 +1108,7 @@ export function renderEnvironment(
 
   drawDialInscription(ctx, scene, state, levelConfig);
   drawGravityIndicator(ctx, scene, state, gravityFeedback);
+  drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback);
   drawInputFeedback(ctx, inputFeedback);
 
   return trace;
