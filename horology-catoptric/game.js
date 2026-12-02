@@ -1,4 +1,5 @@
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './src/config.js';
+import { createAchievementManager } from './src/achievements.js';
 import { createAudioManager } from './src/audio.js';
 import {
   getGravityState,
@@ -440,7 +441,7 @@ export function initGame(canvas, options = {}) {
     });
     if (result.rotated) {
       lastRotationAtMs = now();
-      notifyAudioEvent({ type: 'gravity', direction: result.direction });
+      notifyAudioEvent({ type: 'gravity', direction: result.currentDirection });
     }
     if (result.accepted) {
       render(0);
@@ -1278,6 +1279,185 @@ export function bindAudioController({
   };
 }
 
+/**
+ * Connects achievement tracking, localStorage persistence (independent of
+ * level progression reset), queued unlock notifications, and the Main Menu
+ * Achievements overlay screen.
+ */
+export function bindAchievementsController({
+  game,
+  achievements,
+  achievementsOverlayEl = null,
+  mainMenuOverlayEl = null,
+  openAchievementsBtn = null,
+  backFromAchievementsBtn = null,
+  listEl = null,
+  summaryEl = null,
+  toastEl = null,
+  toastBadgeEl = null,
+  toastTitleEl = null,
+  toastDescEl = null,
+  toastDurationMs = 2600,
+  isActiveGameplay = () => game?.state?.status === 'playing',
+  setTimer = globalThis.setTimeout?.bind(globalThis),
+  clearTimer = globalThis.clearTimeout?.bind(globalThis),
+} = {}) {
+  if (!game || !achievements) {
+    return {
+      openAchievements: () => {},
+      closeAchievements: () => {},
+      destroy: () => {},
+    };
+  }
+
+  let destroyed = false;
+  let activeToastTimer = null;
+  const toastQueue = [];
+
+  const showNextToast = () => {
+    if (destroyed || !toastEl) {
+      return;
+    }
+    if (toastQueue.length === 0) {
+      toastEl.hidden = true;
+      activeToastTimer = null;
+      return;
+    }
+
+    const next = toastQueue.shift();
+    if (toastBadgeEl) toastBadgeEl.textContent = next.badge;
+    if (toastTitleEl) toastTitleEl.textContent = next.title;
+    if (toastDescEl) toastDescEl.textContent = next.description;
+    toastEl.hidden = false;
+
+    if (typeof setTimer === 'function') {
+      activeToastTimer = setTimer(() => {
+        activeToastTimer = null;
+        showNextToast();
+      }, toastDurationMs);
+    }
+  };
+
+  const enqueueToast = (achievement) => {
+    if (destroyed || !achievement || !toastEl) {
+      return;
+    }
+    toastQueue.push(achievement);
+    if (activeToastTimer === null && toastEl.hidden) {
+      showNextToast();
+    }
+  };
+
+  const escapeHtml = (str) =>
+    String(str)
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+
+  const renderAchievementsUi = (snapshot = achievements.getSnapshot()) => {
+    if (openAchievementsBtn) {
+      openAchievementsBtn.textContent = `Achievements (${snapshot.unlockedCount}/${snapshot.totalCount})`;
+    }
+    if (summaryEl) {
+      summaryEl.textContent = `Unlocked ${snapshot.unlockedCount} of ${snapshot.totalCount} Horological Milestones`;
+    }
+    if (listEl) {
+      listEl.innerHTML = snapshot.achievements
+        .map(
+          (item) => `
+            <article class="achievement-card ${item.unlocked ? 'is-unlocked' : 'is-locked'}" role="listitem" data-achievement-id="${item.id}">
+              <div class="achievement-badge" aria-hidden="true">${escapeHtml(item.badge)}</div>
+              <div class="achievement-meta">
+                <strong class="achievement-title">${escapeHtml(item.title)}</strong>
+                <span class="achievement-desc">${escapeHtml(item.description)}</span>
+                <span class="achievement-state">${item.unlocked ? 'Unlocked' : 'Locked'}</span>
+              </div>
+            </article>
+          `
+        )
+        .join('');
+    }
+  };
+
+  const openAchievements = () => {
+    renderAchievementsUi();
+    if (mainMenuOverlayEl) {
+      mainMenuOverlayEl.hidden = true;
+    }
+    if (achievementsOverlayEl) {
+      achievementsOverlayEl.hidden = false;
+    }
+    backFromAchievementsBtn?.focus?.();
+  };
+
+  const closeAchievements = ({ returnToMenu = true } = {}) => {
+    if (achievementsOverlayEl) {
+      achievementsOverlayEl.hidden = true;
+    }
+    if (returnToMenu && mainMenuOverlayEl) {
+      mainMenuOverlayEl.hidden = false;
+      openAchievementsBtn?.focus?.();
+    }
+  };
+
+  const onOpenClick = () => openAchievements();
+  const onBackClick = () => closeAchievements({ returnToMenu: true });
+
+  openAchievementsBtn?.addEventListener?.('click', onOpenClick);
+  backFromAchievementsBtn?.addEventListener?.('click', onBackClick);
+
+  achievements.syncFromProgression(game.progression.getSnapshot());
+  renderAchievementsUi();
+
+  const unsubUnlock = achievements.onUnlock((ach) => {
+    enqueueToast(ach);
+  });
+  const unsubChange = achievements.onChange((snap) => {
+    renderAchievementsUi(snap);
+  });
+  const unsubComplete = game.onLevelComplete((payload) => {
+    achievements.recordLevelCompletion({
+      levelId: payload?.level?.id,
+      illuminatedCount: payload?.trace?.illuminatedReceiverIds?.length ?? 0,
+      progressionSnapshot: payload?.progression,
+    });
+  });
+  const unsubState = game.onStateChange((state, gravity) => {
+    if (state?.status === 'playing' && isActiveGameplay()) {
+      achievements.recordGravityDirection(gravity?.direction);
+    }
+  });
+  const unsubAudioEvt = game.onAudioEvent((ev) => {
+    if (ev?.type === 'gravity' && Number.isInteger(ev.direction)) {
+      achievements.recordGravityDirection(ev.direction);
+    }
+  });
+
+  const destroy = () => {
+    destroyed = true;
+    if (activeToastTimer !== null && typeof clearTimer === 'function') {
+      clearTimer(activeToastTimer);
+    }
+    activeToastTimer = null;
+    toastQueue.length = 0;
+    openAchievementsBtn?.removeEventListener?.('click', onOpenClick);
+    backFromAchievementsBtn?.removeEventListener?.('click', onBackClick);
+    unsubUnlock();
+    unsubChange();
+    unsubComplete();
+    unsubState();
+    unsubAudioEvt();
+    achievements.destroy();
+  };
+
+  return {
+    openAchievements,
+    closeAchievements,
+    renderAchievementsUi,
+    destroy,
+  };
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -1292,10 +1472,12 @@ function bootstrapBrowserGame() {
   const startingPageHomeEl = document.getElementById('starting-page-home');
   const howToPlayPanelEl = document.getElementById('how-to-play-panel');
   const mainMenuOverlayEl = document.getElementById('main-menu-overlay');
+  const achievementsOverlayEl = document.getElementById('achievements-overlay');
   const resetDialogEl = document.getElementById('reset-confirm-dialog');
   const isOverlayClosed = () =>
     (startingPageOverlayEl ? startingPageOverlayEl.hidden : true) &&
     (mainMenuOverlayEl ? mainMenuOverlayEl.hidden : true) &&
+    (achievementsOverlayEl ? achievementsOverlayEl.hidden : true) &&
     (resetDialogEl ? resetDialogEl.hidden : true);
   const game = initGame(canvas, {
     levelId: requestedLevel,
@@ -1331,7 +1513,16 @@ function bootstrapBrowserGame() {
   const startAudioMuteBtn = document.getElementById('btn-start-audio-mute');
   const musicVolumeEl = document.getElementById('audio-music-volume');
   const sfxVolumeEl = document.getElementById('audio-sfx-volume');
+  const openAchievementsBtn = document.getElementById('btn-open-achievements');
+  const backFromAchievementsBtn = document.getElementById('btn-achievements-back');
+  const achievementsListEl = document.getElementById('achievements-list');
+  const achievementsSummaryEl = document.getElementById('achievements-summary');
+  const achievementToastEl = document.getElementById('achievement-toast');
+  const achievementToastBadgeEl = document.getElementById('achievement-toast-badge');
+  const achievementToastTitleEl = document.getElementById('achievement-toast-title');
+  const achievementToastDescEl = document.getElementById('achievement-toast-desc');
   const audio = createAudioManager();
+  const achievements = createAchievementManager();
   const startNav = bindStartPageNavigation({
     startingPageOverlayEl,
     startingPageHomeEl,
@@ -1345,6 +1536,21 @@ function bootstrapBrowserGame() {
   });
   const { openStartingPage, openMainMenu, closeMainMenu, hideHowToPlay, destroy: destroyStartNav } =
     startNav;
+  const achievementsController = bindAchievementsController({
+    game,
+    achievements,
+    achievementsOverlayEl,
+    mainMenuOverlayEl,
+    openAchievementsBtn,
+    backFromAchievementsBtn,
+    listEl: achievementsListEl,
+    summaryEl: achievementsSummaryEl,
+    toastEl: achievementToastEl,
+    toastBadgeEl: achievementToastBadgeEl,
+    toastTitleEl: achievementToastTitleEl,
+    toastDescEl: achievementToastDescEl,
+    isActiveGameplay: () => isOverlayClosed() && game.state.status === 'playing',
+  });
   const audioController = bindAudioController({
     game,
     audio,
@@ -1352,7 +1558,8 @@ function bootstrapBrowserGame() {
     doc: document,
     isMenuActive: () =>
       (startingPageOverlayEl ? !startingPageOverlayEl.hidden : false) ||
-      (mainMenuOverlayEl ? !mainMenuOverlayEl.hidden : false),
+      (mainMenuOverlayEl ? !mainMenuOverlayEl.hidden : false) ||
+      (achievementsOverlayEl ? !achievementsOverlayEl.hidden : false),
     muteButtons: [audioMuteBtn, startAudioMuteBtn],
     musicVolumeEl,
     sfxVolumeEl,
@@ -1398,6 +1605,7 @@ function bootstrapBrowserGame() {
   };
   const onMainMenuClick = () => {
     closeResetDialog();
+    achievementsController.closeAchievements({ returnToMenu: false });
     openMainMenu();
   };
   const onMenuBackdropClick = (event) => {
@@ -1456,6 +1664,11 @@ function bootstrapBrowserGame() {
       if (howToPlayPanelEl && !howToPlayPanelEl.hidden) {
         hideHowToPlay();
       }
+      return;
+    }
+    if (event.key === 'Escape' && achievementsOverlayEl && !achievementsOverlayEl.hidden) {
+      event.stopPropagation?.();
+      achievementsController.closeAchievements({ returnToMenu: true });
       return;
     }
     if (event.key === 'Escape' && mainMenuOverlayEl && !mainMenuOverlayEl.hidden) {
@@ -1525,6 +1738,7 @@ function bootstrapBrowserGame() {
     resetDialogEl?.removeEventListener('click', onResetDialogBackdropClick);
     document.removeEventListener('keydown', onDialogKeyDown);
     audioController.destroy();
+    achievementsController.destroy();
     destroyStartNav();
     for (const [card, handler] of menuCardHandlers) {
       card.removeEventListener('click', handler);
@@ -1541,6 +1755,7 @@ function bootstrapBrowserGame() {
   window.addEventListener('pagehide', cleanup, { once: true });
   window.__HOROLOGY_GAME__ = game;
   window.__HOROLOGY_AUDIO__ = audio;
+  window.__HOROLOGY_ACHIEVEMENTS__ = achievements;
 }
 
 if (typeof document !== 'undefined') {

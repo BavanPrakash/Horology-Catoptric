@@ -237,8 +237,34 @@
         <p id="main-menu-notice" class="main-menu-notice">Complete each chamber in order to unlock the next mechanism.</p>
         <div class="main-menu-actions">
           <button type="button" id="btn-back-to-start" class="hud-menu-btn main-menu-back-btn">Title Screen</button>
+          <button type="button" id="btn-open-achievements" class="hud-menu-btn main-menu-achievements-btn">Achievements (0/8)</button>
           <button type="button" id="btn-start-game" class="next-level-btn main-menu-start-btn">Start Chamber 1</button>
         </div>
+      </div>
+    </div>
+
+    <div id="achievements-overlay" class="main-menu-overlay achievements-overlay" role="dialog" aria-modal="true" aria-labelledby="achievements-title" hidden>
+      <div class="main-menu-card achievements-card">
+        <div class="header-ornament" aria-hidden="true">
+          <span class="ornament-line"></span>
+          <span class="ornament-diamond"></span>
+          <span class="ornament-line"></span>
+        </div>
+        <h2 id="achievements-title" class="main-menu-title">CHRONOMETER ACHIEVEMENTS</h2>
+        <p id="achievements-summary" class="main-menu-subtitle">Unlocked 0 of 8 Horological Milestones</p>
+        <div id="achievements-list" class="achievements-grid" role="list" aria-label="Achievements"></div>
+        <div class="main-menu-actions">
+          <button type="button" id="btn-achievements-back" class="hud-menu-btn main-menu-back-btn">Back</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="achievement-toast" class="achievement-toast" role="status" aria-live="polite" hidden>
+      <div id="achievement-toast-badge" class="achievement-toast-badge" aria-hidden="true">★</div>
+      <div class="achievement-toast-copy">
+        <span class="achievement-toast-kicker">Achievement Unlocked</span>
+        <strong id="achievement-toast-title" class="achievement-toast-title">First Steps</strong>
+        <span id="achievement-toast-desc" class="achievement-toast-desc">Complete Level 1.</span>
       </div>
     </div>
 

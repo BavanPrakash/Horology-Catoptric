@@ -606,6 +606,8 @@ body {
 .starting-page-home[hidden],
 .how-to-play-panel[hidden],
 .main-menu-overlay[hidden],
+.achievements-overlay[hidden],
+.achievement-toast[hidden],
 .reset-confirm-dialog[hidden] {
   display: none;
 }
@@ -839,6 +841,153 @@ body {
   .start-gear-sm {
     animation: none;
   }
+}
+
+/* Achievements Screen & Toast Notification */
+.achievements-overlay {
+  z-index: 46;
+}
+
+.achievements-card {
+  width: min(640px, 100%);
+}
+
+.achievements-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.achievement-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel-inset);
+  border: 1px solid var(--aged-bronze);
+  opacity: 0.6;
+}
+
+.achievement-card.is-unlocked {
+  opacity: 1;
+  border-color: var(--golden-sunlight);
+  background: linear-gradient(135deg, rgba(200, 155, 60, 0.2), #15120e);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 194, 0.2);
+}
+
+.achievement-badge {
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--muted-ivory);
+  background: #1b1712;
+  border: 1px solid var(--aged-bronze);
+}
+
+.achievement-card.is-unlocked .achievement-badge {
+  color: #14100b;
+  background: linear-gradient(180deg, var(--golden-sunlight), var(--antique-brass));
+  border-color: #fff4c2;
+  box-shadow: 0 0 10px rgba(255, 217, 112, 0.4);
+}
+
+.achievement-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.achievement-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ivory-text);
+}
+
+.achievement-card.is-unlocked .achievement-title {
+  color: var(--golden-sunlight);
+}
+
+.achievement-desc {
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--muted-ivory);
+}
+
+.achievement-state {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--aged-bronze);
+}
+
+.achievement-card.is-unlocked .achievement-state {
+  color: var(--bright-brass);
+}
+
+.achievement-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 60;
+  max-width: 340px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #272017 0%, #15120e 100%);
+  border: 1.5px solid var(--golden-sunlight);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.8),
+    0 0 22px rgba(255, 217, 112, 0.25);
+}
+
+.achievement-toast-badge {
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #14100b;
+  background: linear-gradient(180deg, var(--golden-sunlight), var(--antique-brass));
+  border: 1px solid #fff4c2;
+}
+
+.achievement-toast-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.achievement-toast-kicker {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bright-brass);
+}
+
+.achievement-toast-title {
+  font-size: 0.88rem;
+  color: var(--golden-sunlight);
+}
+
+.achievement-toast-desc {
+  font-size: 0.76rem;
+  color: var(--muted-ivory);
 }
 
 /* Main Menu Overlay */
@@ -1131,6 +1280,17 @@ body {
 
   .how-to-play-grid {
     grid-template-columns: 1fr;
+  }
+
+  .achievements-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .achievement-toast {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    max-width: none;
   }
 
   .controls-bar {
