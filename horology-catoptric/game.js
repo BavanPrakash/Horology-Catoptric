@@ -1,6 +1,13 @@
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './src/config.js';
 import { createAchievementManager } from './src/achievements.js';
 import { createAudioManager } from './src/audio.js';
+import {
+  GAME_MODES,
+  formatCountdown,
+  getLevelTimeLimitSeconds,
+  getTimerWarningLevel,
+  normalizeGameMode,
+} from './src/timer.js';
 import { createLevelTransitionController } from './src/transition.js';
 import {
   getGravityState,
@@ -107,11 +114,58 @@ export function initGame(canvas, options = {}) {
   let selectedReflectorId = null;
   let lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
   let lastObservedReflectionCount = null;
+  let gameMode = normalizeGameMode(options.gameMode);
+  let timeLimitSeconds =
+    gameMode === GAME_MODES.TIMED ? getLevelTimeLimitSeconds(initialLevelId) : null;
+  let timeRemainingSeconds = timeLimitSeconds;
+  let hasTimedOut = false;
+  let lastDisplayedTimerSecond = null;
+  let lastWarningLevel = 'normal';
   const stateListeners = new Set();
   const completionListeners = new Set();
   const collisionListeners = new Set();
   const audioListeners = new Set();
   const frameTickListeners = new Set();
+  const timeoutListeners = new Set();
+
+  function getTimerState() {
+    const isTimed = gameMode === GAME_MODES.TIMED;
+    const remaining = isTimed ? Math.max(0, timeRemainingSeconds ?? 0) : null;
+    return {
+      mode: gameMode,
+      enabled: isTimed,
+      timeLimitSeconds: isTimed ? timeLimitSeconds : null,
+      remainingSeconds: remaining,
+      formatted: isTimed ? formatCountdown(remaining) : null,
+      warningLevel: isTimed ? getTimerWarningLevel(remaining) : 'normal',
+      timedOut: isTimed && hasTimedOut,
+    };
+  }
+
+  function syncLevelTimerFor(levelId, preserveTimer = false) {
+    if (gameMode !== GAME_MODES.TIMED) {
+      timeLimitSeconds = null;
+      timeRemainingSeconds = null;
+      hasTimedOut = false;
+      lastDisplayedTimerSecond = null;
+      lastWarningLevel = 'normal';
+      return;
+    }
+    const limit = getLevelTimeLimitSeconds(levelId);
+    timeLimitSeconds = limit;
+    if (!preserveTimer || timeRemainingSeconds === null) {
+      timeRemainingSeconds = limit;
+    }
+    hasTimedOut = false;
+    lastDisplayedTimerSecond = Math.ceil(timeRemainingSeconds);
+    lastWarningLevel = getTimerWarningLevel(timeRemainingSeconds);
+  }
+
+  function notifyTimeout(payload) {
+    for (const listener of [...timeoutListeners]) {
+      listener(payload);
+    }
+  }
 
   function notifyAudioEvent(event) {
     for (const listener of [...audioListeners]) {
@@ -223,7 +277,7 @@ export function initGame(canvas, options = {}) {
     isHandlingCollision = true;
     try {
       lastCollisionResetAtMs = now();
-      resetLevel({ preserveCollisionFlash: true });
+      resetLevel({ preserveCollisionFlash: true, preserveTimer: true });
       notifyHazardCollision(collision);
       return true;
     } finally {
@@ -278,6 +332,40 @@ export function initGame(canvas, options = {}) {
     const collision = evaluateCollisions();
     if (collision.collided) {
       handleHazardCollisionReset(collision);
+    }
+
+    if (
+      gameMode === GAME_MODES.TIMED &&
+      state.status === 'playing' &&
+      !hasTimedOut &&
+      timeRemainingSeconds !== null
+    ) {
+      timeRemainingSeconds = Math.max(0, timeRemainingSeconds - dtSeconds);
+      if (timeRemainingSeconds <= 0) {
+        timeRemainingSeconds = 0;
+        hasTimedOut = true;
+        state.status = 'timeout';
+        selectedReflectorId = null;
+        render(0);
+        notifyAudioEvent({
+          type: 'timeout',
+          levelId: activeLevel?.id ?? state.currentLevel,
+        });
+        notifyTimeout({
+          level: activeLevel,
+          timer: getTimerState(),
+        });
+        notifyStateChange();
+        return;
+      }
+
+      const currentSecond = Math.ceil(timeRemainingSeconds);
+      const currentWarning = getTimerWarningLevel(timeRemainingSeconds);
+      if (currentSecond !== lastDisplayedTimerSecond || currentWarning !== lastWarningLevel) {
+        lastDisplayedTimerSecond = currentSecond;
+        lastWarningLevel = currentWarning;
+        notifyStateChange();
+      }
     }
   }
 
@@ -510,6 +598,7 @@ export function initGame(canvas, options = {}) {
     selectedReflectorId = null;
     lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
     lastObservedReflectionCount = null;
+    syncLevelTimerFor(levelConfig.id, Boolean(resetOptions.preserveTimer));
     render(0);
     notifyStateChange();
     return levelConfig;
@@ -619,8 +708,24 @@ export function initGame(canvas, options = {}) {
     }
   }
 
+  function setGameMode(nextMode, modeOptions = {}) {
+    const normalized = normalizeGameMode(nextMode);
+    const activeId = levelManager.getActiveLevel()?.id ?? state.currentLevel ?? 1;
+    const modeChanged = gameMode !== normalized;
+    gameMode = normalized;
+    if (modeChanged || modeOptions.resetTimer) {
+      syncLevelTimerFor(activeId, false);
+      if (state.status === 'timeout') {
+        state.status = 'playing';
+      }
+      render(0);
+      notifyStateChange();
+    }
+    return getTimerState();
+  }
+
   function togglePause() {
-    if (state.status === 'completed') {
+    if (state.status === 'completed' || state.status === 'timeout') {
       return state.status;
     }
     if (typeof options.canPause === 'function' && !options.canPause()) {
@@ -688,11 +793,14 @@ export function initGame(canvas, options = {}) {
       lastFrameTimeMs = timestampMs;
       const elapsedSeconds = (timestampMs - startTimeMs) / 1000;
 
+      const wasTransitionActive = Boolean(transitionState?.active);
       for (const listener of [...frameTickListeners]) {
         listener(dtSeconds, elapsedSeconds);
       }
 
-      update(dtSeconds);
+      if (!wasTransitionActive && !transitionState?.active) {
+        update(dtSeconds);
+      }
       render(elapsedSeconds);
       if (running) {
         rafId = raf(tick);
@@ -721,6 +829,7 @@ export function initGame(canvas, options = {}) {
     collisionListeners.clear();
     audioListeners.clear();
     frameTickListeners.clear();
+    timeoutListeners.clear();
     transitionState = null;
     input?.destroy();
   }
@@ -769,6 +878,14 @@ export function initGame(canvas, options = {}) {
     return () => collisionListeners.delete(listener);
   }
 
+  function onTimeout(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    timeoutListeners.add(listener);
+    return () => timeoutListeners.delete(listener);
+  }
+
   const initialTrace = render(0);
 
   return {
@@ -799,12 +916,16 @@ export function initGame(canvas, options = {}) {
     update,
     getLastTrace: () => lastTrace ?? initialTrace,
     getGravityState: () => getGravityState(state),
+    getGameMode: () => gameMode,
+    setGameMode,
+    getTimerState,
     performAction,
     onStateChange,
     onLevelComplete,
     onHazardCollision,
     onAudioEvent,
     onFrameTick,
+    onTimeout,
     setTransitionState,
     render,
     start,
@@ -848,10 +969,14 @@ function bindInputUiFeedback(input) {
 function bindGravityHudFeedback(game) {
   const levelEl = document.getElementById('hud-level');
   const difficultyEl = document.getElementById('hud-difficulty');
+  const modeBadgeEl = document.getElementById('hud-mode-badge');
   const actionsEl = document.getElementById('hud-actions');
   const gravityEl = document.getElementById('hud-gravity');
   const rotationsEl = document.getElementById('hud-rotations');
   const statusEl = document.getElementById('hud-status');
+  const timerDividerEl = document.getElementById('hud-timer-divider');
+  const timerChipEl = document.getElementById('hud-timer-chip');
+  const timerEl = document.getElementById('hud-timer');
   const selectedEl = document.getElementById('hud-selected');
   const objectiveEl = document.getElementById('hud-objective');
   const unlockNoticeEl = document.getElementById('hud-unlock-notice');
@@ -863,6 +988,8 @@ function bindGravityHudFeedback(game) {
   const slotsContainerEl = document.querySelector('.hud-reserved-slots');
   const levelBtns = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')];
   const menuLevelCards = [...document.querySelectorAll('.main-menu-levels .menu-level-card[data-menu-level]')];
+  const classicModeBtnEl = document.getElementById('btn-mode-classic');
+  const timedModeBtnEl = document.getElementById('btn-mode-timed');
   const startGameBtnEl = document.getElementById('btn-start-game');
   const rotateCcwBtnEl = document.getElementById('btn-rotate-ccw');
   const rotateCwBtnEl = document.getElementById('btn-rotate-cw');
@@ -872,6 +999,7 @@ function bindGravityHudFeedback(game) {
   const formatStatus = (raw) => {
     if (!raw) return 'Playing';
     if (raw === 'completed') return 'Completed';
+    if (raw === 'timeout') return "Time's Up";
     return raw.charAt(0).toUpperCase() + raw.slice(1);
   };
 
@@ -919,6 +1047,31 @@ function bindGravityHudFeedback(game) {
       statusEl.textContent = formatStatus(state.status);
       statusEl.classList.toggle('is-completed', state.status === 'completed');
     }
+    const timerState = game.getTimerState?.() ?? null;
+    const isTimed = Boolean(timerState?.enabled);
+    if (modeBadgeEl) {
+      modeBadgeEl.textContent = isTimed ? 'Time Challenge' : 'Classic';
+      modeBadgeEl.classList.toggle('is-timed', isTimed);
+    }
+    if (timerDividerEl) {
+      timerDividerEl.hidden = !isTimed;
+    }
+    if (timerChipEl) {
+      timerChipEl.hidden = !isTimed;
+      timerChipEl.classList.toggle('is-warning', isTimed && timerState.warningLevel === 'warning');
+      timerChipEl.classList.toggle('is-critical', isTimed && timerState.warningLevel === 'critical');
+    }
+    if (timerEl && isTimed) {
+      timerEl.textContent = timerState.formatted ?? '00:00';
+    }
+    if (classicModeBtnEl) {
+      classicModeBtnEl.classList.toggle('is-selected', !isTimed);
+      classicModeBtnEl.setAttribute('aria-pressed', String(!isTimed));
+    }
+    if (timedModeBtnEl) {
+      timedModeBtnEl.classList.toggle('is-selected', isTimed);
+      timedModeBtnEl.setAttribute('aria-pressed', String(isTimed));
+    }
     if (selectedEl) {
       const selected = game.getSelectedReflector();
       selectedEl.textContent = selected ? `Mirror ${selected.label ?? selected.id}` : 'None';
@@ -935,7 +1088,7 @@ function bindGravityHudFeedback(game) {
       cycleMirrorBtnEl.disabled = !isPlaying;
     }
     if (pauseBtnEl) {
-      pauseBtnEl.disabled = state.status === 'completed';
+      pauseBtnEl.disabled = state.status === 'completed' || state.status === 'timeout';
       pauseBtnEl.textContent = state.status === 'paused' ? 'Resume' : 'Pause';
     }
     if (objectiveEl) {
@@ -969,6 +1122,7 @@ function bindGravityHudFeedback(game) {
       card.classList.toggle('is-locked', !unlocked);
       card.classList.toggle('is-completed', completed);
       card.classList.toggle('is-active', isCurrent);
+      card.classList.toggle('is-timed-visible', isTimed);
       const numEl = card.querySelector('.menu-level-num');
       if (numEl) {
         numEl.textContent = unlocked
@@ -1179,7 +1333,9 @@ export function bindAudioController({
   const syncAudioMode = () => {
     const menuActive = Boolean(isMenuActive());
     audio.setMusicMode(menuActive ? 'menu' : 'gameplay');
-    audio.setPaused(!menuActive && game.state.status === 'paused');
+    audio.setPaused(
+      !menuActive && (game.state.status === 'paused' || game.state.status === 'timeout')
+    );
   };
 
   const syncAudioUi = (settings = audio.getSettings()) => {
@@ -1754,6 +1910,108 @@ export function bindLevelTransitionController({
   };
 }
 
+/**
+ * Connects Classic / Time Challenge mode selection buttons and the TIME'S UP overlay
+ * (RETRY & MAIN MENU actions) cleanly without extra timers or duplicate listeners.
+ */
+export function bindTimeChallengeController({
+  game,
+  classicModeBtn = null,
+  timedModeBtn = null,
+  timeoutOverlayEl = null,
+  timeoutSubtitleEl = null,
+  retryBtn = null,
+  mainMenuBtn = null,
+  onOpenMainMenu = null,
+  onStateSync = null,
+} = {}) {
+  if (!game) {
+    return {
+      syncTimeoutOverlay: () => {},
+      closeTimeoutOverlay: () => {},
+      destroy: () => {},
+    };
+  }
+
+  const closeTimeoutOverlay = () => {
+    if (timeoutOverlayEl) {
+      timeoutOverlayEl.hidden = true;
+    }
+  };
+
+  const syncTimeoutOverlay = () => {
+    if (!timeoutOverlayEl) {
+      return;
+    }
+    const isTimeout = game.state?.status === 'timeout';
+    if (!isTimeout) {
+      timeoutOverlayEl.hidden = true;
+      return;
+    }
+    const level = game.getActiveLevel?.();
+    const timer = game.getTimerState?.();
+    if (timeoutSubtitleEl) {
+      const limitStr = formatCountdown(timer?.timeLimitSeconds ?? 0);
+      timeoutSubtitleEl.textContent = level
+        ? `Level ${level.id} · ${level.name} expired after ${limitStr}.`
+        : 'The pocketwatch spring wound down before the chamber could be aligned.';
+    }
+    timeoutOverlayEl.hidden = false;
+    retryBtn?.focus?.();
+  };
+
+  const selectMode = (nextMode) => {
+    closeTimeoutOverlay();
+    game.setGameMode?.(nextMode, { resetTimer: true });
+    // Reset active chamber board when switching modes so timers and actions always start clean
+    game.resetLevel?.();
+    onStateSync?.();
+  };
+
+  const onClassicClick = () => selectMode(GAME_MODES.CLASSIC);
+  const onTimedClick = () => selectMode(GAME_MODES.TIMED);
+  const onRetryClick = () => {
+    closeTimeoutOverlay();
+    game.resetLevel?.();
+    onStateSync?.();
+  };
+  const onTimeoutMenuClick = () => {
+    closeTimeoutOverlay();
+    onOpenMainMenu?.();
+    onStateSync?.();
+  };
+
+  classicModeBtn?.addEventListener?.('click', onClassicClick);
+  timedModeBtn?.addEventListener?.('click', onTimedClick);
+  retryBtn?.addEventListener?.('click', onRetryClick);
+  mainMenuBtn?.addEventListener?.('click', onTimeoutMenuClick);
+
+  const unsubTimeout =
+    typeof game.onTimeout === 'function' ? game.onTimeout(() => syncTimeoutOverlay()) : () => {};
+  const unsubState =
+    typeof game.onStateChange === 'function'
+      ? game.onStateChange(() => syncTimeoutOverlay())
+      : () => {};
+
+  syncTimeoutOverlay();
+
+  const destroy = () => {
+    classicModeBtn?.removeEventListener?.('click', onClassicClick);
+    timedModeBtn?.removeEventListener?.('click', onTimedClick);
+    retryBtn?.removeEventListener?.('click', onRetryClick);
+    mainMenuBtn?.removeEventListener?.('click', onTimeoutMenuClick);
+    unsubTimeout();
+    unsubState();
+    closeTimeoutOverlay();
+  };
+
+  return {
+    syncTimeoutOverlay,
+    closeTimeoutOverlay,
+    destroy,
+  };
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -1763,6 +2021,7 @@ function bootstrapBrowserGame() {
   const params = new URLSearchParams(window.location.search);
   const parsedLevel = Number(params.get('level'));
   const requestedLevel = Number.isInteger(parsedLevel) && parsedLevel >= 1 ? parsedLevel : 1;
+  const requestedMode = normalizeGameMode(params.get('mode'));
 
   const startingPageOverlayEl = document.getElementById('starting-page-overlay');
   const startingPageHomeEl = document.getElementById('starting-page-home');
@@ -1772,6 +2031,12 @@ function bootstrapBrowserGame() {
   const settingsOverlayEl = document.getElementById('settings-overlay');
   const telemetryPanelEl = document.getElementById('telemetry-panel');
   const resetDialogEl = document.getElementById('reset-confirm-dialog');
+  const timeoutOverlayEl = document.getElementById('timeout-overlay');
+  const timeoutSubtitleEl = document.getElementById('timeout-subtitle');
+  const timeoutRetryBtn = document.getElementById('btn-timeout-retry');
+  const timeoutMenuBtn = document.getElementById('btn-timeout-menu');
+  const classicModeBtn = document.getElementById('btn-mode-classic');
+  const timedModeBtn = document.getElementById('btn-mode-timed');
   const transitionOverlayEl = document.getElementById('level-transition-overlay');
   const transitionLevelNumEl = document.getElementById('transition-level-num');
   const transitionLevelNameEl = document.getElementById('transition-level-name');
@@ -1785,9 +2050,11 @@ function bootstrapBrowserGame() {
     (achievementsOverlayEl ? achievementsOverlayEl.hidden : true) &&
     (settingsOverlayEl ? settingsOverlayEl.hidden : true) &&
     (resetDialogEl ? resetDialogEl.hidden : true) &&
+    (timeoutOverlayEl ? timeoutOverlayEl.hidden : true) &&
     (transitionOverlayEl ? transitionOverlayEl.hidden : true);
   const game = initGame(canvas, {
     levelId: requestedLevel,
+    gameMode: requestedMode,
     canPause: isOverlayClosed,
     canInteract: isOverlayClosed,
   });
@@ -1901,6 +2168,17 @@ function bootstrapBrowserGame() {
     restartBtn,
     pauseBtn,
   });
+  const timeChallengeController = bindTimeChallengeController({
+    game,
+    classicModeBtn,
+    timedModeBtn,
+    timeoutOverlayEl,
+    timeoutSubtitleEl,
+    retryBtn: timeoutRetryBtn,
+    mainMenuBtn: timeoutMenuBtn,
+    onOpenMainMenu: () => openMainMenu(),
+    onStateSync: () => audioController.syncAudioMode(),
+  });
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
       const levelId = Number(btn.dataset.level);
@@ -1939,13 +2217,17 @@ function bootstrapBrowserGame() {
   };
   const onStartGameClick = () => {
     const highest = game.progression.getHighestUnlockedLevel();
-    if (game.getActiveLevel()?.id !== highest && game.progression.isLevelUnlocked(highest)) {
+    if (
+      (game.getActiveLevel()?.id !== highest || game.state.status === 'timeout') &&
+      game.progression.isLevelUnlocked(highest)
+    ) {
       game.loadLevel(highest);
     }
     closeMainMenu();
   };
   const onMainMenuClick = () => {
     transitionController.cancel();
+    timeChallengeController.closeTimeoutOverlay();
     closeResetDialog();
     floatingPanels.closeSettings();
     floatingPanels.setTelemetryOpen(false);
@@ -1955,6 +2237,7 @@ function bootstrapBrowserGame() {
   const onMenuBackdropClick = (event) => {
     if (event.target === mainMenuOverlayEl) {
       closeMainMenu();
+      timeChallengeController.syncTimeoutOverlay();
       audioController.syncAudioMode();
     }
   };
@@ -2006,6 +2289,10 @@ function bootstrapBrowserGame() {
       event.stopPropagation?.();
       return;
     }
+    if (event.key === 'Escape' && timeoutOverlayEl && !timeoutOverlayEl.hidden) {
+      event.stopPropagation?.();
+      return;
+    }
     if (event.key === 'Escape' && resetDialogEl && !resetDialogEl.hidden) {
       event.stopPropagation?.();
       onCancelResetClick();
@@ -2036,6 +2323,7 @@ function bootstrapBrowserGame() {
     if (event.key === 'Escape' && mainMenuOverlayEl && !mainMenuOverlayEl.hidden) {
       event.stopPropagation?.();
       closeMainMenu();
+      timeChallengeController.syncTimeoutOverlay();
       audioController.syncAudioMode();
     }
   };
@@ -2104,6 +2392,7 @@ function bootstrapBrowserGame() {
     document.removeEventListener('keydown', onDialogKeyDown);
     floatingPanels.destroy();
     transitionController.destroy();
+    timeChallengeController.destroy();
     audioController.destroy();
     achievementsController.destroy();
     destroyStartNav();

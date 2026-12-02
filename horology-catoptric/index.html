@@ -15,6 +15,7 @@
         <div id="floating-hud-tl" class="floating-hud-tl">
           <span id="hud-level" class="floating-level-name">1 · The First Reflection</span>
           <span id="hud-difficulty" class="floating-difficulty-badge">Beginner</span>
+          <span id="hud-mode-badge" class="floating-mode-badge">Classic</span>
         </div>
 
         <div id="floating-hud-tr" class="floating-hud-tr">
@@ -33,6 +34,8 @@
         <span class="status-chip"><span class="chip-label">Mirror</span><strong id="hud-selected">None</strong></span>
         <span class="status-divider" aria-hidden="true"></span>
         <span class="status-chip"><span class="chip-label">State</span><strong id="hud-status">Playing</strong></span>
+        <span id="hud-timer-divider" class="status-divider" aria-hidden="true" hidden></span>
+        <span id="hud-timer-chip" class="status-chip status-chip-timer" hidden><span class="chip-label">Time</span><strong id="hud-timer">02:00</strong></span>
       </div>
     </header>
 
@@ -258,31 +261,41 @@
         </div>
         <h2 id="main-menu-title" class="main-menu-title">HOROLOGY CATOPTRIC</h2>
         <p class="main-menu-subtitle">Align antique brass mirrors, trip escapements, and master rotating pocketwatch gravity across five chambers.</p>
+        <div id="main-menu-modes" class="main-menu-modes" role="group" aria-label="Select Game Mode">
+          <button type="button" id="btn-mode-classic" data-game-mode="classic" class="mode-select-btn is-selected" aria-pressed="true">
+            <span class="mode-title">Classic Mode</span>
+            <span class="mode-desc">Unlimited Time</span>
+          </button>
+          <button type="button" id="btn-mode-timed" data-game-mode="timed" class="mode-select-btn" aria-pressed="false">
+            <span class="mode-title">Time Challenge Mode</span>
+            <span class="mode-desc">2–6 Min Countdown</span>
+          </button>
+        </div>
         <div id="main-menu-levels" class="main-menu-levels" role="group" aria-label="Select Chamber">
           <button type="button" class="menu-level-card" data-menu-level="1">
             <span class="menu-level-num">Chamber 1</span>
             <span class="menu-level-name">The First Reflection</span>
-            <span class="menu-level-meta">Beginner</span>
+            <span class="menu-level-meta">Beginner<span class="menu-level-time"> · 02:00</span></span>
           </button>
           <button type="button" class="menu-level-card" data-menu-level="2">
             <span class="menu-level-num">Chamber 2</span>
             <span class="menu-level-name">The Slipping Mainspring</span>
-            <span class="menu-level-meta">Intermediate</span>
+            <span class="menu-level-meta">Intermediate<span class="menu-level-time"> · 03:00</span></span>
           </button>
           <button type="button" class="menu-level-card" data-menu-level="3">
             <span class="menu-level-num">Chamber 3</span>
             <span class="menu-level-name">The Broken Escapement</span>
-            <span class="menu-level-meta">Advanced</span>
+            <span class="menu-level-meta">Advanced<span class="menu-level-time"> · 04:00</span></span>
           </button>
           <button type="button" class="menu-level-card" data-menu-level="4">
             <span class="menu-level-num">Chamber 4</span>
             <span class="menu-level-name">The Gravity Clock</span>
-            <span class="menu-level-meta">Expert</span>
+            <span class="menu-level-meta">Expert<span class="menu-level-time"> · 05:00</span></span>
           </button>
           <button type="button" class="menu-level-card" data-menu-level="5">
             <span class="menu-level-num">Chamber 5</span>
             <span class="menu-level-name">The Horological Masterpiece</span>
-            <span class="menu-level-meta">Final</span>
+            <span class="menu-level-meta">Final<span class="menu-level-time"> · 06:00</span></span>
           </button>
         </div>
         <p id="main-menu-notice" class="main-menu-notice">Complete each chamber in order to unlock the next mechanism.</p>
@@ -316,6 +329,22 @@
         <span class="achievement-toast-kicker">Achievement Unlocked</span>
         <strong id="achievement-toast-title" class="achievement-toast-title">First Steps</strong>
         <span id="achievement-toast-desc" class="achievement-toast-desc">Complete Level 1.</span>
+      </div>
+    </div>
+
+    <div id="timeout-overlay" class="main-menu-overlay timeout-overlay" role="dialog" aria-modal="true" aria-labelledby="timeout-title" hidden>
+      <div class="main-menu-card timeout-card">
+        <div class="header-ornament" aria-hidden="true">
+          <span class="ornament-line"></span>
+          <span class="ornament-diamond"></span>
+          <span class="ornament-line"></span>
+        </div>
+        <h2 id="timeout-title" class="main-menu-title timeout-title">TIME'S UP</h2>
+        <p id="timeout-subtitle" class="main-menu-subtitle">The pocketwatch spring wound down before the chamber could be aligned.</p>
+        <div class="main-menu-actions">
+          <button type="button" id="btn-timeout-menu" class="hud-menu-btn main-menu-back-btn">MAIN MENU</button>
+          <button type="button" id="btn-timeout-retry" class="next-level-btn main-menu-start-btn">RETRY</button>
+        </div>
       </div>
     </div>
 

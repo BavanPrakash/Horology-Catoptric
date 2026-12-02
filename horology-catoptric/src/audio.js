@@ -13,6 +13,7 @@ const SFX_COOLDOWN_MS = Object.freeze({
   escapement: 80,
   gravity: 140,
   collision: 180,
+  timeout: 300,
   levelComplete: 250,
   gameComplete: 300,
 });
@@ -434,6 +435,10 @@ export function createAudioManager(options = {}) {
       case 'collision':
         playTone({ destination: sfxGain, type: 'sawtooth', frequency: 240, endFrequency: 82, duration: 0.26, peakGain: 0.16 });
         playTone({ destination: sfxGain, type: 'square', frequency: 165, endFrequency: 68, duration: 0.22, peakGain: 0.1 });
+        return true;
+      case 'timeout':
+        playTone({ destination: sfxGain, type: 'triangle', frequency: 293.66, endFrequency: 220, duration: 0.24, peakGain: 0.16 });
+        playTone({ destination: sfxGain, type: 'sine', frequency: 196, endFrequency: 130.81, startOffset: 0.14, duration: 0.36, peakGain: 0.15 });
         return true;
       case 'levelComplete':
         [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {

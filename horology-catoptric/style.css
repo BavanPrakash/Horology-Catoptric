@@ -1490,15 +1490,22 @@ body {
 
   .floating-hud-tl {
     order: 1;
+    flex: 0 1 auto;
+    min-width: 0;
   }
 
   .floating-status-strip {
     order: 2;
     align-self: center;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 5px 8px;
   }
 
   .floating-hud-tr {
     order: 3;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
   }
 
   .bottom-control-dock {
@@ -1797,7 +1804,163 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .level-transition-overlay,
-  .transition-card {
+  .transition-card,
+  .status-chip-timer.is-warning,
+  .status-chip-timer.is-critical {
     animation: none;
+  }
+}
+
+/* Time Challenge Mode Selector, HUD Timer & Time's Up Overlay */
+.floating-mode-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-ivory);
+  background: rgba(20, 17, 13, 0.72);
+  border: 1px solid rgba(122, 84, 38, 0.55);
+}
+
+.floating-mode-badge.is-timed {
+  color: var(--golden-sunlight);
+  background: rgba(200, 155, 60, 0.16);
+  border-color: rgba(255, 217, 112, 0.58);
+}
+
+.status-chip-timer strong {
+  color: var(--golden-sunlight);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+}
+
+.status-chip-timer[hidden],
+#hud-timer-divider[hidden],
+.timeout-overlay[hidden] {
+  display: none;
+}
+
+.status-chip-timer.is-warning {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(200, 140, 32, 0.18);
+  border: 1px solid rgba(255, 200, 82, 0.6);
+  animation: timerWarnPulse 1.1s ease-in-out infinite;
+}
+
+.status-chip-timer.is-warning strong {
+  color: #ffe08a;
+}
+
+.status-chip-timer.is-critical {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(168, 44, 62, 0.34);
+  border: 1px solid rgba(255, 110, 128, 0.85);
+  box-shadow: 0 0 12px rgba(212, 62, 82, 0.38);
+  animation: timerCriticalPulse 0.6s ease-in-out infinite;
+}
+
+.status-chip-timer.is-critical strong {
+  color: #ffd5dc;
+}
+
+.main-menu-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.mode-select-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-family: inherit;
+  color: var(--ivory-text);
+  background: rgba(15, 13, 10, 0.85);
+  border: 1px solid var(--aged-bronze);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.mode-select-btn:hover {
+  border-color: var(--bright-brass);
+  background: #1b1712;
+}
+
+.mode-select-btn.is-selected {
+  border-color: var(--golden-sunlight);
+  background: linear-gradient(180deg, rgba(200, 155, 60, 0.24), rgba(22, 18, 12, 0.94));
+  box-shadow: 0 0 14px rgba(255, 217, 112, 0.16);
+}
+
+.mode-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--golden-sunlight);
+}
+
+.mode-desc {
+  font-size: 0.7rem;
+  color: var(--muted-ivory);
+}
+
+.menu-level-time {
+  color: var(--bright-brass);
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-level-card:not(.is-timed-visible) .menu-level-time {
+  display: none;
+}
+
+.timeout-overlay {
+  z-index: 46;
+  background: radial-gradient(circle at 50% 48%, rgba(48, 16, 20, 0.56), rgba(7, 5, 5, 0.88));
+}
+
+.timeout-card {
+  border-color: rgba(212, 78, 96, 0.84);
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.86),
+    inset 0 0 28px rgba(186, 56, 68, 0.2);
+}
+
+.timeout-title {
+  color: #ffb8c2;
+  text-shadow: 0 2px 14px rgba(212, 62, 82, 0.45);
+}
+
+@keyframes timerWarnPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 rgba(255, 200, 82, 0);
+  }
+  50% {
+    box-shadow: 0 0 10px rgba(255, 200, 82, 0.35);
+  }
+}
+
+@keyframes timerCriticalPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 8px rgba(212, 62, 82, 0.32);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 0 16px rgba(255, 92, 112, 0.65);
+  }
+}
+
+@media (max-width: 560px) {
+  .main-menu-modes {
+    grid-template-columns: 1fr;
   }
 }
