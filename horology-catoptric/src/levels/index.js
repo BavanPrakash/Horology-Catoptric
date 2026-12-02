@@ -45,10 +45,24 @@ export function createLevelManager(levelFactories = DEFAULT_LEVEL_FACTORIES) {
     return [...levelFactories.keys()];
   }
 
+  function getLevelMetadata(levelId) {
+    const factory = levelFactories.get(levelId);
+    if (!factory) {
+      return null;
+    }
+    const level = factory();
+    return {
+      id: level.id,
+      name: level.name,
+      difficulty: level.difficulty,
+    };
+  }
+
   return {
     loadLevel,
     getActiveLevel,
     resetActiveLevel,
     getSupportedLevelIds,
+    getLevelMetadata,
   };
 }

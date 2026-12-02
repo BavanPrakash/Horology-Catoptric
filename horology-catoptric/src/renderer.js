@@ -1521,6 +1521,92 @@ export function computeOpticalTrace(state, scene, levelConfig = null) {
   };
 }
 
+function drawLevelTransitionEffects(ctx, scene, transition) {
+  if (!transition || !transition.active || typeof ctx?.save !== 'function') {
+    return;
+  }
+
+  const cx = scene?.cx ?? 480;
+  const cy = scene?.cy ?? 300;
+  const innerRadius = scene?.innerRadius ?? 220;
+  const outerRadius = scene?.outerRadius ?? 248;
+  const progress = Math.max(0, Math.min(1, transition.progress ?? 0));
+  const dimAlpha = Math.max(0, Math.min(0.85, transition.dimAlpha ?? 0));
+  const goldenAlpha = Math.max(0, Math.min(0.9, transition.goldenAlpha ?? 0));
+  const handAngleOffset = transition.handAngleOffset ?? 0;
+
+  ctx.save();
+
+  // 1. Dimming veil across the pocketwatch dial
+  if (dimAlpha > 0.005) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerRadius + 2, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(10, 7, 4, ${dimAlpha.toFixed(3)})`;
+    ctx.fill();
+  }
+
+  // 2. Golden clockwork radial flare across the chamber midpoint bridge
+  if (goldenAlpha > 0.01) {
+    const burstRadius = innerRadius * (0.35 + 0.68 * Math.sin(progress * Math.PI));
+    if (typeof ctx.createRadialGradient === 'function') {
+      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(12, burstRadius));
+      glow.addColorStop(0, `rgba(255, 245, 204, ${(goldenAlpha * 0.92).toFixed(3)})`);
+      glow.addColorStop(0.42, `rgba(244, 198, 92, ${(goldenAlpha * 0.56).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(218, 165, 32, 0)');
+      ctx.beginPath();
+      ctx.arc(cx, cy, burstRadius, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+    }
+
+    // Expanding brass iris ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(8, burstRadius * 0.86), 0, Math.PI * 2);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = `rgba(248, 214, 128, ${(goldenAlpha * 0.78).toFixed(3)})`;
+    ctx.stroke();
+  }
+
+  // 3. Sweeping pocketwatch hour & minute hands
+  const handAlpha = Math.min(1, Math.sin(progress * Math.PI) * 1.35 + 0.2);
+  const minuteAngle = -Math.PI / 2 + handAngleOffset;
+  const hourAngle = -Math.PI * 0.8 + handAngleOffset * 0.25;
+
+  // Hour hand
+  ctx.beginPath();
+  ctx.moveTo(cx - Math.cos(hourAngle) * 14, cy - Math.sin(hourAngle) * 14);
+  ctx.lineTo(cx + Math.cos(hourAngle) * (innerRadius * 0.44), cy + Math.sin(hourAngle) * (innerRadius * 0.44));
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = `rgba(214, 166, 76, ${handAlpha.toFixed(3)})`;
+  ctx.stroke();
+
+  // Minute hand
+  ctx.beginPath();
+  ctx.moveTo(cx - Math.cos(minuteAngle) * 18, cy - Math.sin(minuteAngle) * 18);
+  ctx.lineTo(cx + Math.cos(minuteAngle) * (innerRadius * 0.72), cy + Math.sin(minuteAngle) * (innerRadius * 0.72));
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = `rgba(247, 224, 168, ${handAlpha.toFixed(3)})`;
+  ctx.stroke();
+
+  // Central ruby pivot cap
+  ctx.beginPath();
+  ctx.arc(cx, cy, 7.5, 0, Math.PI * 2);
+  ctx.fillStyle = THEME.rubyJewel;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = THEME.brightBrass;
+  ctx.stroke();
+
+  // Outer bezel pulse rim
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerRadius - 4, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = `rgba(245, 201, 108, ${(0.28 + goldenAlpha * 0.45).toFixed(3)})`;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function renderStaticCasing(ctx, width, height, scene) {
   drawWorkshopBackdrop(ctx, width, height);
   const transformed = applyWatchTransform(ctx, scene);
@@ -1595,17 +1681,22 @@ export function renderEnvironment(
 ) {
   drawStaticPocketwatchLayer(ctx, width, height, scene);
 
+  const transition = completionFeedback?.transition ?? null;
+  const gearTimeSeconds = transition?.active
+    ? timeSeconds + (transition.handAngleOffset ?? 0) * 0.45
+    : timeSeconds;
+
   const watchTransformed = applyWatchTransform(ctx, scene);
 
   for (const gear of scene.gears) {
-    drawGear(ctx, gear, computeGearAngle(gear, timeSeconds));
+    drawGear(ctx, gear, computeGearAngle(gear, gearTimeSeconds));
   }
 
   if (levelConfig?.decorativeObjects) {
-    drawLevelDecorations(ctx, levelConfig.decorativeObjects, timeSeconds);
+    drawLevelDecorations(ctx, levelConfig.decorativeObjects, gearTimeSeconds);
   }
 
-  drawMechanicalComponents(ctx, scene, timeSeconds);
+  drawMechanicalComponents(ctx, scene, gearTimeSeconds);
 
   if (levelConfig?.masterMechanism) {
     drawMasterMechanism(ctx, scene, levelConfig.masterMechanism, timeSeconds);
@@ -1665,7 +1756,10 @@ export function renderEnvironment(
   drawDialInscription(ctx, scene, state, levelConfig);
   drawGravityIndicator(ctx, scene, state, gravityFeedback);
   drawPauseOverlay(ctx, scene, state);
-  drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback, levelConfig);
+  if (!transition?.active) {
+    drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback, levelConfig);
+  }
+  drawLevelTransitionEffects(ctx, scene, transition);
 
   if (watchTransformed) {
     ctx.restore();

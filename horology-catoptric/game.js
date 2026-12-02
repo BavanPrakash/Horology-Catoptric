@@ -1,6 +1,7 @@
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './src/config.js';
 import { createAchievementManager } from './src/achievements.js';
 import { createAudioManager } from './src/audio.js';
+import { createLevelTransitionController } from './src/transition.js';
 import {
   getGravityState,
   registerSuccessfulAction,
@@ -102,6 +103,7 @@ export function initGame(canvas, options = {}) {
   let hasCompleted = false;
   let isHandlingCollision = false;
   let isTransitioningLevel = false;
+  let transitionState = null;
   let selectedReflectorId = null;
   let lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
   let lastObservedReflectionCount = null;
@@ -109,6 +111,7 @@ export function initGame(canvas, options = {}) {
   const completionListeners = new Set();
   const collisionListeners = new Set();
   const audioListeners = new Set();
+  const frameTickListeners = new Set();
 
   function notifyAudioEvent(event) {
     for (const listener of [...audioListeners]) {
@@ -296,6 +299,7 @@ export function initGame(canvas, options = {}) {
       lastCollisionResetAtMs,
       nowMs,
       hazardCollision: lastHazardCollision,
+      transition: transitionState,
     };
     return renderEnvironment(
       ctx,
@@ -684,6 +688,10 @@ export function initGame(canvas, options = {}) {
       lastFrameTimeMs = timestampMs;
       const elapsedSeconds = (timestampMs - startTimeMs) / 1000;
 
+      for (const listener of [...frameTickListeners]) {
+        listener(dtSeconds, elapsedSeconds);
+      }
+
       update(dtSeconds);
       render(elapsedSeconds);
       if (running) {
@@ -712,7 +720,21 @@ export function initGame(canvas, options = {}) {
     completionListeners.clear();
     collisionListeners.clear();
     audioListeners.clear();
+    frameTickListeners.clear();
+    transitionState = null;
     input?.destroy();
+  }
+
+  function setTransitionState(nextTransitionState) {
+    transitionState = nextTransitionState ? { ...nextTransitionState } : null;
+  }
+
+  function onFrameTick(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    frameTickListeners.add(listener);
+    return () => frameTickListeners.delete(listener);
   }
 
   function onAudioEvent(listener) {
@@ -782,6 +804,8 @@ export function initGame(canvas, options = {}) {
     onLevelComplete,
     onHazardCollision,
     onAudioEvent,
+    onFrameTick,
+    setTransitionState,
     render,
     start,
     stop,
@@ -1553,6 +1577,183 @@ export function bindFloatingPanelsController({
   };
 }
 
+/**
+ * Coordinates the timed cinematic level transition (dim -> midpoint chamber swap -> reveal)
+ * on the existing game loop while supporting Skip Transition and fail-safe recovery.
+ */
+export function bindLevelTransitionController({
+  game,
+  transition = createLevelTransitionController(),
+  transitionOverlayEl = null,
+  levelNumEl = null,
+  levelNameEl = null,
+  levelDifficultyEl = null,
+  progressBarEl = null,
+  skipBtn = null,
+  completionControlsEl = null,
+  nextLevelBtn = null,
+  restartBtn = null,
+  pauseBtn = null,
+  onStateSync = null,
+} = {}) {
+  if (!game || !transition) {
+    return {
+      startNextLevelTransition: () => false,
+      skip: () => false,
+      cancel: () => {},
+      isTransitioning: () => false,
+      destroy: () => {},
+    };
+  }
+
+  const setControlsLocked = (locked) => {
+    const isLocked = Boolean(locked);
+    if (nextLevelBtn) {
+      nextLevelBtn.disabled = isLocked;
+    }
+    if (restartBtn) {
+      restartBtn.disabled = isLocked;
+    }
+    if (pauseBtn) {
+      if (isLocked) {
+        pauseBtn.disabled = true;
+      } else {
+        pauseBtn.disabled = game.state?.status === 'completed';
+      }
+    }
+  };
+
+  const updateProgressUi = (tState) => {
+    if (progressBarEl) {
+      const p = Math.max(0, Math.min(1, tState?.progress ?? 0));
+      progressBarEl.style.transform = `scaleX(${p.toFixed(4)})`;
+    }
+  };
+
+  const finishVisualTransition = () => {
+    if (transitionOverlayEl) {
+      transitionOverlayEl.hidden = true;
+    }
+    updateProgressUi({ progress: 0 });
+    setControlsLocked(false);
+    game.setTransitionState?.(null);
+    game.render?.(0);
+    onStateSync?.();
+  };
+
+  const cancel = () => {
+    transition.cancel();
+    finishVisualTransition();
+  };
+
+  const skip = () => {
+    if (!transition.isActive()) {
+      return false;
+    }
+    return transition.skip();
+  };
+
+  const startNextLevelTransition = () => {
+    if (transition.isActive()) {
+      return false;
+    }
+    const nextUi = game.getNextLevelUiState?.();
+    if (!nextUi?.showNextButton || !nextUi.nextLevel) {
+      return Boolean(game.goToNextLevel?.());
+    }
+    if (!game.progression?.isLevelUnlocked?.(nextUi.nextLevel)) {
+      game.goToNextLevel?.();
+      return false;
+    }
+
+    const meta = game.levelManager?.getLevelMetadata?.(nextUi.nextLevel) ?? {
+      id: nextUi.nextLevel,
+      name: `Chamber ${nextUi.nextLevel}`,
+      difficulty: 'Standard',
+    };
+
+    if (levelNumEl) {
+      levelNumEl.textContent = `Level ${meta.id}`;
+    }
+    if (levelNameEl) {
+      levelNameEl.textContent = meta.name || `Chamber ${meta.id}`;
+    }
+    if (levelDifficultyEl) {
+      levelDifficultyEl.textContent = `Difficulty · ${meta.difficulty || 'Standard'}`;
+    }
+    if (completionControlsEl) {
+      completionControlsEl.hidden = true;
+    }
+    updateProgressUi({ progress: 0 });
+    setControlsLocked(true);
+    if (transitionOverlayEl) {
+      transitionOverlayEl.hidden = false;
+    }
+
+    const started = transition.start({
+      nextLevel: meta,
+      onMidpointSwap: () => {
+        game.goToNextLevel?.();
+        if (completionControlsEl) {
+          completionControlsEl.hidden = true;
+        }
+        if (transition.isActive()) {
+          setControlsLocked(true);
+        }
+      },
+      onComplete: () => {
+        finishVisualTransition();
+      },
+      onError: () => {
+        finishVisualTransition();
+      },
+    });
+
+    if (!started) {
+      finishVisualTransition();
+      return false;
+    }
+
+    game.setTransitionState?.(transition.getState());
+    game.render?.(0);
+    onStateSync?.();
+    return true;
+  };
+
+  const unsubscribeFrame =
+    typeof game.onFrameTick === 'function'
+      ? game.onFrameTick((dtSeconds) => {
+          if (!transition.isActive()) {
+            return;
+          }
+          const nextState = transition.step(dtSeconds);
+          if (nextState.active) {
+            game.setTransitionState?.(nextState);
+            updateProgressUi(nextState);
+          }
+        })
+      : () => {};
+
+  const onSkipClick = () => {
+    skip();
+  };
+  skipBtn?.addEventListener?.('click', onSkipClick);
+
+  const destroy = () => {
+    skipBtn?.removeEventListener?.('click', onSkipClick);
+    unsubscribeFrame();
+    cancel();
+  };
+
+  return {
+    startNextLevelTransition,
+    skip,
+    cancel,
+    isTransitioning: () => transition.isActive(),
+    destroy,
+  };
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -1571,12 +1772,20 @@ function bootstrapBrowserGame() {
   const settingsOverlayEl = document.getElementById('settings-overlay');
   const telemetryPanelEl = document.getElementById('telemetry-panel');
   const resetDialogEl = document.getElementById('reset-confirm-dialog');
+  const transitionOverlayEl = document.getElementById('level-transition-overlay');
+  const transitionLevelNumEl = document.getElementById('transition-level-num');
+  const transitionLevelNameEl = document.getElementById('transition-level-name');
+  const transitionLevelDifficultyEl = document.getElementById('transition-level-difficulty');
+  const transitionProgressBarEl = document.querySelector('#level-transition-overlay .transition-progress-bar');
+  const skipTransitionBtn = document.getElementById('btn-skip-transition');
+  const completionControlsEl = document.getElementById('completion-controls');
   const isOverlayClosed = () =>
     (startingPageOverlayEl ? startingPageOverlayEl.hidden : true) &&
     (mainMenuOverlayEl ? mainMenuOverlayEl.hidden : true) &&
     (achievementsOverlayEl ? achievementsOverlayEl.hidden : true) &&
     (settingsOverlayEl ? settingsOverlayEl.hidden : true) &&
-    (resetDialogEl ? resetDialogEl.hidden : true);
+    (resetDialogEl ? resetDialogEl.hidden : true) &&
+    (transitionOverlayEl ? transitionOverlayEl.hidden : true);
   const game = initGame(canvas, {
     levelId: requestedLevel,
     canPause: isOverlayClosed,
@@ -1679,10 +1888,26 @@ function bootstrapBrowserGame() {
     toggleTelemetryBtn,
     closeTelemetryBtn,
   });
+  const transitionController = bindLevelTransitionController({
+    game,
+    transitionOverlayEl,
+    levelNumEl: transitionLevelNumEl,
+    levelNameEl: transitionLevelNameEl,
+    levelDifficultyEl: transitionLevelDifficultyEl,
+    progressBarEl: transitionProgressBarEl,
+    skipBtn: skipTransitionBtn,
+    completionControlsEl,
+    nextLevelBtn,
+    restartBtn,
+    pauseBtn,
+  });
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
       const levelId = Number(btn.dataset.level);
       const handler = () => {
+        if (transitionController.isTransitioning()) {
+          return;
+        }
         if (game.progression.isLevelUnlocked(levelId)) {
           game.loadLevel(levelId);
         }
@@ -1696,6 +1921,7 @@ function bootstrapBrowserGame() {
       const levelId = Number(card.dataset.menuLevel);
       const handler = () => {
         if (game.progression.isLevelUnlocked(levelId)) {
+          transitionController.cancel();
           game.loadLevel(levelId);
           closeMainMenu();
         } else if (mainMenuNoticeEl) {
@@ -1719,6 +1945,7 @@ function bootstrapBrowserGame() {
     closeMainMenu();
   };
   const onMainMenuClick = () => {
+    transitionController.cancel();
     closeResetDialog();
     floatingPanels.closeSettings();
     floatingPanels.setTelemetryOpen(false);
@@ -1732,12 +1959,15 @@ function bootstrapBrowserGame() {
     }
   };
   const onRestartClick = () => {
+    if (transitionController.isTransitioning()) {
+      return;
+    }
     closeResetDialog();
     game.resetLevel();
   };
   const onNextLevelClick = () => {
     closeResetDialog();
-    game.goToNextLevel();
+    transitionController.startNextLevelTransition();
   };
   const onResetGameClick = () => {
     if (resetDialogEl) {
@@ -1755,6 +1985,7 @@ function bootstrapBrowserGame() {
     }
   };
   const onConfirmResetClick = () => {
+    transitionController.cancel();
     closeResetDialog();
     const result = game.requestResetGame(() => true);
     if (result.reset && signalEl) {
@@ -1771,6 +2002,10 @@ function bootstrapBrowserGame() {
     }
   };
   const onDialogKeyDown = (event) => {
+    if (event.key === 'Escape' && transitionOverlayEl && !transitionOverlayEl.hidden) {
+      event.stopPropagation?.();
+      return;
+    }
     if (event.key === 'Escape' && resetDialogEl && !resetDialogEl.hidden) {
       event.stopPropagation?.();
       onCancelResetClick();
@@ -1820,6 +2055,9 @@ function bootstrapBrowserGame() {
     }
   };
   const onPauseBtnClick = () => {
+    if (transitionController.isTransitioning()) {
+      return;
+    }
     game.togglePause();
   };
   if (!params.has('level')) {
@@ -1865,6 +2103,7 @@ function bootstrapBrowserGame() {
     resetDialogEl?.removeEventListener('click', onResetDialogBackdropClick);
     document.removeEventListener('keydown', onDialogKeyDown);
     floatingPanels.destroy();
+    transitionController.destroy();
     audioController.destroy();
     achievementsController.destroy();
     destroyStartNav();
