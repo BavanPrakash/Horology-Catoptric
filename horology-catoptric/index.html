@@ -15,7 +15,7 @@
         <span class="ornament-line"></span>
       </div>
       <h1 class="watch-title">HOROLOGY CATOPTRIC</h1>
-      <p class="watch-subtitle">Antique Pocketwatch Optical Puzzle Platformer</p>
+      <p class="watch-subtitle">Antique Pocketwatch Optical &amp; Gravity Puzzle</p>
     </header>
 
     <main class="watch-stage">
@@ -32,6 +32,7 @@
             <button type="button" id="btn-next-level" class="next-level-btn">NEXT LEVEL</button>
             <span id="next-level-label" class="next-level-label">Next: Level 2</span>
             <div id="game-completed-badge" class="game-completed-badge" hidden>GAME COMPLETED</div>
+            <button type="button" id="btn-victory-menu" class="victory-menu-btn" hidden>Main Menu</button>
           </div>
         </div>
       </section>
@@ -39,7 +40,10 @@
       <aside class="hud-panel" aria-label="Horological Telemetry">
         <div class="hud-panel-header">
           <span class="hud-heading">Mechanism Telemetry</span>
-          <span class="hud-badge">Phase XI</span>
+          <div class="hud-header-actions">
+            <span class="hud-badge">5 Chambers</span>
+            <button type="button" id="btn-main-menu" class="hud-menu-btn" title="Open Chamber Menu">Menu</button>
+          </div>
         </div>
 
         <div class="hud-level-switch" role="group" aria-label="Chamber Selection">
@@ -52,8 +56,8 @@
         <p id="hud-unlock-notice" class="hud-unlock-notice">Complete the previous level to unlock locked chambers.</p>
 
         <dl class="hud-metrics">
-          <div class="hud-plate">
-            <dt>Chamber Level</dt>
+          <div class="hud-plate hud-plate-wide">
+            <dt>Chamber</dt>
             <dd id="hud-level">1 · The First Reflection</dd>
           </div>
           <div class="hud-plate">
@@ -65,39 +69,39 @@
             <dd id="hud-selected">None</dd>
           </div>
           <div class="hud-plate">
-            <dt>Action Counter</dt>
+            <dt>Actions (X/5)</dt>
             <dd id="hud-actions">0/5 (0)</dd>
           </div>
           <div class="hud-plate">
-            <dt>Gravity Vector</dt>
+            <dt>Gravity</dt>
             <dd id="hud-gravity">0° · DOWN</dd>
           </div>
           <div class="hud-plate">
-            <dt>Gravity Rotations</dt>
+            <dt>Rotations</dt>
             <dd id="hud-rotations">0</dd>
           </div>
           <div class="hud-plate">
-            <dt>Mechanism State</dt>
-            <dd id="hud-status">playing</dd>
+            <dt>State</dt>
+            <dd id="hud-status">Playing</dd>
           </div>
           <div class="hud-plate">
-            <dt>Cursor (Canvas)</dt>
+            <dt>Cursor</dt>
             <dd id="hud-cursor">—</dd>
           </div>
           <div class="hud-plate">
-            <dt>Input Signal</dt>
+            <dt>Signal</dt>
             <dd id="hud-input-signal">Standby</dd>
           </div>
         </dl>
 
         <div class="hud-reserved">
-          <p class="hud-reserved-title">Optical Receivers</p>
-          <div class="hud-reserved-slots" aria-hidden="true">
-            <span class="receiver-slot"></span>
-            <span class="receiver-slot"></span>
-            <span class="receiver-slot"></span>
+          <div class="hud-objective-header">
+            <p class="hud-reserved-title">Solar Collector &amp; Objective</p>
+            <div class="hud-reserved-slots" aria-hidden="true">
+              <span class="receiver-slot"></span>
+            </div>
           </div>
-          <p class="hud-reserved-note">Illuminate the solar collector to complete the chamber.</p>
+          <p id="hud-objective" class="hud-reserved-note">Illuminate the solar collector to complete the chamber.</p>
           <div class="hud-action-buttons">
             <button type="button" id="btn-restart" class="hud-restart-btn">Restart Level</button>
             <button type="button" id="btn-reset-game" class="hud-reset-game-btn">RESET GAME</button>
@@ -105,6 +109,49 @@
         </div>
       </aside>
     </main>
+
+    <div id="main-menu-overlay" class="main-menu-overlay" role="dialog" aria-modal="true" aria-labelledby="main-menu-title" hidden>
+      <div class="main-menu-card">
+        <div class="header-ornament" aria-hidden="true">
+          <span class="ornament-line"></span>
+          <span class="ornament-diamond"></span>
+          <span class="ornament-line"></span>
+        </div>
+        <h2 id="main-menu-title" class="main-menu-title">HOROLOGY CATOPTRIC</h2>
+        <p class="main-menu-subtitle">Align antique brass mirrors, trip escapements, and master rotating pocketwatch gravity across five chambers.</p>
+        <div id="main-menu-levels" class="main-menu-levels" role="group" aria-label="Select Chamber">
+          <button type="button" class="menu-level-card" data-menu-level="1">
+            <span class="menu-level-num">Chamber 1</span>
+            <span class="menu-level-name">The First Reflection</span>
+            <span class="menu-level-meta">Beginner</span>
+          </button>
+          <button type="button" class="menu-level-card" data-menu-level="2">
+            <span class="menu-level-num">Chamber 2</span>
+            <span class="menu-level-name">The Slipping Mainspring</span>
+            <span class="menu-level-meta">Intermediate</span>
+          </button>
+          <button type="button" class="menu-level-card" data-menu-level="3">
+            <span class="menu-level-num">Chamber 3</span>
+            <span class="menu-level-name">The Broken Escapement</span>
+            <span class="menu-level-meta">Advanced</span>
+          </button>
+          <button type="button" class="menu-level-card" data-menu-level="4">
+            <span class="menu-level-num">Chamber 4</span>
+            <span class="menu-level-name">The Gravity Clock</span>
+            <span class="menu-level-meta">Expert</span>
+          </button>
+          <button type="button" class="menu-level-card" data-menu-level="5">
+            <span class="menu-level-num">Chamber 5</span>
+            <span class="menu-level-name">The Horological Masterpiece</span>
+            <span class="menu-level-meta">Final</span>
+          </button>
+        </div>
+        <p id="main-menu-notice" class="main-menu-notice">Complete each chamber in order to unlock the next mechanism.</p>
+        <div class="main-menu-actions">
+          <button type="button" id="btn-start-game" class="next-level-btn main-menu-start-btn">Start Chamber 1</button>
+        </div>
+      </div>
+    </div>
 
     <div id="reset-confirm-dialog" class="reset-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-dialog-title" hidden>
       <div class="reset-confirm-card">
@@ -119,27 +166,19 @@
 
     <footer class="controls-bar" aria-label="Controls and Help">
       <div class="control-item">
-        <kbd data-key="KeyA,ArrowLeft">A / ←</kbd>
-        <kbd data-key="KeyD,ArrowRight">D / →</kbd>
-        <span>Move</span>
-      </div>
-      <div class="control-item">
-        <kbd data-key="ArrowUp">↑</kbd>
-        <kbd data-key="ArrowDown">↓</kbd>
-        <span>Aim / Step</span>
-      </div>
-      <div class="control-item">
-        <kbd data-key="Space">Space</kbd>
-        <span>Interact</span>
+        <kbd data-key="MouseLeft">Click</kbd>
+        <span>Select Mirror / Toggle Pallet</span>
       </div>
       <div class="control-item">
         <kbd data-key="KeyQ">Q</kbd>
         <kbd data-key="KeyE">E</kbd>
-        <span>Rotate</span>
+        <kbd data-key="KeyA,ArrowLeft">A / ←</kbd>
+        <kbd data-key="KeyD,ArrowRight">D / →</kbd>
+        <span>Rotate Mirror</span>
       </div>
       <div class="control-item">
-        <kbd data-key="MouseLeft">Click</kbd>
-        <span>Select</span>
+        <kbd data-key="Space">Space</kbd>
+        <span>Cycle Mirror</span>
       </div>
       <div class="control-item">
         <kbd data-key="Escape">Esc</kbd>

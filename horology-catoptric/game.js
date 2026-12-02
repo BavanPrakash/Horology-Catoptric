@@ -599,7 +599,11 @@ export function initGame(canvas, options = {}) {
         if (state.status === 'completed') {
           return;
         }
+        if (typeof options.canPause === 'function' && !options.canPause()) {
+          return;
+        }
         state.status = state.status === 'playing' ? 'paused' : 'playing';
+        render(0);
         notifyStateChange();
       }),
       input.on('restart', () => {
@@ -762,13 +766,47 @@ function bindGravityHudFeedback(game) {
   const rotationsEl = document.getElementById('hud-rotations');
   const statusEl = document.getElementById('hud-status');
   const selectedEl = document.getElementById('hud-selected');
+  const objectiveEl = document.getElementById('hud-objective');
   const unlockNoticeEl = document.getElementById('hud-unlock-notice');
   const completionControlsEl = document.getElementById('completion-controls');
   const nextLevelBtnEl = document.getElementById('btn-next-level');
   const nextLevelLabelEl = document.getElementById('next-level-label');
   const gameCompletedBadgeEl = document.getElementById('game-completed-badge');
-  const receiverSlots = [...document.querySelectorAll('.hud-reserved-slots .receiver-slot')];
+  const victoryMenuBtnEl = document.getElementById('btn-victory-menu');
+  const slotsContainerEl = document.querySelector('.hud-reserved-slots');
   const levelBtns = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')];
+  const menuLevelCards = [...document.querySelectorAll('.main-menu-levels .menu-level-card[data-menu-level]')];
+  const startGameBtnEl = document.getElementById('btn-start-game');
+
+  const formatStatus = (raw) => {
+    if (!raw) return 'Playing';
+    if (raw === 'completed') return 'Completed';
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
+  };
+
+  const getObjectiveText = (activeLevel) => {
+    if (!activeLevel) {
+      return 'Illuminate the solar collector to complete the chamber.';
+    }
+    if (activeLevel.masterMechanism) {
+      const m = activeLevel.masterMechanism;
+      const esc = activeLevel.escapements?.[0];
+      const escLabel = esc?.state === 'exit-released' ? 'Open' : 'Locked';
+      return `Sync Beam, Pallet (${escLabel}), UP Gravity & Seal (${m.metCount}/${m.totalCount}).`;
+    }
+    if (activeLevel.escapements?.length) {
+      const esc = activeLevel.escapements[0];
+      const escLabel = esc?.state === 'exit-released' ? 'Open' : 'Locked';
+      return `Open PALLET (${escLabel}) and align all 4 mirrors to light SOLAR.`;
+    }
+    if (activeLevel.id === 4) {
+      return 'Align all 4 mirrors across rotating 4-direction gravity.';
+    }
+    if (activeLevel.id === 2) {
+      return 'Align 3 mirrors while avoiding moving mainspring coils.';
+    }
+    return 'Rotate mirrors to guide sunlight into the solar collector.';
+  };
 
   const syncHud = (state, gravity, activeLevel = game.getActiveLevel()) => {
     if (levelEl && activeLevel) {
@@ -787,12 +825,15 @@ function bindGravityHudFeedback(game) {
       rotationsEl.textContent = String(gravity.rotationCount);
     }
     if (statusEl) {
-      statusEl.textContent = state.status;
+      statusEl.textContent = formatStatus(state.status);
       statusEl.classList.toggle('is-completed', state.status === 'completed');
     }
     if (selectedEl) {
       const selected = game.getSelectedReflector();
       selectedEl.textContent = selected ? `Mirror ${selected.label ?? selected.id}` : 'None';
+    }
+    if (objectiveEl) {
+      objectiveEl.textContent = getObjectiveText(activeLevel);
     }
 
     for (const btn of levelBtns) {
@@ -810,6 +851,32 @@ function bindGravityHudFeedback(game) {
         ? `Enter Level ${btnLevel}`
         : 'Complete the previous level to unlock this level.';
       btn.textContent = unlocked ? (completed ? `✓ ${btnLevel}` : `${btnLevel}`) : `🔒 ${btnLevel}`;
+    }
+
+    for (const card of menuLevelCards) {
+      const cardLevel = Number(card.dataset.menuLevel);
+      const unlocked = game.progression.isLevelUnlocked(cardLevel);
+      const completed = game.progression.isLevelCompleted(cardLevel);
+      const isCurrent = cardLevel === activeLevel?.id;
+      card.disabled = !unlocked;
+      card.setAttribute('aria-disabled', String(!unlocked));
+      card.classList.toggle('is-locked', !unlocked);
+      card.classList.toggle('is-completed', completed);
+      card.classList.toggle('is-active', isCurrent);
+      const numEl = card.querySelector('.menu-level-num');
+      if (numEl) {
+        numEl.textContent = unlocked
+          ? completed
+            ? `✓ Chamber ${cardLevel}`
+            : `Chamber ${cardLevel}`
+          : `🔒 Chamber ${cardLevel}`;
+      }
+    }
+
+    if (startGameBtnEl) {
+      const highest = game.progression.getHighestUnlockedLevel();
+      startGameBtnEl.textContent =
+        highest > 1 ? `Continue Chamber ${highest}` : 'Start Chamber 1';
     }
 
     if (unlockNoticeEl) {
@@ -843,12 +910,22 @@ function bindGravityHudFeedback(game) {
       gameCompletedBadgeEl.hidden = !nextUi.showGameCompleted;
       gameCompletedBadgeEl.textContent = nextUi.gameCompletedText;
     }
+    if (victoryMenuBtnEl) {
+      victoryMenuBtnEl.hidden = !nextUi.showGameCompleted;
+    }
 
     const trace = game.getLastTrace?.();
-    if (trace && receiverSlots.length > 0) {
-      const hitCount = trace.illuminatedReceiverIds.length;
-      receiverSlots.forEach((slot, idx) => {
-        slot.classList.toggle('is-illuminated', idx < hitCount);
+    const activeReceivers = (activeLevel?.receivers ?? []).filter((r) => r && r.active);
+    if (slotsContainerEl && activeReceivers.length > 0) {
+      if (slotsContainerEl.children.length !== activeReceivers.length) {
+        slotsContainerEl.innerHTML = activeReceivers
+          .map(() => '<span class="receiver-slot"></span>')
+          .join('');
+      }
+      const hitSet = new Set(trace?.illuminatedReceiverIds ?? []);
+      [...slotsContainerEl.children].forEach((slot, idx) => {
+        const rec = activeReceivers[idx];
+        slot.classList.toggle('is-illuminated', Boolean(rec && hitSet.has(rec.id)));
       });
     }
   };
@@ -867,7 +944,14 @@ function bootstrapBrowserGame() {
   const parsedLevel = Number(params.get('level'));
   const requestedLevel = Number.isInteger(parsedLevel) && parsedLevel >= 1 ? parsedLevel : 1;
 
-  const game = initGame(canvas, { levelId: requestedLevel });
+  const mainMenuOverlayEl = document.getElementById('main-menu-overlay');
+  const resetDialogEl = document.getElementById('reset-confirm-dialog');
+  const game = initGame(canvas, {
+    levelId: requestedLevel,
+    canPause: () =>
+      (mainMenuOverlayEl ? mainMenuOverlayEl.hidden : true) &&
+      (resetDialogEl ? resetDialogEl.hidden : true),
+  });
   const unsubscribeUi = bindInputUiFeedback(game.input);
   const unsubscribeHud = bindGravityHudFeedback(game);
   const signalEl = document.getElementById('hud-input-signal');
@@ -879,7 +963,10 @@ function bootstrapBrowserGame() {
   const restartBtn = document.getElementById('btn-restart');
   const resetGameBtn = document.getElementById('btn-reset-game');
   const nextLevelBtn = document.getElementById('btn-next-level');
-  const resetDialogEl = document.getElementById('reset-confirm-dialog');
+  const mainMenuBtn = document.getElementById('btn-main-menu');
+  const victoryMenuBtn = document.getElementById('btn-victory-menu');
+  const startGameBtn = document.getElementById('btn-start-game');
+  const mainMenuNoticeEl = document.getElementById('main-menu-notice');
   const confirmResetBtn = document.getElementById('btn-confirm-reset');
   const cancelResetBtn = document.getElementById('btn-cancel-reset');
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
@@ -894,9 +981,51 @@ function bootstrapBrowserGame() {
       return [btn, handler];
     }
   );
+  const closeMainMenu = () => {
+    if (mainMenuOverlayEl) {
+      mainMenuOverlayEl.hidden = true;
+    }
+  };
+  const openMainMenu = () => {
+    if (mainMenuOverlayEl) {
+      mainMenuOverlayEl.hidden = false;
+      startGameBtn?.focus?.();
+    }
+  };
+  const menuCardHandlers = [...document.querySelectorAll('.main-menu-levels .menu-level-card[data-menu-level]')].map(
+    (card) => {
+      const levelId = Number(card.dataset.menuLevel);
+      const handler = () => {
+        if (game.progression.isLevelUnlocked(levelId)) {
+          game.loadLevel(levelId);
+          closeMainMenu();
+        } else if (mainMenuNoticeEl) {
+          mainMenuNoticeEl.textContent = 'Complete the previous chamber to unlock this mechanism.';
+        }
+      };
+      card.addEventListener('click', handler);
+      return [card, handler];
+    }
+  );
   const closeResetDialog = () => {
     if (resetDialogEl) {
       resetDialogEl.hidden = true;
+    }
+  };
+  const onStartGameClick = () => {
+    const highest = game.progression.getHighestUnlockedLevel();
+    if (game.getActiveLevel()?.id !== highest && game.progression.isLevelUnlocked(highest)) {
+      game.loadLevel(highest);
+    }
+    closeMainMenu();
+  };
+  const onMainMenuClick = () => {
+    closeResetDialog();
+    openMainMenu();
+  };
+  const onMenuBackdropClick = (event) => {
+    if (event.target === mainMenuOverlayEl) {
+      closeMainMenu();
     }
   };
   const onRestartClick = () => {
@@ -941,11 +1070,22 @@ function bootstrapBrowserGame() {
   const onDialogKeyDown = (event) => {
     if (event.key === 'Escape' && resetDialogEl && !resetDialogEl.hidden) {
       onCancelResetClick();
+      return;
+    }
+    if (event.key === 'Escape' && mainMenuOverlayEl && !mainMenuOverlayEl.hidden) {
+      closeMainMenu();
     }
   };
+  if (mainMenuOverlayEl && !params.has('level')) {
+    mainMenuOverlayEl.hidden = false;
+  }
   restartBtn?.addEventListener('click', onRestartClick);
   resetGameBtn?.addEventListener('click', onResetGameClick);
   nextLevelBtn?.addEventListener('click', onNextLevelClick);
+  mainMenuBtn?.addEventListener('click', onMainMenuClick);
+  victoryMenuBtn?.addEventListener('click', onMainMenuClick);
+  startGameBtn?.addEventListener('click', onStartGameClick);
+  mainMenuOverlayEl?.addEventListener('click', onMenuBackdropClick);
   confirmResetBtn?.addEventListener('click', onConfirmResetClick);
   cancelResetBtn?.addEventListener('click', onCancelResetClick);
   resetDialogEl?.addEventListener('click', onResetDialogBackdropClick);
@@ -957,10 +1097,17 @@ function bootstrapBrowserGame() {
     restartBtn?.removeEventListener('click', onRestartClick);
     resetGameBtn?.removeEventListener('click', onResetGameClick);
     nextLevelBtn?.removeEventListener('click', onNextLevelClick);
+    mainMenuBtn?.removeEventListener('click', onMainMenuClick);
+    victoryMenuBtn?.removeEventListener('click', onMainMenuClick);
+    startGameBtn?.removeEventListener('click', onStartGameClick);
+    mainMenuOverlayEl?.removeEventListener('click', onMenuBackdropClick);
     confirmResetBtn?.removeEventListener('click', onConfirmResetClick);
     cancelResetBtn?.removeEventListener('click', onCancelResetClick);
     resetDialogEl?.removeEventListener('click', onResetDialogBackdropClick);
     document.removeEventListener('keydown', onDialogKeyDown);
+    for (const [card, handler] of menuCardHandlers) {
+      card.removeEventListener('click', handler);
+    }
     for (const [btn, handler] of levelBtnHandlers) {
       btn.removeEventListener('click', handler);
     }

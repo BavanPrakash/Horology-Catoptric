@@ -1320,11 +1320,11 @@ function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedbac
     ctx.fill();
   }
 
-  // Steampunk brass completion plaque
+  // Steampunk brass completion plaque (slightly raised so DOM buttons sit cleanly below)
   const boxW = Math.min(340, innerRadius * 1.48);
   const boxH = 88;
   const boxX = cx - boxW / 2;
-  const boxY = cy - boxH / 2;
+  const boxY = cy - boxH / 2 - 14;
 
   ctx.fillStyle = 'rgba(13, 12, 15, 0.9)';
   ctx.fillRect(boxX, boxY, boxW, boxH);
@@ -1384,6 +1384,41 @@ function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedbac
   ctx.font = '11px Georgia, serif';
   ctx.fillText('Press R or Click Restart to Play Again', cx, boxY + 69);
 
+  ctx.restore();
+}
+
+function drawPauseOverlay(ctx, scene, state) {
+  if (state?.status !== 'paused') {
+    return;
+  }
+
+  const { cx, cy, innerRadius } = scene;
+  const boxW = Math.min(300, innerRadius * 1.32);
+  const boxH = 74;
+  const boxX = cx - boxW / 2;
+  const boxY = cy - boxH / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerRadius, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(10, 9, 12, 0.55)';
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(16, 14, 18, 0.94)';
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = THEME.antiqueBrass;
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = THEME.goldenSunlight;
+  ctx.font = '600 17px Georgia, serif';
+  ctx.fillText('CHAMBER PAUSED', cx, boxY + 27);
+
+  ctx.fillStyle = THEME.mutedIvory;
+  ctx.font = '11px Georgia, serif';
+  ctx.fillText('Press Esc to Resume', cx, boxY + 51);
   ctx.restore();
 }
 
@@ -1509,6 +1544,7 @@ export function renderEnvironment(
 
   drawDialInscription(ctx, scene, state, levelConfig);
   drawGravityIndicator(ctx, scene, state, gravityFeedback);
+  drawPauseOverlay(ctx, scene, state);
   drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback, levelConfig);
   drawInputFeedback(ctx, inputFeedback);
 
