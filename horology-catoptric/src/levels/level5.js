@@ -56,7 +56,7 @@ export function createLevel5Config() {
         id: 'level5-reflector-1',
         x: 392,
         y: 242,
-        angle: Math.PI / 4 - 3 * DEFAULT_ROTATION_STEP,
+        angle: Math.PI / 4 - 2 * DEFAULT_ROTATION_STEP, // +35 deg -> +45 deg (+2 CW)
         length: 50,
         thickness: 9,
         reflectivity: 0.97,
@@ -69,7 +69,7 @@ export function createLevel5Config() {
         id: 'level5-reflector-2',
         x: 392,
         y: 424,
-        angle: Math.PI / 4 + 3 * DEFAULT_ROTATION_STEP,
+        angle: Math.PI / 4 + 2 * DEFAULT_ROTATION_STEP, // +55 deg -> +45 deg (-2 CCW)
         length: 50,
         thickness: 9,
         reflectivity: 0.97,
@@ -82,7 +82,7 @@ export function createLevel5Config() {
         id: 'level5-reflector-3',
         x: 572,
         y: 424,
-        angle: -Math.PI / 4 + 3 * DEFAULT_ROTATION_STEP,
+        angle: -Math.PI / 4 + 2 * DEFAULT_ROTATION_STEP, // -35 deg -> -45 deg (-2 CCW)
         length: 50,
         thickness: 9,
         reflectivity: 0.97,
@@ -95,7 +95,7 @@ export function createLevel5Config() {
         id: 'level5-reflector-4',
         x: 572,
         y: 220,
-        angle: Math.PI / 4 - 3 * DEFAULT_ROTATION_STEP,
+        angle: Math.PI / 4 - 2 * DEFAULT_ROTATION_STEP, // +35 deg -> +45 deg (+2 CW)
         length: 50,
         thickness: 9,
         reflectivity: 0.97,
@@ -108,7 +108,7 @@ export function createLevel5Config() {
         id: 'level5-reflector-5',
         x: 480,
         y: 220,
-        angle: -Math.PI / 6,
+        angle: -Math.PI / 4 + 3 * DEFAULT_ROTATION_STEP, // -30 deg -> -45 deg (-3 CCW)
         length: 48,
         thickness: 9,
         reflectivity: 0.97,
@@ -155,6 +155,28 @@ export function createLevel5Config() {
       material: 'aged-bronze',
       blocksBody: true,
       label: 'Counterweight Pedestal',
+    },
+    {
+      id: 'l5-wall-sw',
+      kind: 'brass-bridge',
+      x: 320,
+      y: 278,
+      width: 14,
+      height: 96,
+      material: 'antique-brass',
+      blocksBody: true,
+      label: 'West Balance Guide',
+    },
+    {
+      id: 'l5-catch-nw',
+      kind: 'brass-bridge',
+      x: 328,
+      y: 196,
+      width: 54,
+      height: 14,
+      material: 'antique-brass',
+      blocksBody: true,
+      label: 'Master Seal Catch',
     },
     {
       id: 'l5-bridge-north',
@@ -216,7 +238,7 @@ export function createLevel5Config() {
     requiredEscapementIds: ['level5-escapement-1'],
     requiredGravityDirection: 2, // UP
     minGravityRotations: 2,
-    requiredZone: { x: 356, y: 224, radius: 32 },
+    requiredZone: { x: 352, y: 224, radius: 32 },
   });
 
   const decorativeObjects = [

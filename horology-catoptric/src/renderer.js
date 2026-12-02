@@ -1347,6 +1347,23 @@ function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedbac
   const levelName = (levelConfig?.name ?? 'THE FIRST REFLECTION').toUpperCase();
   const isFinalLevel = levelNum >= 5;
 
+  if (isFinalLevel) {
+    // Secondary ruby-gold celebration halo for the final Horological Masterpiece victory
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerRadius - 10, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(186, 56, 68, ${(0.75 * pulse).toFixed(3)})`;
+    ctx.stroke();
+
+    for (let i = 0; i < 4; i += 1) {
+      const a = (i * Math.PI) / 2 - elapsedSec * 0.35;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * (innerRadius - 10), cy + Math.sin(a) * (innerRadius - 10), 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = THEME.rubyJewel;
+      ctx.fill();
+    }
+  }
+
   ctx.fillStyle = THEME.goldenSunlight;
   ctx.font = '600 18px Georgia, serif';
   ctx.fillText(

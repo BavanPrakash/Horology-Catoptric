@@ -72,6 +72,7 @@ export function createMasterMechanism({
     requiredZone: hasZone ? { ...requiredZone } : null,
     active: isActive,
     activated: false,
+    activationCount: 0,
     state: STATE_DORMANT,
     metCount: 0,
     totalCount,
@@ -80,6 +81,7 @@ export function createMasterMechanism({
       active: isActive,
       state: STATE_DORMANT,
       activated: false,
+      activationCount: 0,
     }),
   };
 }
@@ -112,18 +114,35 @@ function emptyConditionSnapshot(mechanism) {
  */
 export function evaluateMasterMechanism(mechanism, context) {
   if (!mechanism || !mechanism.active || !context || typeof context !== 'object') {
-    if (mechanism) {
+    if (mechanism && !mechanism.activated) {
       mechanism.activated = false;
       mechanism.state = STATE_DORMANT;
       mechanism.metCount = 0;
       mechanism.conditions = emptyConditionSnapshot(mechanism);
     }
     return {
-      activated: false,
-      state: STATE_DORMANT,
-      metCount: 0,
+      activated: Boolean(mechanism?.activated),
+      justActivated: false,
+      activationCount: mechanism?.activationCount ?? 0,
+      state: mechanism?.activated ? STATE_ACTIVATED : STATE_DORMANT,
+      metCount: mechanism?.activated ? mechanism.metCount : 0,
       totalCount: mechanism?.totalCount ?? 0,
-      conditions: emptyConditionSnapshot(mechanism),
+      conditions: mechanism?.activated
+        ? { ...mechanism.conditions }
+        : emptyConditionSnapshot(mechanism),
+    };
+  }
+
+  // Once activated, preserve latched state and trigger activationCount only once
+  if (mechanism.activated) {
+    return {
+      activated: true,
+      justActivated: false,
+      activationCount: mechanism.activationCount ?? 1,
+      state: STATE_ACTIVATED,
+      metCount: mechanism.totalCount,
+      totalCount: mechanism.totalCount,
+      conditions: { ...mechanism.conditions },
     };
   }
 
@@ -186,15 +205,19 @@ export function evaluateMasterMechanism(mechanism, context) {
   mechanism.conditions = conditions;
   mechanism.metCount = metCount;
   mechanism.totalCount = totalCount;
-  mechanism.activated = allMet;
-  mechanism.state = allMet
-    ? STATE_ACTIVATED
-    : metCount > 0
-      ? STATE_CHARGING
-      : STATE_DORMANT;
+  if (allMet) {
+    mechanism.activated = true;
+    mechanism.activationCount = (mechanism.activationCount ?? 0) + 1;
+    mechanism.state = STATE_ACTIVATED;
+  } else {
+    mechanism.activated = false;
+    mechanism.state = metCount > 0 ? STATE_CHARGING : STATE_DORMANT;
+  }
 
   return {
     activated: mechanism.activated,
+    justActivated: allMet,
+    activationCount: mechanism.activationCount,
     state: mechanism.state,
     metCount,
     totalCount,
@@ -213,6 +236,7 @@ export function resetMasterMechanism(mechanism) {
   }
   mechanism.active = mechanism.initial?.active ?? true;
   mechanism.activated = false;
+  mechanism.activationCount = 0;
   mechanism.state = STATE_DORMANT;
   mechanism.metCount = 0;
   mechanism.conditions = emptyConditionSnapshot(mechanism);
