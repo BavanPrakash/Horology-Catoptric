@@ -117,6 +117,75 @@
       </aside>
     </main>
 
+    <div id="starting-page-overlay" class="starting-page-overlay" role="dialog" aria-modal="true" aria-labelledby="starting-page-title" hidden>
+      <div class="starting-page-ambient" aria-hidden="true">
+        <span class="starting-sunbeam"></span>
+        <svg class="start-gear start-gear-lg" viewBox="0 0 100 100">
+          <path d="M50 8 L55 18 A34 34 0 0 1 65 21 L74 14 L81 21 L74 30 A34 34 0 0 1 79 40 L90 43 L90 53 L79 56 A34 34 0 0 1 74 66 L81 75 L74 82 L65 75 A34 34 0 0 1 55 79 L50 90 L40 90 L35 79 A34 34 0 0 1 25 75 L16 82 L9 75 L16 66 A34 34 0 0 1 11 56 L1 53 L1 43 L11 40 A34 34 0 0 1 16 30 L9 21 L16 14 L25 21 A34 34 0 0 1 35 18 L40 8 Z" fill="none" stroke="currentColor" stroke-width="2.2"/>
+          <circle cx="45" cy="49" r="18" fill="none" stroke="currentColor" stroke-width="2"/>
+          <circle cx="45" cy="49" r="6" fill="currentColor"/>
+        </svg>
+        <svg class="start-gear start-gear-sm" viewBox="0 0 100 100">
+          <path d="M50 12 L56 22 A28 28 0 0 1 66 26 L76 20 L82 26 L76 36 A28 28 0 0 1 80 46 L90 50 L90 58 L80 62 A28 28 0 0 1 74 71 L80 80 L74 86 L65 80 A28 28 0 0 1 56 84 L50 94 L42 94 L38 84 A28 28 0 0 1 29 80 L20 86 L14 80 L20 71 A28 28 0 0 1 16 62 L6 58 L6 50 L16 46 A28 28 0 0 1 20 36 L14 26 L20 20 L29 26 A28 28 0 0 1 38 22 L42 12 Z" fill="none" stroke="currentColor" stroke-width="2.5"/>
+          <circle cx="48" cy="53" r="13" fill="none" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </div>
+
+      <div class="starting-page-card">
+        <div id="starting-page-home" class="starting-page-home">
+          <div class="watch-crest" aria-hidden="true">
+            <span class="crest-stem"></span>
+            <span class="crest-ring">
+              <span class="crest-beam"></span>
+              <span class="crest-core"></span>
+            </span>
+          </div>
+          <div class="header-ornament" aria-hidden="true">
+            <span class="ornament-line"></span>
+            <span class="ornament-diamond"></span>
+            <span class="ornament-line"></span>
+          </div>
+          <h2 id="starting-page-title" class="starting-page-title">HOROLOGY CATOPTRIC</h2>
+          <p id="starting-page-subtitle" class="starting-page-subtitle">A Journey Through Time and Light</p>
+          <p class="starting-page-tagline">Step inside an antique brass pocketwatch. Redirect living beams of sunlight, outmaneuver mainsprings, and harness shifting clockwork gravity across five sealed chambers.</p>
+          <div class="starting-page-actions">
+            <button type="button" id="btn-play-game" class="next-level-btn starting-primary-btn">PLAY GAME</button>
+            <button type="button" id="btn-how-to-play" class="hud-menu-btn starting-secondary-btn">HOW TO PLAY</button>
+          </div>
+        </div>
+
+        <section id="how-to-play-panel" class="how-to-play-panel" aria-labelledby="how-to-play-title" hidden>
+          <div class="header-ornament" aria-hidden="true">
+            <span class="ornament-line"></span>
+            <span class="ornament-diamond"></span>
+            <span class="ornament-line"></span>
+          </div>
+          <h2 id="how-to-play-title" class="starting-page-title how-to-play-heading">HOW TO PLAY</h2>
+          <div class="how-to-play-grid">
+            <article class="how-to-play-item">
+              <h3>Mirror Selection &amp; Rotation</h3>
+              <p>Click or tap any brass mirror on the dial (or press <kbd>Space</kbd> / <kbd>◎ Mirror</kbd> to cycle). Rotate with <kbd>Q</kbd>/<kbd>E</kbd>, <kbd>A</kbd>/<kbd>D</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, or the <kbd>↺ CCW</kbd> / <kbd>CW ↻</kbd> HUD buttons.</p>
+            </article>
+            <article class="how-to-play-item">
+              <h3>Sunlight &amp; Escapements</h3>
+              <p>Angle mirrors so the golden sunbeam reflects cleanly into every glowing <strong>SOLAR</strong> collector. In later chambers, click the <strong>PALLET</strong> escapement to open blocked light corridors.</p>
+            </article>
+            <article class="how-to-play-item">
+              <h3>Movement &amp; Gravity Shifts</h3>
+              <p>Every <strong>5</strong> valid rotations or escapement toggles rotates chamber gravity clockwise (<strong>DOWN → LEFT → UP → RIGHT</strong>), moving counterweights across shelves and seal zones.</p>
+            </article>
+            <article class="how-to-play-item">
+              <h3>Hazards &amp; Progression</h3>
+              <p>Avoid colliding a counterweight with moving steel <strong>Mainspring</strong> coils, which resets the chamber. Solve Chambers 1–5 in sequence to unlock the next chamber and save progress automatically.</p>
+            </article>
+          </div>
+          <div class="starting-page-actions">
+            <button type="button" id="btn-how-to-play-back" class="hud-menu-btn starting-secondary-btn">Back</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <div id="main-menu-overlay" class="main-menu-overlay" role="dialog" aria-modal="true" aria-labelledby="main-menu-title" hidden>
       <div class="main-menu-card">
         <div class="header-ornament" aria-hidden="true">
@@ -155,6 +224,7 @@
         </div>
         <p id="main-menu-notice" class="main-menu-notice">Complete each chamber in order to unlock the next mechanism.</p>
         <div class="main-menu-actions">
+          <button type="button" id="btn-back-to-start" class="hud-menu-btn main-menu-back-btn">Title Screen</button>
           <button type="button" id="btn-start-game" class="next-level-btn main-menu-start-btn">Start Chamber 1</button>
         </div>
       </div>

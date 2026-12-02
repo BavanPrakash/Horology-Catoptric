@@ -973,6 +973,120 @@ function bindGravityHudFeedback(game) {
   return game.onStateChange(syncHud);
 }
 
+/**
+ * Binds Starting Page, How To Play, and Main Menu back-navigation listeners cleanly
+ * without creating duplicate listeners or extra animation loops.
+ */
+export function bindStartPageNavigation({
+  startingPageOverlayEl = null,
+  startingPageHomeEl = null,
+  howToPlayPanelEl = null,
+  mainMenuOverlayEl = null,
+  playGameBtn = null,
+  howToPlayBtn = null,
+  howToPlayBackBtn = null,
+  backToStartBtn = null,
+  startGameBtn = null,
+} = {}) {
+  const showHomeView = () => {
+    if (startingPageHomeEl) {
+      startingPageHomeEl.hidden = false;
+    }
+    if (howToPlayPanelEl) {
+      howToPlayPanelEl.hidden = true;
+    }
+  };
+
+  const openStartingPage = () => {
+    showHomeView();
+    if (mainMenuOverlayEl) {
+      mainMenuOverlayEl.hidden = true;
+    }
+    if (startingPageOverlayEl) {
+      startingPageOverlayEl.hidden = false;
+    }
+    playGameBtn?.focus?.();
+  };
+
+  const closeStartingPage = () => {
+    showHomeView();
+    if (startingPageOverlayEl) {
+      startingPageOverlayEl.hidden = true;
+    }
+  };
+
+  const openMainMenu = () => {
+    if (startingPageOverlayEl) {
+      startingPageOverlayEl.hidden = true;
+    }
+    if (mainMenuOverlayEl) {
+      mainMenuOverlayEl.hidden = false;
+      startGameBtn?.focus?.();
+    }
+  };
+
+  const closeMainMenu = () => {
+    if (mainMenuOverlayEl) {
+      mainMenuOverlayEl.hidden = true;
+    }
+  };
+
+  const showHowToPlay = () => {
+    if (startingPageHomeEl) {
+      startingPageHomeEl.hidden = true;
+    }
+    if (howToPlayPanelEl) {
+      howToPlayPanelEl.hidden = false;
+    }
+    howToPlayBackBtn?.focus?.();
+  };
+
+  const hideHowToPlay = () => {
+    showHomeView();
+    howToPlayBtn?.focus?.();
+  };
+
+  const onPlayGameClick = () => {
+    closeStartingPage();
+    openMainMenu();
+  };
+
+  const onHowToPlayClick = () => {
+    showHowToPlay();
+  };
+
+  const onHowToPlayBackClick = () => {
+    hideHowToPlay();
+  };
+
+  const onBackToStartClick = () => {
+    closeMainMenu();
+    openStartingPage();
+  };
+
+  playGameBtn?.addEventListener('click', onPlayGameClick);
+  howToPlayBtn?.addEventListener('click', onHowToPlayClick);
+  howToPlayBackBtn?.addEventListener('click', onHowToPlayBackClick);
+  backToStartBtn?.addEventListener('click', onBackToStartClick);
+
+  const destroy = () => {
+    playGameBtn?.removeEventListener('click', onPlayGameClick);
+    howToPlayBtn?.removeEventListener('click', onHowToPlayClick);
+    howToPlayBackBtn?.removeEventListener('click', onHowToPlayBackClick);
+    backToStartBtn?.removeEventListener('click', onBackToStartClick);
+  };
+
+  return {
+    openStartingPage,
+    closeStartingPage,
+    openMainMenu,
+    closeMainMenu,
+    showHowToPlay,
+    hideHowToPlay,
+    destroy,
+  };
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -983,9 +1097,13 @@ function bootstrapBrowserGame() {
   const parsedLevel = Number(params.get('level'));
   const requestedLevel = Number.isInteger(parsedLevel) && parsedLevel >= 1 ? parsedLevel : 1;
 
+  const startingPageOverlayEl = document.getElementById('starting-page-overlay');
+  const startingPageHomeEl = document.getElementById('starting-page-home');
+  const howToPlayPanelEl = document.getElementById('how-to-play-panel');
   const mainMenuOverlayEl = document.getElementById('main-menu-overlay');
   const resetDialogEl = document.getElementById('reset-confirm-dialog');
   const isOverlayClosed = () =>
+    (startingPageOverlayEl ? startingPageOverlayEl.hidden : true) &&
     (mainMenuOverlayEl ? mainMenuOverlayEl.hidden : true) &&
     (resetDialogEl ? resetDialogEl.hidden : true);
   const game = initGame(canvas, {
@@ -1007,6 +1125,10 @@ function bootstrapBrowserGame() {
   const mainMenuBtn = document.getElementById('btn-main-menu');
   const victoryMenuBtn = document.getElementById('btn-victory-menu');
   const startGameBtn = document.getElementById('btn-start-game');
+  const playGameBtn = document.getElementById('btn-play-game');
+  const howToPlayBtn = document.getElementById('btn-how-to-play');
+  const howToPlayBackBtn = document.getElementById('btn-how-to-play-back');
+  const backToStartBtn = document.getElementById('btn-back-to-start');
   const mainMenuNoticeEl = document.getElementById('main-menu-notice');
   const confirmResetBtn = document.getElementById('btn-confirm-reset');
   const cancelResetBtn = document.getElementById('btn-cancel-reset');
@@ -1014,6 +1136,19 @@ function bootstrapBrowserGame() {
   const rotateCwBtn = document.getElementById('btn-rotate-cw');
   const cycleMirrorBtn = document.getElementById('btn-cycle-mirror');
   const pauseBtn = document.getElementById('btn-pause');
+  const startNav = bindStartPageNavigation({
+    startingPageOverlayEl,
+    startingPageHomeEl,
+    howToPlayPanelEl,
+    mainMenuOverlayEl,
+    playGameBtn,
+    howToPlayBtn,
+    howToPlayBackBtn,
+    backToStartBtn,
+    startGameBtn,
+  });
+  const { openStartingPage, openMainMenu, closeMainMenu, hideHowToPlay, destroy: destroyStartNav } =
+    startNav;
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
       const levelId = Number(btn.dataset.level);
@@ -1026,17 +1161,6 @@ function bootstrapBrowserGame() {
       return [btn, handler];
     }
   );
-  const closeMainMenu = () => {
-    if (mainMenuOverlayEl) {
-      mainMenuOverlayEl.hidden = true;
-    }
-  };
-  const openMainMenu = () => {
-    if (mainMenuOverlayEl) {
-      mainMenuOverlayEl.hidden = false;
-      startGameBtn?.focus?.();
-    }
-  };
   const menuCardHandlers = [...document.querySelectorAll('.main-menu-levels .menu-level-card[data-menu-level]')].map(
     (card) => {
       const levelId = Number(card.dataset.menuLevel);
@@ -1118,6 +1242,13 @@ function bootstrapBrowserGame() {
       onCancelResetClick();
       return;
     }
+    if (event.key === 'Escape' && startingPageOverlayEl && !startingPageOverlayEl.hidden) {
+      event.stopPropagation?.();
+      if (howToPlayPanelEl && !howToPlayPanelEl.hidden) {
+        hideHowToPlay();
+      }
+      return;
+    }
     if (event.key === 'Escape' && mainMenuOverlayEl && !mainMenuOverlayEl.hidden) {
       event.stopPropagation?.();
       closeMainMenu();
@@ -1141,8 +1272,12 @@ function bootstrapBrowserGame() {
   const onPauseBtnClick = () => {
     game.togglePause();
   };
-  if (mainMenuOverlayEl && !params.has('level')) {
-    mainMenuOverlayEl.hidden = false;
+  if (!params.has('level')) {
+    if (startingPageOverlayEl) {
+      openStartingPage();
+    } else if (mainMenuOverlayEl) {
+      openMainMenu();
+    }
   }
   restartBtn?.addEventListener('click', onRestartClick);
   resetGameBtn?.addEventListener('click', onResetGameClick);
@@ -1178,6 +1313,7 @@ function bootstrapBrowserGame() {
     cancelResetBtn?.removeEventListener('click', onCancelResetClick);
     resetDialogEl?.removeEventListener('click', onResetDialogBackdropClick);
     document.removeEventListener('keydown', onDialogKeyDown);
+    destroyStartNav();
     for (const [card, handler] of menuCardHandlers) {
       card.removeEventListener('click', handler);
     }
