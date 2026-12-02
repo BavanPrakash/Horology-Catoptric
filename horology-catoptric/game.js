@@ -59,15 +59,15 @@ export function initGame(canvas, options = {}) {
     options.progression ?? createProgressionManager({ storage: options.storage });
 
   const requestedLevelId = options.levelId ?? 1;
+  const isSupportedRequest = levelManager.getSupportedLevelIds().includes(requestedLevelId);
   let unlockNotice = '';
   let initialLevelId = 1;
-  if (
-    progression.isLevelUnlocked(requestedLevelId) &&
-    levelManager.getSupportedLevelIds().includes(requestedLevelId)
-  ) {
+  if (isSupportedRequest && progression.isLevelUnlocked(requestedLevelId)) {
     initialLevelId = requestedLevelId;
   } else if (requestedLevelId !== 1) {
-    unlockNotice = 'Complete the previous level to unlock this level.';
+    unlockNotice = isSupportedRequest
+      ? 'Complete the previous level to unlock this level.'
+      : `Requested level ${requestedLevelId} does not exist.`;
   }
 
   levelManager.loadLevel(initialLevelId);
@@ -584,6 +584,19 @@ export function initGame(canvas, options = {}) {
     }
   }
 
+  function togglePause() {
+    if (state.status === 'completed') {
+      return state.status;
+    }
+    if (typeof options.canPause === 'function' && !options.canPause()) {
+      return state.status;
+    }
+    state.status = state.status === 'playing' ? 'paused' : 'playing';
+    render(0);
+    notifyStateChange();
+    return state.status;
+  }
+
   const inputUnsubscribers = [];
   if (input) {
     inputUnsubscribers.push(
@@ -609,17 +622,7 @@ export function initGame(canvas, options = {}) {
         }
         cycleSelectedReflector();
       }),
-      input.on('pause', () => {
-        if (state.status === 'completed') {
-          return;
-        }
-        if (typeof options.canPause === 'function' && !options.canPause()) {
-          return;
-        }
-        state.status = state.status === 'playing' ? 'paused' : 'playing';
-        render(0);
-        notifyStateChange();
-      }),
+      input.on('pause', togglePause),
       input.on('restart', () => {
         if (!isInteractionAllowed()) return;
         resetLevel();
@@ -719,8 +722,10 @@ export function initGame(canvas, options = {}) {
     getSelectedReflectorId: () => selectedReflectorId,
     getHazardCollision: () => evaluateCollisions(),
     selectReflectorAt,
+    cycleSelectedReflector,
     rotateSelectedReflector,
     toggleEscapementAt,
+    togglePause,
     loadLevel,
     resetLevel,
     resetGame,
@@ -792,6 +797,10 @@ function bindGravityHudFeedback(game) {
   const levelBtns = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')];
   const menuLevelCards = [...document.querySelectorAll('.main-menu-levels .menu-level-card[data-menu-level]')];
   const startGameBtnEl = document.getElementById('btn-start-game');
+  const rotateCcwBtnEl = document.getElementById('btn-rotate-ccw');
+  const rotateCwBtnEl = document.getElementById('btn-rotate-cw');
+  const cycleMirrorBtnEl = document.getElementById('btn-cycle-mirror');
+  const pauseBtnEl = document.getElementById('btn-pause');
 
   const formatStatus = (raw) => {
     if (!raw) return 'Playing';
@@ -846,6 +855,21 @@ function bindGravityHudFeedback(game) {
     if (selectedEl) {
       const selected = game.getSelectedReflector();
       selectedEl.textContent = selected ? `Mirror ${selected.label ?? selected.id}` : 'None';
+    }
+    const isPlaying = state.status === 'playing';
+    const hasSelectedMirror = Boolean(game.getSelectedReflector());
+    if (rotateCcwBtnEl) {
+      rotateCcwBtnEl.disabled = !isPlaying || !hasSelectedMirror;
+    }
+    if (rotateCwBtnEl) {
+      rotateCwBtnEl.disabled = !isPlaying || !hasSelectedMirror;
+    }
+    if (cycleMirrorBtnEl) {
+      cycleMirrorBtnEl.disabled = !isPlaying;
+    }
+    if (pauseBtnEl) {
+      pauseBtnEl.disabled = state.status === 'completed';
+      pauseBtnEl.textContent = state.status === 'paused' ? 'Resume' : 'Pause';
     }
     if (objectiveEl) {
       objectiveEl.textContent = getObjectiveText(activeLevel);
@@ -986,6 +1010,10 @@ function bootstrapBrowserGame() {
   const mainMenuNoticeEl = document.getElementById('main-menu-notice');
   const confirmResetBtn = document.getElementById('btn-confirm-reset');
   const cancelResetBtn = document.getElementById('btn-cancel-reset');
+  const rotateCcwBtn = document.getElementById('btn-rotate-ccw');
+  const rotateCwBtn = document.getElementById('btn-rotate-cw');
+  const cycleMirrorBtn = document.getElementById('btn-cycle-mirror');
+  const pauseBtn = document.getElementById('btn-pause');
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
       const levelId = Number(btn.dataset.level);
@@ -1095,6 +1123,24 @@ function bootstrapBrowserGame() {
       closeMainMenu();
     }
   };
+  const onRotateCcwClick = () => {
+    if (isOverlayClosed()) {
+      game.rotateSelectedReflector(-1);
+    }
+  };
+  const onRotateCwClick = () => {
+    if (isOverlayClosed()) {
+      game.rotateSelectedReflector(1);
+    }
+  };
+  const onCycleMirrorClick = () => {
+    if (isOverlayClosed()) {
+      game.cycleSelectedReflector();
+    }
+  };
+  const onPauseBtnClick = () => {
+    game.togglePause();
+  };
   if (mainMenuOverlayEl && !params.has('level')) {
     mainMenuOverlayEl.hidden = false;
   }
@@ -1104,6 +1150,10 @@ function bootstrapBrowserGame() {
   mainMenuBtn?.addEventListener('click', onMainMenuClick);
   victoryMenuBtn?.addEventListener('click', onMainMenuClick);
   startGameBtn?.addEventListener('click', onStartGameClick);
+  rotateCcwBtn?.addEventListener('click', onRotateCcwClick);
+  rotateCwBtn?.addEventListener('click', onRotateCwClick);
+  cycleMirrorBtn?.addEventListener('click', onCycleMirrorClick);
+  pauseBtn?.addEventListener('click', onPauseBtnClick);
   mainMenuOverlayEl?.addEventListener('click', onMenuBackdropClick);
   confirmResetBtn?.addEventListener('click', onConfirmResetClick);
   cancelResetBtn?.addEventListener('click', onCancelResetClick);
@@ -1119,6 +1169,10 @@ function bootstrapBrowserGame() {
     mainMenuBtn?.removeEventListener('click', onMainMenuClick);
     victoryMenuBtn?.removeEventListener('click', onMainMenuClick);
     startGameBtn?.removeEventListener('click', onStartGameClick);
+    rotateCcwBtn?.removeEventListener('click', onRotateCcwClick);
+    rotateCwBtn?.removeEventListener('click', onRotateCwClick);
+    cycleMirrorBtn?.removeEventListener('click', onCycleMirrorClick);
+    pauseBtn?.removeEventListener('click', onPauseBtnClick);
     mainMenuOverlayEl?.removeEventListener('click', onMenuBackdropClick);
     confirmResetBtn?.removeEventListener('click', onConfirmResetClick);
     cancelResetBtn?.removeEventListener('click', onCancelResetClick);

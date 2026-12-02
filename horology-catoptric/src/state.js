@@ -2,7 +2,6 @@ export { getGravityState as getStateGravityInfo } from './gravity.js';
 
 /**
  * Creates a fresh initial game state for Horology Catoptric.
- * Kept minimal and extensible for future levels and mechanics.
  *
  * @returns {{
  *   currentLevel: number,

@@ -13,8 +13,7 @@ const DEFAULT_LEVEL_FACTORIES = new Map([
 ]);
 
 /**
- * Creates an extensible level manager prepared for Levels 1–5.
- * Currently registers Levels 1 and 2 by default.
+ * Creates a level manager registering all five pocketwatch chambers (Levels 1–5).
  *
  * @param {Map<number, Function>} [levelFactories]
  */
