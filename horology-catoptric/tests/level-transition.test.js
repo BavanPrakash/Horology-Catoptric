@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { initGame, bindLevelTransitionController } from '../game.js';
 import {
-  DEFAULT_SWAP_PROGRESS,
   DEFAULT_TRANSITION_DURATION_MS,
   createLevelTransitionController,
 } from '../src/transition.js';
@@ -67,7 +66,7 @@ function createSimpleTestLevel(id, name, difficulty) {
         id: `l${id}-r1`,
         x: 460,
         y: 280,
-        angle: Math.PI / 6,
+        angle: Math.PI / 6, // +3 CW illuminates receiver below at (460, 380)
         length: 60,
       }),
     ],
@@ -188,25 +187,30 @@ function createGameHarness(factories) {
   };
 }
 
-describe('Cinematic Level Transitions', () => {
-  it('1. verifies HTML overlay elements and responsive CSS transition rules exist', () => {
+describe('Mandatory Cinematic Level Transitions (No Skip)', () => {
+  it('1. removes all Skip Transition HTML, CSS, and JS API elements', () => {
     const rootDir = path.resolve(import.meta.dirname, '..');
     const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
     const css = fs.readFileSync(path.join(rootDir, 'style.css'), 'utf8');
+    const transitionSrc = fs.readFileSync(path.join(rootDir, 'src', 'transition.js'), 'utf8');
+    const gameSrc = fs.readFileSync(path.join(rootDir, 'game.js'), 'utf8');
 
     assert.match(html, /id="level-transition-overlay"/);
+    assert.match(html, /id="transition-eyebrow"/);
     assert.match(html, /id="transition-level-num"/);
     assert.match(html, /id="transition-level-name"/);
     assert.match(html, /id="transition-level-difficulty"/);
-    assert.match(html, /id="btn-skip-transition"/);
 
-    assert.match(css, /\.level-transition-overlay\s*\{/);
-    assert.match(css, /\.transition-card\s*\{/);
-    assert.match(css, /\.skip-transition-btn\s*\{/);
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+    assert.doesNotMatch(html, /btn-skip-transition|Skip Transition/i);
+    assert.doesNotMatch(css, /\.skip-transition-btn/);
+    assert.doesNotMatch(transitionSrc, /\bskip\b/i);
+    assert.doesNotMatch(gameSrc, /skipTransitionBtn|onSkipClick|btn-skip-transition/);
+
+    const transition = createLevelTransitionController();
+    assert.equal(typeof transition.skip, 'undefined');
   });
 
-  it('2. drives timed 2.4s transition across dim, single midpoint swap, reveal, and gameplay resume', () => {
+  it('2. automatically plays full 2.4s cinematic on Levels 1–4 completion and loads next level strictly after completion', () => {
     const factories = new Map([
       [1, createSimpleTestLevel(1, 'First Chamber', 'Tutorial')],
       [2, createSimpleTestLevel(2, 'Golden Pendulum', 'Apprentice')],
@@ -223,144 +227,178 @@ describe('Cinematic Level Transitions', () => {
       return scheduledRafCount;
     };
 
+    const eyebrowEl = { textContent: '' };
     const levelNumEl = { textContent: '' };
     const levelNameEl = { textContent: '' };
     const levelDifficultyEl = { textContent: '' };
     const progressBarEl = { style: { transform: '' } };
-    const skipBtn = createFakeButton();
     const completionControlsEl = { hidden: false };
     const nextLevelBtn = createFakeButton();
     const restartBtn = createFakeButton();
     const pauseBtn = createFakeButton();
+    const mainMenuBtn = createFakeButton();
+    const telemetryBtn = createFakeButton();
+    const settingsBtn = createFakeButton();
 
     const controller = bindLevelTransitionController({
       game,
       transition: createLevelTransitionController({ durationMs: DEFAULT_TRANSITION_DURATION_MS }),
       transitionOverlayEl,
+      eyebrowEl,
       levelNumEl,
       levelNameEl,
       levelDifficultyEl,
       progressBarEl,
-      skipBtn,
       completionControlsEl,
       nextLevelBtn,
       restartBtn,
       pauseBtn,
+      mainMenuBtn,
+      telemetryBtn,
+      settingsBtn,
     });
-
-    harness.solveCurrentLevel();
-    const loadsBefore = harness.getLoadCalls();
+    assert.equal(typeof controller.skip, 'undefined');
 
     game.start(raf);
     assert.equal(scheduledRafCount, 1);
 
-    const started = controller.startNextLevelTransition();
-    assert.equal(started, true);
+    const loadsBefore = harness.getLoadCalls();
+    // Solving Level 1 automatically starts the mandatory cinematic transition
+    harness.solveCurrentLevel();
+
     assert.equal(controller.isTransitioning(), true);
     assert.equal(transitionOverlayEl.hidden, false);
     assert.equal(completionControlsEl.hidden, true);
+    assert.equal(eyebrowEl.textContent, 'CALIBER ENGAGING');
     assert.equal(levelNumEl.textContent, 'Level 2');
     assert.equal(levelNameEl.textContent, 'Golden Pendulum');
     assert.match(levelDifficultyEl.textContent, /Apprentice/);
+
+    // Duplicate trigger or bypass controls (Pause, Restart, Menu, Telemetry, Settings, Escape, R) cannot bypass
+    assert.equal(controller.startCompletionTransition(), false);
     assert.equal(restartBtn.disabled, true);
     assert.equal(pauseBtn.disabled, true);
-
-    // Input & pause are blocked while transition overlay is open
+    assert.equal(mainMenuBtn.disabled, true);
+    assert.equal(telemetryBtn.disabled, true);
+    assert.equal(settingsBtn.disabled, true);
     assert.equal(game.togglePause(), 'completed');
     harness.target.dispatch('keydown', { key: 'Escape' });
+    harness.target.dispatch('keydown', { code: 'KeyR', key: 'r' });
     assert.equal(game.state.status, 'completed');
 
-    // Step smoothly using 100ms chunks up to just before midpoint (1.0s < 1.08s)
+    // Step through 2.2s (< 2.4s): Level 2 MUST NOT load early during the animation
+    fillTexts.length = 0;
     let nowMs = 1000;
-    for (let i = 0; i < 11; i += 1) {
-      const fn = queuedFrames.shift();
-      assert.ok(fn);
-      fn(nowMs);
-      nowMs += 100; // 100ms per tick -> 1.0s elapsed across 10 steps
+    for (let i = 0; i < 23; i += 1) {
+      queuedFrames.shift()(nowMs);
+      nowMs += 100;
     }
+    assert.equal(controller.isTransitioning(), true);
     assert.equal(game.getActiveLevel().id, 1);
     assert.equal(harness.getLoadCalls(), loadsBefore);
 
-    // Next step crosses swapProgress (0.45 * 2400 = 1080ms) -> swaps cleanly once
-    queuedFrames.shift()(nowMs);
-    nowMs += 100;
-    assert.equal(game.getActiveLevel().id, 2);
-    assert.equal(harness.getLoadCalls(), loadsBefore + 1);
-    assert.equal(controller.isTransitioning(), true);
-    assert.equal(transitionOverlayEl.hidden, false);
-
-    // During reveal phase, completion banner should NOT render and gameplay remains blocked until finish
-    fillTexts.length = 0;
-    queuedFrames.shift()(nowMs);
-    nowMs += 100;
-    assert.equal(fillTexts.includes('GAME CHAMBER COMPLETE'), false);
-    assert.equal(game.togglePause(), 'playing');
-
-    // Advance remainder of 2400ms transition in 100ms increments
-    for (let i = 0; i < 14 && controller.isTransitioning(); i += 1) {
+    // Step remaining frames past 2400ms -> Level 2 loads cleanly ONLY after cinematic completes
+    for (let i = 0; i < 5 && controller.isTransitioning(); i += 1) {
       queuedFrames.shift()(nowMs);
       nowMs += 100;
     }
 
     assert.equal(controller.isTransitioning(), false);
     assert.equal(transitionOverlayEl.hidden, true);
+    assert.equal(game.getActiveLevel().id, 2);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(harness.getLoadCalls(), loadsBefore + 1);
+    assert.equal(game.getTimerState().remainingSeconds, 180);
     assert.equal(restartBtn.disabled, false);
     assert.equal(pauseBtn.disabled, false);
-    assert.equal(game.getActiveLevel().id, 2);
-    assert.equal(harness.getLoadCalls(), loadsBefore + 1);
+    assert.equal(mainMenuBtn.disabled, false);
+    assert.equal(telemetryBtn.disabled, false);
+    assert.equal(settingsBtn.disabled, false);
+    assert.equal(fillTexts.includes('LEVEL 1 COMPLETE'), false);
 
-    // Only one single rAF loop was ever maintained
-    assert.equal(scheduledRafCount > 1, true);
+    // Only one single rAF loop maintained
     assert.equal(queuedFrames.length, 1);
 
     controller.destroy();
     game.destroy(() => {});
   });
 
-  it('3. supports Skip Transition without duplicate level loads and unlocks controls immediately', () => {
+  it('3. plays final completion cinematic on Level 5 and reveals GAME COMPLETED only after cinematic finishes', () => {
     const factories = new Map([
-      [1, createSimpleTestLevel(1, 'First Chamber', 'Tutorial')],
-      [2, createSimpleTestLevel(2, 'Golden Pendulum', 'Apprentice')],
+      [1, createSimpleTestLevel(1, 'Ch 1', 'Beginner')],
+      [2, createSimpleTestLevel(2, 'Ch 2', 'Intermediate')],
+      [3, createSimpleTestLevel(3, 'Ch 3', 'Advanced')],
+      [4, createSimpleTestLevel(4, 'Ch 4', 'Expert')],
+      [5, createSimpleTestLevel(5, 'The Horological Masterpiece', 'Final')],
     ]);
     const harness = createGameHarness(factories);
     const { game, transitionOverlayEl } = harness;
-    const skipBtn = createFakeButton();
+
+    // Advance sequentially to Level 5 first (controller disabled during setup)
+    for (let id = 1; id < 5; id += 1) {
+      harness.solveCurrentLevel();
+      assert.equal(game.goToNextLevel()?.id, id + 1);
+    }
+    assert.equal(game.getActiveLevel().id, 5);
+
+    const queuedFrames = [];
+    game.start((fn) => {
+      queuedFrames.push(fn);
+      return queuedFrames.length;
+    });
+
+    const eyebrowEl = { textContent: '' };
+    const levelNumEl = { textContent: '' };
+    const levelNameEl = { textContent: '' };
+    const levelDifficultyEl = { textContent: '' };
+    const completionControlsEl = { hidden: true };
+    const nextLevelBtn = createFakeButton();
     const restartBtn = createFakeButton();
     const pauseBtn = createFakeButton();
 
     const controller = bindLevelTransitionController({
       game,
+      transition: createLevelTransitionController({ durationMs: 2000 }),
       transitionOverlayEl,
-      skipBtn,
+      eyebrowEl,
+      levelNumEl,
+      levelNameEl,
+      levelDifficultyEl,
+      completionControlsEl,
+      nextLevelBtn,
       restartBtn,
       pauseBtn,
     });
 
+    // Solve Level 5 -> automatic final completion cinematic plays
     harness.solveCurrentLevel();
-    const loadsBefore = harness.getLoadCalls();
-
-    assert.equal(controller.startNextLevelTransition(), true);
     assert.equal(controller.isTransitioning(), true);
+    assert.equal(transitionOverlayEl.hidden, false);
+    assert.equal(completionControlsEl.hidden, true);
+    assert.equal(eyebrowEl.textContent, 'CHRONOMETER MASTERED');
+    assert.equal(levelNumEl.textContent, 'Level 5 Complete');
+    assert.equal(levelNameEl.textContent, 'The Horological Masterpiece');
 
-    skipBtn.click();
+    // Finish the 2000ms final cinematic
+    let nowMs = 1000;
+    for (let i = 0; i < 25 && controller.isTransitioning(); i += 1) {
+      queuedFrames.shift()(nowMs);
+      nowMs += 100;
+    }
 
     assert.equal(controller.isTransitioning(), false);
     assert.equal(transitionOverlayEl.hidden, true);
-    assert.equal(game.getActiveLevel().id, 2);
-    assert.equal(harness.getLoadCalls(), loadsBefore + 1);
-    assert.equal(restartBtn.disabled, false);
-    assert.equal(pauseBtn.disabled, false);
-
-    // Extra skip click is a safe no-op
-    assert.equal(controller.skip(), false);
-    assert.equal(harness.getLoadCalls(), loadsBefore + 1);
+    assert.equal(game.getActiveLevel().id, 5);
+    assert.equal(game.state.status, 'completed');
+    assert.equal(game.getNextLevelUiState().showGameCompleted, true);
+    assert.equal(game.getNextLevelUiState().showNextButton, false);
+    assert.equal(completionControlsEl.hidden, false);
 
     controller.destroy();
-    assert.equal(skipBtn.listenerCount('click'), 0);
-    game.destroy();
+    game.destroy(() => {});
   });
 
-  it('4. recovers automatically via watchdog or callback error without freezing the game', () => {
+  it('4. recovers automatically via watchdog or callback error without freezing gameplay', () => {
     let scheduledCb = null;
     let clearedId = null;
     const transition = createLevelTransitionController({
@@ -374,60 +412,41 @@ describe('Cinematic Level Transitions', () => {
       },
     });
 
-    let swapCalls = 0;
     let completeCalls = 0;
     transition.start({
-      nextLevel: { id: 2, name: 'Ch 2', difficulty: 'Apprentice' },
-      onMidpointSwap: () => {
-        swapCalls += 1;
-      },
+      nextLevel: { id: 2, name: 'Ch 2', difficulty: 'Intermediate' },
       onComplete: () => {
         completeCalls += 1;
       },
     });
 
     assert.equal(transition.isActive(), true);
-    assert.equal(typeof scheduledCb, 'function');
-
-    // Simulate stalled animation frames triggering watchdog fail-safe
     scheduledCb();
     assert.equal(transition.isActive(), false);
-    assert.equal(swapCalls, 1);
     assert.equal(completeCalls, 1);
 
-    // Also recover cleanly if midpoint swap throws an exception
     let errored = null;
     transition.start({
-      onMidpointSwap: () => {
-        throw new Error('Synthetic swap failure');
-      },
       onComplete: () => {
-        completeCalls += 1;
+        throw new Error('Synthetic swap failure');
       },
       onError: (err) => {
         errored = err;
       },
     });
 
-    for (let i = 0; i < 6; i += 1) {
+    for (let i = 0; i < 12 && transition.isActive(); i += 1) {
       transition.step(0.2);
     }
     assert.ok(errored instanceof Error);
-    for (let i = 0; i < 6; i += 1) {
-      transition.step(0.2);
-    }
     assert.equal(transition.isActive(), false);
-    assert.equal(completeCalls, 2);
     assert.equal(clearedId, 77);
   });
 
-  it('5. never triggers transitions on Restart Level, RESET GAME, or Level 5 completion', () => {
+  it('5. never triggers transitions on Restart Level, hazard hits, or RESET GAME', () => {
     const factories = new Map([
       [1, createSimpleTestLevel(1, 'Ch 1', 'Tutorial')],
       [2, createSimpleTestLevel(2, 'Ch 2', 'Apprentice')],
-      [3, createSimpleTestLevel(3, 'Ch 3', 'Adept')],
-      [4, createSimpleTestLevel(4, 'Ch 4', 'Master')],
-      [5, createSimpleTestLevel(5, 'Ch 5', 'Grandmaster')],
     ]);
     const harness = createGameHarness(factories);
     const { game, transitionOverlayEl } = harness;
@@ -436,31 +455,14 @@ describe('Cinematic Level Transitions', () => {
       transitionOverlayEl,
     });
 
-    // Restart Level never transitions
     game.resetLevel();
     assert.equal(controller.isTransitioning(), false);
     assert.equal(transitionOverlayEl.hidden, true);
 
-    // RESET GAME cancels active transition and never replays it
-    harness.solveCurrentLevel();
-    controller.startNextLevelTransition();
-    assert.equal(controller.isTransitioning(), true);
-    controller.cancel();
     game.resetGame({ confirmed: true });
     assert.equal(controller.isTransitioning(), false);
     assert.equal(transitionOverlayEl.hidden, true);
     assert.equal(game.getActiveLevel().id, 1);
-
-    // Complete Levels 1..5 sequentially and verify Level 5 has no transition
-    for (let id = 1; id < 5; id += 1) {
-      harness.solveCurrentLevel();
-      assert.equal(controller.startNextLevelTransition(), true);
-      assert.equal(controller.skip(), true);
-    }
-    assert.equal(game.getActiveLevel().id, 5);
-    harness.solveCurrentLevel();
-    assert.equal(controller.startNextLevelTransition(), false);
-    assert.equal(controller.isTransitioning(), false);
 
     controller.destroy();
     game.destroy();

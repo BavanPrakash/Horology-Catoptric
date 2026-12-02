@@ -309,7 +309,7 @@ describe('Mandatory Countdown Timer Gameplay', () => {
       transitionOverlayEl,
     });
 
-    assert.equal(controller.startNextLevelTransition(), true);
+    assert.equal(controller.startCompletionTransition(), true);
     assert.equal(transitionOverlayEl.hidden, false);
 
     let nowMs = 1000;

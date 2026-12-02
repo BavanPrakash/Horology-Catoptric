@@ -1743,30 +1743,6 @@ body {
   background: linear-gradient(90deg, #b8822e, #f7d982, #fff1c2);
 }
 
-.skip-transition-btn {
-  margin-top: 10px;
-  padding: 7px 18px;
-  border-radius: 999px;
-  border: 1px solid rgba(212, 168, 86, 0.64);
-  background: rgba(34, 24, 15, 0.88);
-  color: #f4dfae;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
-}
-
-.skip-transition-btn:hover,
-.skip-transition-btn:focus-visible {
-  background: rgba(74, 52, 26, 0.96);
-  border-color: #f7d982;
-  color: #fff6dc;
-  transform: translateY(-1px);
-  outline: none;
-}
-
 @keyframes transitionBackdropFade {
   from {
     opacity: 0;
