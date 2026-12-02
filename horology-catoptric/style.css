@@ -368,6 +368,27 @@ body {
   cursor: not-allowed;
 }
 
+.floating-controls-br .dock-flow-btn {
+  min-width: 82px;
+}
+
+.dock-btn-accent {
+  border-color: var(--antique-brass);
+  color: var(--bright-brass);
+}
+
+.dock-btn-danger {
+  border-color: rgba(186, 78, 86, 0.72);
+  color: #f4c6ca;
+  background: linear-gradient(180deg, #351b1e 0%, #1d1012 100%);
+}
+
+.dock-btn-danger:hover:not(:disabled) {
+  border-color: rgba(235, 118, 126, 0.92);
+  color: #ffe8eb;
+  background: linear-gradient(180deg, #4b2327 0%, #2a1417 100%);
+}
+
 .dock-btn.is-muted {
   color: #e6a89b;
   border-color: #8b4c3d;
@@ -1559,6 +1580,10 @@ body {
     height: 30px;
     padding: 0 9px;
     font-size: 0.68rem;
+  }
+
+  .floating-controls-br .dock-flow-btn {
+    min-width: 66px;
   }
 
   .telemetry-panel {

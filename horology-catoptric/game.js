@@ -1719,6 +1719,7 @@ export function bindLevelTransitionController({
   completionControlsEl = null,
   nextLevelBtn = null,
   restartBtn = null,
+  resetGameBtn = null,
   pauseBtn = null,
   mainMenuBtn = null,
   telemetryBtn = null,
@@ -1745,6 +1746,9 @@ export function bindLevelTransitionController({
     }
     if (restartBtn) {
       restartBtn.disabled = isLocked;
+    }
+    if (resetGameBtn) {
+      resetGameBtn.disabled = isLocked;
     }
     if (mainMenuBtn) {
       mainMenuBtn.disabled = isLocked;
@@ -2296,6 +2300,7 @@ function bootstrapBrowserGame() {
     completionControlsEl,
     nextLevelBtn,
     restartBtn,
+    resetGameBtn,
     pauseBtn,
     mainMenuBtn,
     telemetryBtn: toggleTelemetryBtn,
@@ -2400,6 +2405,10 @@ function bootstrapBrowserGame() {
     transitionController.startCompletionTransition();
   };
   const onResetGameClick = () => {
+    if (transitionController.isTransitioning()) {
+      return;
+    }
+    resetLevelConfirmController.closeDialog();
     if (resetDialogEl) {
       resetDialogEl.hidden = false;
       cancelResetBtn?.focus?.();

@@ -128,9 +128,6 @@
             </div>
           </div>
           <p id="hud-objective" class="hud-reserved-note">Illuminate the solar collector to complete the chamber.</p>
-          <div class="hud-action-buttons">
-            <button type="button" id="btn-reset-game" class="hud-reset-game-btn">RESET GAME</button>
-          </div>
         </div>
 
         <div class="controls-bar telemetry-shortcuts" aria-label="Keyboard Shortcuts">
@@ -152,8 +149,9 @@
       </div>
 
       <div id="floating-controls-br" class="dock-cluster floating-controls-br" role="group" aria-label="Chamber Flow Controls">
-        <button type="button" id="btn-pause" class="dock-btn" title="Pause or Resume Chamber (Esc)">Pause</button>
-        <button type="button" id="btn-restart" class="dock-btn dock-btn-accent" title="Reset Current Level (R)">Reset Level</button>
+        <button type="button" id="btn-pause" class="dock-btn dock-flow-btn" title="Pause or Resume Chamber (Esc)">Pause</button>
+        <button type="button" id="btn-restart" class="dock-btn dock-flow-btn dock-btn-accent" title="Restart Current Level (R)">Restart</button>
+        <button type="button" id="btn-reset-game" class="dock-btn dock-flow-btn dock-btn-danger" title="Reset Entire Game to Level 1">Reset</button>
       </div>
     </footer>
 
@@ -348,21 +346,21 @@
     <div id="reset-confirm-dialog" class="reset-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-dialog-title" hidden>
       <div class="reset-confirm-card">
         <h2 id="reset-dialog-title" class="reset-confirm-title">Reset Entire Game?</h2>
-        <p class="reset-confirm-body">This will erase all saved level progression, lock Levels 2–5 again, and return you to Level 1.</p>
+        <p class="reset-confirm-body">This will erase all saved level progression, lock Levels 2–5 again, and return you to Level 1. Your unlocked achievements remain preserved.</p>
         <div class="reset-confirm-actions">
           <button type="button" id="btn-cancel-reset" class="reset-dialog-btn reset-dialog-btn-cancel">Cancel</button>
-          <button type="button" id="btn-confirm-reset" class="reset-dialog-btn reset-dialog-btn-confirm">Confirm Reset</button>
+          <button type="button" id="btn-confirm-reset" class="reset-dialog-btn reset-dialog-btn-confirm">Reset Game</button>
         </div>
       </div>
     </div>
 
     <div id="reset-level-confirm-dialog" class="reset-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-level-dialog-title" hidden>
       <div class="reset-confirm-card">
-        <h2 id="reset-level-dialog-title" class="reset-confirm-title">Reset Current Level?</h2>
+        <h2 id="reset-level-dialog-title" class="reset-confirm-title">Restart Current Level?</h2>
         <p id="reset-level-dialog-body" class="reset-confirm-body">This will restart the current level and restore its full countdown timer. Your unlocked levels and achievements stay preserved.</p>
         <div class="reset-confirm-actions">
           <button type="button" id="btn-cancel-reset-level" class="reset-dialog-btn reset-dialog-btn-cancel">Cancel</button>
-          <button type="button" id="btn-confirm-reset-level" class="reset-dialog-btn reset-dialog-btn-confirm">Reset Level</button>
+          <button type="button" id="btn-confirm-reset-level" class="reset-dialog-btn reset-dialog-btn-confirm">Restart Level</button>
         </div>
       </div>
     </div>

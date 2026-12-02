@@ -211,18 +211,20 @@ describe('RESET GAME functionality (Phase 11+)', () => {
     game.destroy();
   });
 
-  it('positions RESET LEVEL beside PAUSE, confirms before restarting current level, restores full timer, and preserves progression & achievements', () => {
+  it('positions PAUSE, RESTART, and RESET horizontally in bottom-right dock, confirms before restarting current level, restores full timer, and preserves progression & achievements', () => {
     const rootDir = path.resolve(import.meta.dirname, '..');
     const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 
-    // Bottom-right cluster places Pause and Reset Level immediately side by side
+    // Bottom-right cluster places Pause, Restart, and Reset side by side cleanly
     assert.match(
       html,
-      /id="floating-controls-br"[\s\S]*<button[^>]*id="btn-pause"[^>]*>Pause<\/button>\s*<button[^>]*id="btn-restart"[^>]*>Reset Level<\/button>/
+      /id="floating-controls-br"[\s\S]*<button[^>]*id="btn-pause"[^>]*>Pause<\/button>\s*<button[^>]*id="btn-restart"[^>]*>Restart<\/button>\s*<button[^>]*id="btn-reset-game"[^>]*>Reset<\/button>/
     );
     assert.match(html, /id="reset-level-confirm-dialog"/);
     assert.match(html, /id="btn-cancel-reset-level"/);
     assert.match(html, /id="btn-confirm-reset-level"/);
+    assert.match(html, /id="reset-confirm-dialog"/);
+    assert.match(html, /achievements remain preserved/i);
 
     const makeBtn = () => {
       const listeners = new Map();
