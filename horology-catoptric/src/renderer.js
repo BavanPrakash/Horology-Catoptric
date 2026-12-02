@@ -25,6 +25,9 @@ export function createScene(width, height) {
   const cy = height * 0.54;
   const outerRadius = Math.min(width, height) * 0.41;
   const innerRadius = outerRadius * 0.85;
+  const watchZoom = 1.13;
+  const viewCx = width / 2;
+  const viewCy = height * 0.525;
   const sunX = cx - innerRadius * 0.52;
   const sunY = cy - innerRadius * 0.48;
 
@@ -82,12 +85,52 @@ export function createScene(width, height) {
     cy,
     outerRadius,
     innerRadius,
+    watchZoom,
+    viewCx,
+    viewCy,
     sunX,
     sunY,
     gears: createDecorativeGears(cx, cy, innerRadius),
     motes,
     opticalDemo,
   };
+}
+
+/**
+ * Converts logical canvas pixel coordinates (e.g. pointer clicks inside 960x600)
+ * into unscaled world coordinates used by reflectors, escapements, and optics.
+ */
+export function canvasToWorldCoords(scene, canvasX, canvasY) {
+  const zoom = scene?.watchZoom ?? 1;
+  if (!scene || !Number.isFinite(zoom) || zoom === 1) {
+    return { x: canvasX, y: canvasY };
+  }
+  const viewCx = scene.viewCx ?? scene.cx;
+  const viewCy = scene.viewCy ?? scene.cy;
+  return {
+    x: scene.cx + (canvasX - viewCx) / zoom,
+    y: scene.cy + (canvasY - viewCy) / zoom,
+  };
+}
+
+function applyWatchTransform(ctx, scene) {
+  const zoom = scene?.watchZoom ?? 1;
+  if (
+    !scene ||
+    !Number.isFinite(zoom) ||
+    zoom === 1 ||
+    typeof ctx.translate !== 'function' ||
+    typeof ctx.scale !== 'function'
+  ) {
+    return false;
+  }
+  const viewCx = scene.viewCx ?? scene.cx;
+  const viewCy = scene.viewCy ?? scene.cy;
+  ctx.save();
+  ctx.translate(viewCx, viewCy);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-scene.cx, -scene.cy);
+  return true;
 }
 
 function drawWorkshopBackdrop(ctx, width, height) {
@@ -147,18 +190,18 @@ function drawWorkshopBackdrop(ctx, width, height) {
 }
 
 function drawPocketwatchCrown(ctx, cx, topY, outerRadius) {
-  const neckW = outerRadius * 0.14;
-  const neckH = outerRadius * 0.11;
-  const crownW = outerRadius * 0.2;
-  const crownH = outerRadius * 0.08;
-  const bowRadius = outerRadius * 0.14;
+  const neckW = outerRadius * 0.13;
+  const neckH = outerRadius * 0.042;
+  const crownW = outerRadius * 0.19;
+  const crownH = outerRadius * 0.032;
+  const bowRadius = outerRadius * 0.045;
 
   ctx.save();
 
   // Hanging bow ring
   ctx.beginPath();
-  ctx.arc(cx, topY - neckH - crownH * 0.7, bowRadius, Math.PI * 0.15, Math.PI * 0.85, true);
-  ctx.lineWidth = Math.max(4, outerRadius * 0.028);
+  ctx.arc(cx, topY - neckH - crownH * 0.5, bowRadius, Math.PI * 0.15, Math.PI * 0.85, true);
+  ctx.lineWidth = Math.max(3.5, outerRadius * 0.022);
   ctx.strokeStyle = THEME.antiqueBrass;
   ctx.stroke();
 
@@ -188,7 +231,7 @@ function drawPocketwatchCasing(ctx, scene) {
 
   // Drop shadow behind pocketwatch
   ctx.beginPath();
-  ctx.arc(cx, cy + 8, outerRadius + 6, 0, Math.PI * 2);
+  ctx.arc(cx, cy + 4, outerRadius + 4, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
   ctx.fill();
 
@@ -476,32 +519,41 @@ function drawSunlightSource(ctx, scene, timeSeconds, sunSource = null) {
   ctx.restore();
 }
 
+function drawCanvasCornerLabels(ctx, scene, levelConfig = null) {
+  if (!levelConfig) {
+    return;
+  }
+  const { width } = scene;
+  ctx.save();
+  ctx.textBaseline = 'middle';
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = THEME.goldenSunlight;
+  ctx.font = '600 14px Georgia, serif';
+  ctx.fillText(
+    `LEVEL ${levelConfig.id}: ${levelConfig.name.toUpperCase()}`,
+    36,
+    30
+  );
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = THEME.mutedIvory;
+  ctx.font = '600 12px Georgia, serif';
+  ctx.fillText(
+    `DIFFICULTY: ${levelConfig.difficulty.toUpperCase()}`,
+    width - 36,
+    30
+  );
+  ctx.restore();
+}
+
 function drawDialInscription(ctx, scene, state, levelConfig = null) {
-  const { width, cx, cy, innerRadius } = scene;
+  const { cx, cy, innerRadius } = scene;
 
   ctx.save();
   ctx.textBaseline = 'middle';
 
   if (levelConfig) {
-    // Top-left level title plaque on the dark workshop frame
-    ctx.textAlign = 'left';
-    ctx.fillStyle = THEME.goldenSunlight;
-    ctx.font = '600 14px Georgia, serif';
-    ctx.fillText(
-      `LEVEL ${levelConfig.id}: ${levelConfig.name.toUpperCase()}`,
-      36,
-      30
-    );
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = THEME.mutedIvory;
-    ctx.font = '600 12px Georgia, serif';
-    ctx.fillText(
-      `DIFFICULTY: ${levelConfig.difficulty.toUpperCase()}`,
-      width - 36,
-      30
-    );
-
     // Subtle engraved brand mark at bottom of dial
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(200, 155, 60, 0.52)';
@@ -1469,6 +1521,15 @@ export function computeOpticalTrace(state, scene, levelConfig = null) {
   };
 }
 
+function renderStaticCasing(ctx, width, height, scene) {
+  drawWorkshopBackdrop(ctx, width, height);
+  const transformed = applyWatchTransform(ctx, scene);
+  drawPocketwatchCasing(ctx, scene);
+  if (transformed) {
+    ctx.restore();
+  }
+}
+
 function drawStaticPocketwatchLayer(ctx, width, height, scene) {
   if (
     typeof document !== 'undefined' &&
@@ -1477,15 +1538,19 @@ function drawStaticPocketwatchLayer(ctx, width, height, scene) {
     scene
   ) {
     let cached = scene._staticLayer;
-    if (!cached || cached.width !== width || cached.height !== height) {
+    if (
+      !cached ||
+      cached.width !== width ||
+      cached.height !== height ||
+      cached.zoom !== (scene.watchZoom ?? 1)
+    ) {
       const offscreen = document.createElement('canvas');
       offscreen.width = width;
       offscreen.height = height;
       const offCtx = typeof offscreen.getContext === 'function' ? offscreen.getContext('2d') : null;
       if (offCtx) {
-        drawWorkshopBackdrop(offCtx, width, height);
-        drawPocketwatchCasing(offCtx, scene);
-        cached = { canvas: offscreen, width, height };
+        renderStaticCasing(offCtx, width, height, scene);
+        cached = { canvas: offscreen, width, height, zoom: scene.watchZoom ?? 1 };
         scene._staticLayer = cached;
       }
     }
@@ -1495,8 +1560,7 @@ function drawStaticPocketwatchLayer(ctx, width, height, scene) {
     }
   }
 
-  drawWorkshopBackdrop(ctx, width, height);
-  drawPocketwatchCasing(ctx, scene);
+  renderStaticCasing(ctx, width, height, scene);
 }
 
 /**
@@ -1530,6 +1594,8 @@ export function renderEnvironment(
   precomputedOptical = null
 ) {
   drawStaticPocketwatchLayer(ctx, width, height, scene);
+
+  const watchTransformed = applyWatchTransform(ctx, scene);
 
   for (const gear of scene.gears) {
     drawGear(ctx, gear, computeGearAngle(gear, timeSeconds));
@@ -1600,6 +1666,12 @@ export function renderEnvironment(
   drawGravityIndicator(ctx, scene, state, gravityFeedback);
   drawPauseOverlay(ctx, scene, state);
   drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback, levelConfig);
+
+  if (watchTransformed) {
+    ctx.restore();
+  }
+
+  drawCanvasCornerLabels(ctx, scene, levelConfig);
   drawInputFeedback(ctx, inputFeedback);
 
   return trace;

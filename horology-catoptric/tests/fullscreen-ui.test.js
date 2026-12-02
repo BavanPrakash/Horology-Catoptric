@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { bindFloatingPanelsController, initGame } from '../game.js';
+import { canvasToWorldCoords, createScene, renderEnvironment } from '../src/renderer.js';
 
 function createMockElement(id, hidden = true) {
   const listeners = new Map();
@@ -223,5 +224,42 @@ describe('Full-Screen Floating UI Redesign', () => {
     assert.equal(game.getActiveLevel().id, 1);
 
     game.destroy();
+  });
+
+  it('7. enlarges pocket watch uniformly with canvasToWorldCoords inverse hitbox alignment & bounds clearance', () => {
+    const scene = createScene(960, 600);
+    assert.ok(scene.watchZoom > 1.1, 'expected enlarged pocket watch scale factor');
+
+    const zoomedRadius = scene.outerRadius * scene.watchZoom;
+    const topBezel = scene.viewCy - zoomedRadius;
+    const bottomBezel = scene.viewCy + zoomedRadius;
+    assert.ok(topBezel > 25, 'expected clearance above bezel for winding crown inside canvas');
+    assert.ok(bottomBezel < 596, 'expected bottom clearance inside 600px canvas height');
+
+    // Clicking exact transformed canvas position maps back exactly to mirror coordinates
+    const worldTarget = { x: 424, y: 268 };
+    const canvasClickX = scene.viewCx + (worldTarget.x - scene.cx) * scene.watchZoom;
+    const canvasClickY = scene.viewCy + (worldTarget.y - scene.cy) * scene.watchZoom;
+    const mappedBack = canvasToWorldCoords(scene, canvasClickX, canvasClickY);
+    assert.ok(Math.abs(mappedBack.x - worldTarget.x) < 1e-6);
+    assert.ok(Math.abs(mappedBack.y - worldTarget.y) < 1e-6);
+
+    // renderEnvironment invokes equal x/y uniform scale (no stretching)
+    const scales = [];
+    const gradientStub = { addColorStop: () => {} };
+    const ctx = {
+      fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', textBaseline: '', lineCap: '', lineJoin: '',
+      fillRect: () => {}, strokeRect: () => {}, beginPath: () => {}, closePath: () => {}, moveTo: () => {}, lineTo: () => {},
+      quadraticCurveTo: () => {}, arc: () => {}, stroke: () => {}, fill: () => {}, fillText: () => {}, setLineDash: () => {},
+      translate: () => {}, rotate: () => {}, save: () => {}, restore: () => {},
+      scale: (sx, sy) => scales.push([sx, sy]),
+      createRadialGradient: () => gradientStub, createLinearGradient: () => gradientStub,
+    };
+    renderEnvironment(ctx, 960, 600, { status: 'playing', reflectors: [], receivers: [], escapements: [], hazards: [] }, 0, scene);
+    assert.ok(scales.length >= 2);
+    for (const [sx, sy] of scales) {
+      assert.equal(sx, sy);
+      assert.equal(sx, scene.watchZoom);
+    }
   });
 });

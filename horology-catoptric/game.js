@@ -26,7 +26,12 @@ import {
 } from './src/mechanisms/master-mechanism.js';
 import { TOTAL_LEVELS, createProgressionManager } from './src/progression.js';
 import { findReflectorAtPoint, rotateReflector } from './src/reflectors.js';
-import { computeOpticalTrace, createScene, renderEnvironment } from './src/renderer.js';
+import {
+  canvasToWorldCoords,
+  computeOpticalTrace,
+  createScene,
+  renderEnvironment,
+} from './src/renderer.js';
 import { createInitialState } from './src/state.js';
 
 export { createInitialState };
@@ -628,7 +633,8 @@ export function initGame(canvas, options = {}) {
     inputUnsubscribers.push(
       input.on('reflector:select', ({ x, y }) => {
         if (!isInteractionAllowed()) return;
-        selectReflectorAt(x, y);
+        const worldPt = canvasToWorldCoords(scene, x, y);
+        selectReflectorAt(worldPt.x, worldPt.y);
       }),
       input.on('reflector:rotate', ({ direction }) => {
         if (!isInteractionAllowed()) return;
@@ -643,7 +649,8 @@ export function initGame(canvas, options = {}) {
       input.on('interact', (payload) => {
         if (!isInteractionAllowed()) return;
         if (payload?.source === 'mouse') {
-          toggleEscapementAt(payload.x, payload.y);
+          const worldPt = canvasToWorldCoords(scene, payload.x, payload.y);
+          toggleEscapementAt(worldPt.x, worldPt.y);
           return;
         }
         cycleSelectedReflector();
