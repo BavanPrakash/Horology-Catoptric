@@ -1423,6 +1423,83 @@ function drawPauseOverlay(ctx, scene, state) {
 }
 
 /**
+ * Traces the sunbeam against active reflectors, receivers, and escapement occluders,
+ * updating receiver illumination state.
+ *
+ * @param {object} state
+ * @param {ReturnType<typeof createScene>} scene
+ * @param {object | null} [levelConfig=null]
+ */
+export function computeOpticalTrace(state, scene, levelConfig = null) {
+  const activeReflectors = state?.reflectors?.length
+    ? state.reflectors
+    : levelConfig?.reflectors ?? scene.opticalDemo.reflectors;
+  const activeReceivers = state?.receivers?.length
+    ? state.receivers
+    : levelConfig?.receivers ?? scene.opticalDemo.receivers;
+  const activeEscapements = state?.escapements?.length
+    ? state.escapements
+    : levelConfig?.escapements ?? [];
+  const activeOccluders = getEscapementOccluderSegments(activeEscapements);
+  const sunSource = state?.sunSource ?? levelConfig?.sunSource ?? scene.opticalDemo.sunSource;
+
+  const trace = traceSunbeam({
+    origin: { x: sunSource.x, y: sunSource.y },
+    direction: sunSource.direction,
+    maxLength: sunSource.maxLength,
+    maxReflections: sunSource.maxReflections,
+    intensity: sunSource.intensity,
+    reflectors: activeReflectors,
+    receivers: activeReceivers,
+    occluders: activeOccluders,
+    chamberBounds: {
+      cx: scene.cx,
+      cy: scene.cy,
+      radius: scene.innerRadius,
+    },
+  });
+
+  applyReceiverIllumination(activeReceivers, trace.illuminatedReceiverIds);
+  return {
+    trace,
+    sunSource,
+    activeReflectors,
+    activeReceivers,
+    activeEscapements,
+  };
+}
+
+function drawStaticPocketwatchLayer(ctx, width, height, scene) {
+  if (
+    typeof document !== 'undefined' &&
+    typeof document.createElement === 'function' &&
+    typeof ctx.drawImage === 'function' &&
+    scene
+  ) {
+    let cached = scene._staticLayer;
+    if (!cached || cached.width !== width || cached.height !== height) {
+      const offscreen = document.createElement('canvas');
+      offscreen.width = width;
+      offscreen.height = height;
+      const offCtx = typeof offscreen.getContext === 'function' ? offscreen.getContext('2d') : null;
+      if (offCtx) {
+        drawWorkshopBackdrop(offCtx, width, height);
+        drawPocketwatchCasing(offCtx, scene);
+        cached = { canvas: offscreen, width, height };
+        scene._staticLayer = cached;
+      }
+    }
+    if (cached?.canvas) {
+      ctx.drawImage(cached.canvas, 0, 0);
+      return;
+    }
+  }
+
+  drawWorkshopBackdrop(ctx, width, height);
+  drawPocketwatchCasing(ctx, scene);
+}
+
+/**
  * Renders the full steampunk pocketwatch environment, active level objects,
  * sunbeam reflection paths, reflectors, solar receivers, gravity indicator,
  * completion celebration, and optional non-gameplay input feedback.
@@ -1437,6 +1514,7 @@ function drawPauseOverlay(ctx, scene, state) {
  * @param {object | null} [gravityFeedback=null]
  * @param {object | null} [levelConfig=null]
  * @param {object | null} [completionFeedback=null]
+ * @param {object | null} [precomputedOptical=null]
  */
 export function renderEnvironment(
   ctx,
@@ -1448,10 +1526,10 @@ export function renderEnvironment(
   inputFeedback = null,
   gravityFeedback = null,
   levelConfig = null,
-  completionFeedback = null
+  completionFeedback = null,
+  precomputedOptical = null
 ) {
-  drawWorkshopBackdrop(ctx, width, height);
-  drawPocketwatchCasing(ctx, scene);
+  drawStaticPocketwatchLayer(ctx, width, height, scene);
 
   for (const gear of scene.gears) {
     drawGear(ctx, gear, computeGearAngle(gear, timeSeconds));
@@ -1482,35 +1560,11 @@ export function renderEnvironment(
     drawGravityBody(ctx, levelConfig.gravityBody, completionFeedback?.hazardCollision ?? null);
   }
 
-  const activeReflectors = state?.reflectors?.length
-    ? state.reflectors
-    : levelConfig?.reflectors ?? scene.opticalDemo.reflectors;
-  const activeReceivers = state?.receivers?.length
-    ? state.receivers
-    : levelConfig?.receivers ?? scene.opticalDemo.receivers;
-  const activeEscapements = state?.escapements?.length
-    ? state.escapements
-    : levelConfig?.escapements ?? [];
-  const activeOccluders = getEscapementOccluderSegments(activeEscapements);
-  const sunSource = state?.sunSource ?? levelConfig?.sunSource ?? scene.opticalDemo.sunSource;
-
-  const trace = traceSunbeam({
-    origin: { x: sunSource.x, y: sunSource.y },
-    direction: sunSource.direction,
-    maxLength: sunSource.maxLength,
-    maxReflections: sunSource.maxReflections,
-    intensity: sunSource.intensity,
-    reflectors: activeReflectors,
-    receivers: activeReceivers,
-    occluders: activeOccluders,
-    chamberBounds: {
-      cx: scene.cx,
-      cy: scene.cy,
-      radius: scene.innerRadius,
-    },
-  });
-
-  applyReceiverIllumination(activeReceivers, trace.illuminatedReceiverIds);
+  const optical =
+    precomputedOptical && precomputedOptical.trace
+      ? precomputedOptical
+      : computeOpticalTrace(state, scene, levelConfig);
+  const { trace, sunSource, activeReflectors, activeReceivers, activeEscapements } = optical;
 
   drawSunlightSource(ctx, scene, timeSeconds, sunSource);
   drawSunbeamTrace(ctx, trace, timeSeconds);

@@ -24,7 +24,7 @@ import {
 } from './src/mechanisms/master-mechanism.js';
 import { TOTAL_LEVELS, createProgressionManager } from './src/progression.js';
 import { findReflectorAtPoint, rotateReflector } from './src/reflectors.js';
-import { createScene, renderEnvironment } from './src/renderer.js';
+import { computeOpticalTrace, createScene, renderEnvironment } from './src/renderer.js';
 import { createInitialState } from './src/state.js';
 
 export { createInitialState };
@@ -213,10 +213,15 @@ export function initGame(canvas, options = {}) {
     }
   }
 
+  function isInteractionAllowed() {
+    return typeof options.canInteract !== 'function' || Boolean(options.canInteract());
+  }
+
   function update(dtSeconds) {
     if (
       state.status !== 'playing' ||
       isHandlingCollision ||
+      !isInteractionAllowed() ||
       !Number.isFinite(dtSeconds) ||
       dtSeconds <= 0
     ) {
@@ -258,7 +263,7 @@ export function initGame(canvas, options = {}) {
     }
   }
 
-  function renderFrame(timeSeconds, nowMs) {
+  function renderFrame(timeSeconds, nowMs, precomputedOptical = null) {
     const baseFeedback = input ? input.getFeedbackState() : null;
     const feedback = {
       ...(baseFeedback ?? {}),
@@ -287,15 +292,16 @@ export function initGame(canvas, options = {}) {
       feedback,
       gravityFeedback,
       levelManager.getActiveLevel(),
-      completionFeedback
+      completionFeedback,
+      precomputedOptical
     );
   }
 
   function render(timeSeconds = 0) {
     const nowMs = now();
     const activeLevel = levelManager.getActiveLevel();
-    evaluateCollisions();
-    lastTrace = renderFrame(timeSeconds, nowMs);
+    const optical = computeOpticalTrace(state, scene, activeLevel);
+    lastTrace = optical.trace;
 
     if (activeLevel?.masterMechanism && state.status === 'playing') {
       evaluateMasterMechanism(activeLevel.masterMechanism, {
@@ -308,6 +314,7 @@ export function initGame(canvas, options = {}) {
       });
     }
 
+    let completionResult = null;
     if (state.status === 'playing' && !hasCompleted && isLevelSolved(lastTrace)) {
       hasCompleted = true;
       state.status = 'completed';
@@ -315,20 +322,23 @@ export function initGame(canvas, options = {}) {
       selectedReflectorId = null;
 
       const activeId = levelManager.getActiveLevel()?.id ?? state.currentLevel;
-      const progResult = progression.completeLevel(activeId);
-      if (progResult.newlyUnlockedLevel) {
+      completionResult = progression.completeLevel(activeId);
+      if (completionResult.newlyUnlockedLevel) {
         const isSupported = levelManager
           .getSupportedLevelIds()
-          .includes(progResult.newlyUnlockedLevel);
+          .includes(completionResult.newlyUnlockedLevel);
         unlockNotice = isSupported
-          ? `Level ${progResult.newlyUnlockedLevel} Unlocked!`
-          : `Level ${progResult.newlyUnlockedLevel} Unlocked (Coming in a future phase)!`;
-      } else if (progResult.gameCompleted) {
+          ? `Level ${completionResult.newlyUnlockedLevel} Unlocked!`
+          : `Level ${completionResult.newlyUnlockedLevel} Unlocked (Coming in a future phase)!`;
+      } else if (completionResult.gameCompleted) {
         unlockNotice = 'All 5 Chambers Completed!';
       }
+    }
 
-      lastTrace = renderFrame(timeSeconds, nowMs);
-      notifyLevelComplete(progResult);
+    lastTrace = renderFrame(timeSeconds, nowMs, optical);
+
+    if (completionResult) {
+      notifyLevelComplete(completionResult);
       notifyStateChange();
     }
 
@@ -578,17 +588,21 @@ export function initGame(canvas, options = {}) {
   if (input) {
     inputUnsubscribers.push(
       input.on('reflector:select', ({ x, y }) => {
+        if (!isInteractionAllowed()) return;
         selectReflectorAt(x, y);
       }),
       input.on('reflector:rotate', ({ direction }) => {
+        if (!isInteractionAllowed()) return;
         rotateSelectedReflector(direction);
       }),
       input.on('move', ({ axis, direction }) => {
+        if (!isInteractionAllowed()) return;
         if (axis === 'x') {
           rotateSelectedReflector(direction);
         }
       }),
       input.on('interact', (payload) => {
+        if (!isInteractionAllowed()) return;
         if (payload?.source === 'mouse') {
           toggleEscapementAt(payload.x, payload.y);
           return;
@@ -607,6 +621,7 @@ export function initGame(canvas, options = {}) {
         notifyStateChange();
       }),
       input.on('restart', () => {
+        if (!isInteractionAllowed()) return;
         resetLevel();
       })
     );
@@ -946,11 +961,13 @@ function bootstrapBrowserGame() {
 
   const mainMenuOverlayEl = document.getElementById('main-menu-overlay');
   const resetDialogEl = document.getElementById('reset-confirm-dialog');
+  const isOverlayClosed = () =>
+    (mainMenuOverlayEl ? mainMenuOverlayEl.hidden : true) &&
+    (resetDialogEl ? resetDialogEl.hidden : true);
   const game = initGame(canvas, {
     levelId: requestedLevel,
-    canPause: () =>
-      (mainMenuOverlayEl ? mainMenuOverlayEl.hidden : true) &&
-      (resetDialogEl ? resetDialogEl.hidden : true),
+    canPause: isOverlayClosed,
+    canInteract: isOverlayClosed,
   });
   const unsubscribeUi = bindInputUiFeedback(game.input);
   const unsubscribeHud = bindGravityHudFeedback(game);
@@ -1069,10 +1086,12 @@ function bootstrapBrowserGame() {
   };
   const onDialogKeyDown = (event) => {
     if (event.key === 'Escape' && resetDialogEl && !resetDialogEl.hidden) {
+      event.stopPropagation?.();
       onCancelResetClick();
       return;
     }
     if (event.key === 'Escape' && mainMenuOverlayEl && !mainMenuOverlayEl.hidden) {
+      event.stopPropagation?.();
       closeMainMenu();
     }
   };
