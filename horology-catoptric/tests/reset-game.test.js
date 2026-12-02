@@ -1,6 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { initGame } from '../game.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { bindResetLevelConfirmController, initGame } from '../game.js';
+import { createAchievementManager } from '../src/achievements.js';
 import { PROGRESSION_STORAGE_KEY } from '../src/progression.js';
 
 function createMemoryStorage(initial = {}) {
@@ -205,6 +208,126 @@ describe('RESET GAME functionality (Phase 11+)', () => {
     assert.equal(game.getNextLevelUiState().nextLevel, 2);
     assert.equal(game.goToNextLevel()?.id, 2);
 
+    game.destroy();
+  });
+
+  it('positions RESET LEVEL beside PAUSE, confirms before restarting current level, restores full timer, and preserves progression & achievements', () => {
+    const rootDir = path.resolve(import.meta.dirname, '..');
+    const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+
+    // Bottom-right cluster places Pause and Reset Level immediately side by side
+    assert.match(
+      html,
+      /id="floating-controls-br"[\s\S]*<button[^>]*id="btn-pause"[^>]*>Pause<\/button>\s*<button[^>]*id="btn-restart"[^>]*>Reset Level<\/button>/
+    );
+    assert.match(html, /id="reset-level-confirm-dialog"/);
+    assert.match(html, /id="btn-cancel-reset-level"/);
+    assert.match(html, /id="btn-confirm-reset-level"/);
+
+    const makeBtn = () => {
+      const listeners = new Map();
+      return {
+        focused: false,
+        addEventListener(type, fn) {
+          if (!listeners.has(type)) listeners.set(type, new Set());
+          listeners.get(type).add(fn);
+        },
+        removeEventListener(type, fn) {
+          listeners.get(type)?.delete(fn);
+        },
+        focus() {
+          this.focused = true;
+        },
+        click() {
+          for (const fn of [...(listeners.get('click') ?? [])]) fn();
+        },
+        listenerCount(type) {
+          return listeners.get(type)?.size ?? 0;
+        },
+      };
+    };
+
+    const storage = createMemoryStorage();
+    const { target, canvas } = createHarness();
+    const game = initGame(canvas, { target, storage });
+    const achievements = createAchievementManager({ storage });
+
+    // Unlock Level 2 & First Steps achievement
+    solveLevel1(target, canvas, game);
+    achievements.recordLevelCompletion({
+      levelId: 1,
+      illuminatedCount: 1,
+      progressionSnapshot: game.progression.getSnapshot(),
+    });
+    assert.equal(game.goToNextLevel()?.id, 2);
+    assert.equal(game.getTimerState().remainingSeconds, 180);
+
+    // Take an action, let timer tick down, then pause/resume cleanly
+    const [m1] = game.getActiveLevel().reflectors;
+    game.selectReflectorAt(m1.x, m1.y);
+    game.rotateSelectedReflector(1);
+    game.update(25);
+    assert.equal(game.state.actions, 1);
+    assert.equal(game.getTimerState().remainingSeconds, 155);
+
+    assert.equal(game.togglePause(), 'paused');
+    assert.equal(game.togglePause(), 'playing');
+
+    const resetLevelBtn = makeBtn();
+    const confirmBtn = makeBtn();
+    const cancelBtn = makeBtn();
+    const dialogEl = {
+      hidden: true,
+      listeners: new Map(),
+      addEventListener(t, fn) {
+        if (!this.listeners.has(t)) this.listeners.set(t, new Set());
+        this.listeners.get(t).add(fn);
+      },
+      removeEventListener(t, fn) {
+        this.listeners.get(t)?.delete(fn);
+      },
+    };
+    const bodyEl = { textContent: '' };
+
+    const controller = bindResetLevelConfirmController({
+      game,
+      resetLevelBtn,
+      dialogEl,
+      bodyEl,
+      confirmBtn,
+      cancelBtn,
+    });
+
+    // Clicking RESET LEVEL opens confirmation dialog without resetting yet
+    resetLevelBtn.click();
+    assert.equal(dialogEl.hidden, false);
+    assert.match(bodyEl.textContent, /Level 2/);
+    assert.match(bodyEl.textContent, /03:00/);
+    assert.equal(game.state.actions, 1);
+    assert.equal(game.getTimerState().remainingSeconds, 155);
+
+    // Cancelling closes dialog and leaves actions & timer untouched
+    cancelBtn.click();
+    assert.equal(dialogEl.hidden, true);
+    assert.equal(game.state.actions, 1);
+    assert.equal(game.getTimerState().remainingSeconds, 155);
+
+    // Confirming resets only Level 2 + restores full 03:00 timer, preserving Level 2 unlock & achievements
+    resetLevelBtn.click();
+    confirmBtn.click();
+    assert.equal(dialogEl.hidden, true);
+    assert.equal(game.getActiveLevel().id, 2);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.state.actions, 0);
+    assert.equal(game.getTimerState().remainingSeconds, 180);
+    assert.equal(game.progression.isLevelUnlocked(2), true);
+    assert.deepStrictEqual(game.progression.getCompletedLevels(), [1]);
+    assert.equal(achievements.isUnlocked('first_steps'), true);
+
+    controller.destroy();
+    assert.equal(resetLevelBtn.listenerCount('click'), 0);
+    assert.equal(confirmBtn.listenerCount('click'), 0);
+    assert.equal(cancelBtn.listenerCount('click'), 0);
     game.destroy();
   });
 });

@@ -1972,6 +1972,93 @@ export function bindTimeChallengeController({
   };
 }
 
+/**
+ * Connects the bottom-right RESET LEVEL button to a confirmation dialog
+ * that restarts only the active level (and restores its full timer) while
+ * preserving unlocked progression and achievements.
+ */
+export function bindResetLevelConfirmController({
+  game,
+  resetLevelBtn = null,
+  dialogEl = null,
+  bodyEl = null,
+  confirmBtn = null,
+  cancelBtn = null,
+  isBlocked = () => false,
+  onResetComplete = null,
+} = {}) {
+  if (!game) {
+    return {
+      openDialog: () => {},
+      closeDialog: () => {},
+      destroy: () => {},
+    };
+  }
+
+  const closeDialog = () => {
+    if (dialogEl) {
+      dialogEl.hidden = true;
+    }
+  };
+
+  const openDialog = () => {
+    if (isBlocked()) {
+      return;
+    }
+    if (!dialogEl) {
+      game.resetLevel?.();
+      onResetComplete?.();
+      return;
+    }
+    const active = game.getActiveLevel?.();
+    const timer = game.getTimerState?.();
+    if (bodyEl && active) {
+      const limitStr = formatCountdown(timer?.timeLimitSeconds ?? 0);
+      bodyEl.textContent = `Restart Level ${active.id} (${active.name}) and restore its ${limitStr} countdown timer? Your saved progression and achievements remain intact.`;
+    }
+    dialogEl.hidden = false;
+    cancelBtn?.focus?.();
+  };
+
+  const onResetLevelClick = () => openDialog();
+  const onConfirmClick = () => {
+    closeDialog();
+    if (isBlocked()) {
+      return;
+    }
+    game.resetLevel?.();
+    onResetComplete?.();
+  };
+  const onCancelClick = () => {
+    closeDialog();
+    resetLevelBtn?.focus?.();
+  };
+  const onBackdropClick = (event) => {
+    if (event?.target === dialogEl) {
+      onCancelClick();
+    }
+  };
+
+  resetLevelBtn?.addEventListener?.('click', onResetLevelClick);
+  confirmBtn?.addEventListener?.('click', onConfirmClick);
+  cancelBtn?.addEventListener?.('click', onCancelClick);
+  dialogEl?.addEventListener?.('click', onBackdropClick);
+
+  const destroy = () => {
+    resetLevelBtn?.removeEventListener?.('click', onResetLevelClick);
+    confirmBtn?.removeEventListener?.('click', onConfirmClick);
+    cancelBtn?.removeEventListener?.('click', onCancelClick);
+    dialogEl?.removeEventListener?.('click', onBackdropClick);
+    closeDialog();
+  };
+
+  return {
+    openDialog,
+    closeDialog,
+    destroy,
+  };
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -1990,6 +2077,10 @@ function bootstrapBrowserGame() {
   const settingsOverlayEl = document.getElementById('settings-overlay');
   const telemetryPanelEl = document.getElementById('telemetry-panel');
   const resetDialogEl = document.getElementById('reset-confirm-dialog');
+  const resetLevelDialogEl = document.getElementById('reset-level-confirm-dialog');
+  const resetLevelBodyEl = document.getElementById('reset-level-dialog-body');
+  const confirmResetLevelBtn = document.getElementById('btn-confirm-reset-level');
+  const cancelResetLevelBtn = document.getElementById('btn-cancel-reset-level');
   const timeoutOverlayEl = document.getElementById('timeout-overlay');
   const timeoutSubtitleEl = document.getElementById('timeout-subtitle');
   const timeoutRetryBtn = document.getElementById('btn-timeout-retry');
@@ -2007,6 +2098,7 @@ function bootstrapBrowserGame() {
     (achievementsOverlayEl ? achievementsOverlayEl.hidden : true) &&
     (settingsOverlayEl ? settingsOverlayEl.hidden : true) &&
     (resetDialogEl ? resetDialogEl.hidden : true) &&
+    (resetLevelDialogEl ? resetLevelDialogEl.hidden : true) &&
     (timeoutOverlayEl ? timeoutOverlayEl.hidden : true) &&
     (transitionOverlayEl ? transitionOverlayEl.hidden : true);
   const game = initGame(canvas, {
@@ -2137,6 +2229,20 @@ function bootstrapBrowserGame() {
     onOpenMainMenu: () => openMainMenu(),
     onStateSync: () => audioController.syncAudioMode(),
   });
+  const resetLevelConfirmController = bindResetLevelConfirmController({
+    game,
+    resetLevelBtn: restartBtn,
+    dialogEl: resetLevelDialogEl,
+    bodyEl: resetLevelBodyEl,
+    confirmBtn: confirmResetLevelBtn,
+    cancelBtn: cancelResetLevelBtn,
+    isBlocked: () => transitionController.isTransitioning(),
+    onResetComplete: () => {
+      if (signalEl) {
+        signalEl.textContent = 'Standby';
+      }
+    },
+  });
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
       const levelId = Number(btn.dataset.level);
@@ -2190,6 +2296,7 @@ function bootstrapBrowserGame() {
       return;
     }
     timeChallengeController.closeTimeoutOverlay();
+    resetLevelConfirmController.closeDialog();
     closeResetDialog();
     floatingPanels.closeSettings();
     floatingPanels.setTelemetryOpen(false);
@@ -2202,13 +2309,6 @@ function bootstrapBrowserGame() {
       timeChallengeController.syncTimeoutOverlay();
       audioController.syncAudioMode();
     }
-  };
-  const onRestartClick = () => {
-    if (transitionController.isTransitioning()) {
-      return;
-    }
-    closeResetDialog();
-    game.resetLevel();
   };
   const onNextLevelClick = () => {
     if (transitionController.isTransitioning()) {
@@ -2234,6 +2334,7 @@ function bootstrapBrowserGame() {
   };
   const onConfirmResetClick = () => {
     transitionController.cancel();
+    resetLevelConfirmController.closeDialog();
     closeResetDialog();
     const result = game.requestResetGame(() => true);
     if (result.reset && signalEl) {
@@ -2256,6 +2357,11 @@ function bootstrapBrowserGame() {
     }
     if (event.key === 'Escape' && timeoutOverlayEl && !timeoutOverlayEl.hidden) {
       event.stopPropagation?.();
+      return;
+    }
+    if (event.key === 'Escape' && resetLevelDialogEl && !resetLevelDialogEl.hidden) {
+      event.stopPropagation?.();
+      resetLevelConfirmController.closeDialog();
       return;
     }
     if (event.key === 'Escape' && resetDialogEl && !resetDialogEl.hidden) {
@@ -2321,7 +2427,6 @@ function bootstrapBrowserGame() {
     }
     audioController.syncAudioMode();
   }
-  restartBtn?.addEventListener('click', onRestartClick);
   resetGameBtn?.addEventListener('click', onResetGameClick);
   nextLevelBtn?.addEventListener('click', onNextLevelClick);
   mainMenuBtn?.addEventListener('click', onMainMenuClick);
@@ -2340,7 +2445,6 @@ function bootstrapBrowserGame() {
   game.start();
 
   const cleanup = () => {
-    restartBtn?.removeEventListener('click', onRestartClick);
     resetGameBtn?.removeEventListener('click', onResetGameClick);
     nextLevelBtn?.removeEventListener('click', onNextLevelClick);
     mainMenuBtn?.removeEventListener('click', onMainMenuClick);
@@ -2358,6 +2462,7 @@ function bootstrapBrowserGame() {
     floatingPanels.destroy();
     transitionController.destroy();
     timeChallengeController.destroy();
+    resetLevelConfirmController.destroy();
     audioController.destroy();
     achievementsController.destroy();
     destroyStartNav();
