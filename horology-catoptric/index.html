@@ -9,6 +9,33 @@
 </head>
 <body>
   <div class="workshop-shell">
+    <!-- Unified Top Header & Compact Status HUD -->
+    <header class="gameplay-header floating-hud-top" aria-label="Chamber Header and Status">
+      <div class="header-primary-row">
+        <div id="floating-hud-tl" class="floating-hud-tl">
+          <span id="hud-level" class="floating-level-name">1 · The First Reflection</span>
+          <span id="hud-difficulty" class="floating-difficulty-badge">Beginner</span>
+        </div>
+
+        <div id="floating-hud-tr" class="floating-hud-tr">
+          <button type="button" id="btn-toggle-telemetry" class="dock-btn" aria-expanded="false" aria-controls="telemetry-panel" title="Show or Hide Detailed Mechanism Telemetry">Telemetry</button>
+          <button type="button" id="btn-audio-mute" class="dock-btn" aria-pressed="false" title="Toggle Audio Mute">Sound On</button>
+          <button type="button" id="btn-open-settings" class="dock-btn" aria-haspopup="dialog" aria-controls="settings-overlay" title="Open Audio Settings">Settings</button>
+          <button type="button" id="btn-main-menu" class="dock-btn" title="Open Chamber Menu">Menu</button>
+        </div>
+      </div>
+
+      <div class="floating-status-strip" aria-label="Chamber Status">
+        <span class="status-chip"><span class="chip-label">Gravity</span><strong id="hud-gravity">0° · DOWN</strong></span>
+        <span class="status-divider" aria-hidden="true"></span>
+        <span class="status-chip"><span class="chip-label">Actions</span><strong id="hud-actions">0/5 (0)</strong></span>
+        <span class="status-divider" aria-hidden="true"></span>
+        <span class="status-chip"><span class="chip-label">Mirror</span><strong id="hud-selected">None</strong></span>
+        <span class="status-divider" aria-hidden="true"></span>
+        <span class="status-chip"><span class="chip-label">State</span><strong id="hud-status">Playing</strong></span>
+      </div>
+    </header>
+
     <main class="watch-stage">
       <section class="canvas-viewport" aria-label="Pocketwatch Mechanism Canvas">
         <div class="watch-bezel">
@@ -27,43 +54,6 @@
           </div>
         </div>
       </section>
-
-      <!-- Floating HUD: Top Corners & Compact Status -->
-      <div class="floating-hud-top" aria-label="Chamber HUD">
-        <div id="floating-hud-tl" class="floating-cluster floating-hud-tl">
-          <div class="floating-chamber-pill">
-            <span id="hud-level" class="floating-level-name">1 · The First Reflection</span>
-            <span id="hud-difficulty" class="floating-difficulty-badge">Beginner</span>
-          </div>
-          <div class="floating-status-strip" aria-label="Chamber Status">
-            <span class="status-chip"><span class="chip-label">Gravity</span> <strong id="hud-gravity">0° · DOWN</strong></span>
-            <span class="status-chip"><span class="chip-label">Actions</span> <strong id="hud-actions">0/5 (0)</strong></span>
-            <span class="status-chip"><span class="chip-label">Mirror</span> <strong id="hud-selected">None</strong></span>
-            <span class="status-chip"><span class="chip-label">State</span> <strong id="hud-status">Playing</strong></span>
-          </div>
-        </div>
-
-        <div id="floating-hud-tr" class="floating-cluster floating-hud-tr">
-          <button type="button" id="btn-toggle-telemetry" class="hud-menu-btn floating-btn" aria-expanded="false" aria-controls="telemetry-panel" title="Show or Hide Detailed Mechanism Telemetry">Telemetry</button>
-          <button type="button" id="btn-audio-mute" class="hud-menu-btn floating-btn" aria-pressed="false" title="Toggle Audio Mute">Sound On</button>
-          <button type="button" id="btn-open-settings" class="hud-menu-btn floating-btn" aria-haspopup="dialog" aria-controls="settings-overlay" title="Open Audio Settings">Settings</button>
-          <button type="button" id="btn-main-menu" class="hud-menu-btn floating-btn" title="Open Chamber Menu">Menu</button>
-        </div>
-      </div>
-
-      <!-- Floating Controls: Bottom Corners -->
-      <div class="floating-hud-bottom" aria-label="Mechanism Controls">
-        <div id="floating-controls-bl" class="floating-cluster floating-controls-bl" role="group" aria-label="Mirror Rotation Controls">
-          <button type="button" id="btn-rotate-ccw" class="hud-touch-btn floating-ctrl-btn" title="Rotate Selected Mirror Counter-Clockwise (Q / A)">↺ CCW</button>
-          <button type="button" id="btn-cycle-mirror" class="hud-touch-btn floating-ctrl-btn" title="Select Next Mirror (Space)">◎ Mirror</button>
-          <button type="button" id="btn-rotate-cw" class="hud-touch-btn floating-ctrl-btn" title="Rotate Selected Mirror Clockwise (E / D)">CW ↻</button>
-        </div>
-
-        <div id="floating-controls-br" class="floating-cluster floating-controls-br" role="group" aria-label="Chamber Flow Controls">
-          <button type="button" id="btn-pause" class="hud-touch-btn floating-ctrl-btn" title="Pause or Resume Chamber (Esc)">Pause</button>
-          <button type="button" id="btn-restart" class="hud-restart-btn floating-ctrl-btn" title="Restart Current Chamber (R)">Restart</button>
-        </div>
-      </div>
 
       <!-- Collapsible Mechanism Telemetry Panel -->
       <aside id="telemetry-panel" class="hud-panel telemetry-panel" aria-label="Horological Telemetry" hidden>
@@ -121,6 +111,20 @@
         </div>
       </aside>
     </main>
+
+    <!-- Bottom Control Dock -->
+    <footer class="bottom-control-dock floating-hud-bottom" aria-label="Mechanism Controls">
+      <div id="floating-controls-bl" class="dock-cluster floating-controls-bl" role="group" aria-label="Mirror Rotation Controls">
+        <button type="button" id="btn-rotate-ccw" class="dock-btn" title="Rotate Selected Mirror Counter-Clockwise (Q / A)">↺ CCW</button>
+        <button type="button" id="btn-cycle-mirror" class="dock-btn" title="Select Next Mirror (Space)">◎ Mirror</button>
+        <button type="button" id="btn-rotate-cw" class="dock-btn" title="Rotate Selected Mirror Clockwise (E / D)">CW ↻</button>
+      </div>
+
+      <div id="floating-controls-br" class="dock-cluster floating-controls-br" role="group" aria-label="Chamber Flow Controls">
+        <button type="button" id="btn-pause" class="dock-btn" title="Pause or Resume Chamber (Esc)">Pause</button>
+        <button type="button" id="btn-restart" class="dock-btn dock-btn-accent" title="Restart Current Chamber (R)">Restart</button>
+      </div>
+    </footer>
 
     <!-- Settings Popup -->
     <div id="settings-overlay" class="main-menu-overlay settings-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>

@@ -41,41 +41,43 @@ body {
 }
 
 .workshop-shell {
-  width: 100vw;
-  min-height: 100vh;
-  min-height: 100dvh;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
-/* Full-Screen Stage: Centered Pocketwatch Canvas + Floating Overlays */
+/* Main Game Area: Centered Pocketwatch Stage Between Header and Dock */
 .watch-stage {
   position: relative;
   flex: 1;
+  min-height: 0;
   width: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
+  padding: clamp(6px, 1vw, 12px) clamp(10px, 1.8vw, 24px);
 }
 
 .canvas-viewport {
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
 }
 
 .watch-bezel {
   position: relative;
-  width: min(96vw, calc((100vh - 44px) * 1.6));
-  width: min(96vw, calc((100dvh - 44px) * 1.6));
-  max-width: 1480px;
-  padding: clamp(6px, 0.9vw, 10px);
+  width: min(94vw, calc((100dvh - 170px) * 1.6));
+  width: min(99cqw, calc(99cqh * 1.6));
+  max-width: 1360px;
+  padding: clamp(6px, 0.8vw, 9px);
   border-radius: 16px;
   background: linear-gradient(
     145deg,
@@ -86,7 +88,7 @@ body {
   );
   border: 1px solid var(--bright-brass);
   box-shadow:
-    0 24px 54px rgba(0, 0, 0, 0.75),
+    0 20px 46px rgba(0, 0, 0, 0.72),
     inset 0 1px 3px rgba(255, 244, 194, 0.45),
     inset 0 -3px 8px rgba(0, 0, 0, 0.65);
 }
@@ -202,100 +204,91 @@ body {
   background: linear-gradient(180deg, #3b2d1d 0%, #241b12 100%);
 }
 
-/* Floating Corner HUD & Controls */
-.floating-hud-top,
-.floating-hud-bottom {
-  position: fixed;
-  left: 0;
-  right: 0;
-  z-index: 25;
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: clamp(8px, 1.2vw, 14px);
-  pointer-events: none;
-}
-
+/* Unified Top Header, Compact Status Bar & Bottom Control Dock */
+.gameplay-header,
 .floating-hud-top {
-  top: 0;
-  align-items: flex-start;
-}
-
-.floating-hud-bottom {
-  bottom: 0;
-  align-items: flex-end;
-}
-
-.floating-cluster {
-  pointer-events: auto;
+  flex: 0 0 auto;
+  width: 100%;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px clamp(10px, 1.8vw, 22px) 7px;
+  background: linear-gradient(180deg, rgba(22, 20, 24, 0.96) 0%, rgba(15, 14, 17, 0.94) 100%);
+  border-bottom: 1px solid rgba(122, 84, 38, 0.72);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  z-index: 25;
+}
+
+.header-primary-row {
+  width: 100%;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
 }
 
 .floating-hud-tl {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-  max-width: min(56vw, 480px);
-}
-
-.floating-chamber-pill {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: rgba(16, 15, 18, 0.84);
-  border: 1px solid var(--antique-brass);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  gap: 8px 10px;
+  min-width: 0;
 }
 
 .floating-level-name {
-  font-size: 0.86rem;
+  font-size: clamp(0.88rem, 1.3vw, 1.02rem);
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--golden-sunlight);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
 }
 
 .floating-difficulty-badge {
-  padding: 2px 7px;
+  padding: 2px 9px;
   border-radius: 999px;
   font-size: 0.66rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ivory-text);
-  background: rgba(200, 155, 60, 0.16);
-  border: 1px solid var(--aged-bronze);
+  background: rgba(200, 155, 60, 0.14);
+  border: 1px solid rgba(200, 155, 60, 0.45);
+}
+
+.floating-hud-tr {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .floating-status-strip {
-  display: flex;
+  display: inline-flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  align-self: flex-start;
+  gap: 6px 10px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(11, 10, 13, 0.78);
+  border: 1px solid rgba(122, 84, 38, 0.52);
 }
 
 .status-chip {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 5px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: rgba(16, 15, 18, 0.8);
-  border: 1px solid var(--aged-bronze);
-  backdrop-filter: blur(5px);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
   color: var(--ivory-text);
 }
 
 .status-chip .chip-label {
   font-size: 0.64rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--muted-ivory);
 }
 
@@ -308,48 +301,104 @@ body {
   color: var(--golden-sunlight);
 }
 
-.floating-btn,
-.floating-ctrl-btn {
-  width: auto;
-  flex: 0 0 auto;
-  white-space: nowrap;
-  min-height: 36px;
-  padding: 6px 12px;
-  backdrop-filter: blur(6px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+.status-divider {
+  width: 1px;
+  height: 12px;
+  background: rgba(200, 155, 60, 0.32);
 }
 
-.floating-hud-tr,
+.bottom-control-dock,
+.floating-hud-bottom {
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 7px clamp(10px, 1.8vw, 22px) 9px;
+  background: linear-gradient(0deg, rgba(16, 14, 18, 0.96) 0%, rgba(20, 18, 22, 0.9) 100%);
+  border-top: 1px solid rgba(122, 84, 38, 0.72);
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.42);
+  z-index: 25;
+}
+
+.dock-cluster,
 .floating-controls-bl,
 .floating-controls-br {
-  padding: 4px;
-  border-radius: 10px;
-  background: rgba(16, 15, 18, 0.72);
-  border: 1px solid rgba(122, 84, 38, 0.75);
-  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--ivory-text);
+  background: linear-gradient(180deg, #272018 0%, #17130f 100%);
+  border: 1px solid var(--aged-bronze);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 194, 0.12);
+  cursor: pointer;
+  transition: transform 90ms ease, border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.dock-btn:hover:not(:disabled) {
+  border-color: var(--golden-sunlight);
+  color: var(--golden-sunlight);
+  background: linear-gradient(180deg, #34291d 0%, #201913 100%);
+}
+
+.dock-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.dock-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dock-btn.is-muted {
+  color: #e6a89b;
+  border-color: #8b4c3d;
+}
+
+.dock-btn-accent {
+  color: var(--golden-sunlight);
+  border-color: var(--antique-brass);
 }
 
 /* Collapsible Mechanism Telemetry Drawer */
 .hud-panel,
 .telemetry-panel {
   position: fixed;
-  top: 62px;
-  right: 12px;
+  top: 86px;
+  right: 14px;
   z-index: 35;
-  width: min(332px, calc(100vw - 24px));
-  max-height: calc(100dvh - 134px);
+  width: min(332px, calc(100vw - 28px));
+  max-height: calc(100dvh - 146px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 9px;
   padding: 12px;
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(30, 28, 33, 0.96) 0%, rgba(20, 18, 22, 0.98) 100%);
-  border: 2px solid var(--antique-brass);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(28, 25, 30, 0.97) 0%, rgba(18, 16, 20, 0.98) 100%);
+  border: 1.5px solid var(--antique-brass);
   backdrop-filter: blur(8px);
   box-shadow:
     0 20px 44px rgba(0, 0, 0, 0.78),
-    inset 0 1px 0 rgba(230, 194, 110, 0.22);
+    inset 0 1px 0 rgba(230, 194, 110, 0.2);
 }
 
 .telemetry-panel[hidden] {
@@ -1126,7 +1175,7 @@ body {
 .achievement-toast {
   position: fixed;
   right: 16px;
-  top: 64px;
+  top: 90px;
   z-index: 60;
   max-width: 340px;
   display: flex;
@@ -1427,52 +1476,85 @@ body {
 
 /* Responsive Breakpoints */
 @media (max-width: 980px) {
-  .watch-bezel {
-    width: min(98vw, calc((100dvh - 120px) * 1.6));
-  }
-
-  .floating-hud-tl {
-    max-width: 100%;
+  .gameplay-header,
+  .bottom-control-dock {
+    padding: 7px 12px;
   }
 }
 
 @media (max-width: 720px) {
-  .watch-stage {
-    padding: 86px 6px 72px;
-  }
-
-  .watch-bezel {
-    width: min(96vw, calc((100dvh - 170px) * 1.6));
-  }
-
-  .floating-hud-top,
-  .floating-hud-bottom {
-    padding: 6px 8px;
+  .header-primary-row {
     gap: 6px;
   }
 
-  .floating-btn,
-  .floating-ctrl-btn {
-    min-height: 32px;
-    padding: 5px 8px;
+  .floating-hud-tl {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .floating-hud-tr {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .floating-status-strip {
+    width: 100%;
+    justify-content: space-between;
+    padding: 4px 8px;
+  }
+
+  .bottom-control-dock {
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .dock-btn {
+    height: 30px;
+    padding: 0 9px;
     font-size: 0.68rem;
   }
 
-  .floating-chamber-pill {
-    padding: 4px 9px;
-  }
-
-  .floating-level-name {
-    font-size: 0.78rem;
-  }
-
-  .status-chip {
-    padding: 3px 6px;
-    font-size: 0.66rem;
+  .telemetry-panel {
+    top: 112px;
+    max-height: calc(100dvh - 178px);
   }
 }
 
 @media (max-width: 560px) {
+  .workshop-shell {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .canvas-viewport {
+    container-type: normal;
+  }
+
+  .watch-bezel {
+    width: 100%;
+  }
+
+  .floating-level-name {
+    font-size: 0.82rem;
+  }
+
+  .status-divider {
+    display: none;
+  }
+
+  .floating-status-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+  }
+
+  .bottom-control-dock {
+    justify-content: center;
+    gap: 6px;
+  }
+
   .hud-metrics {
     grid-template-columns: 1fr;
   }
@@ -1484,10 +1566,6 @@ body {
     margin-top: 8px;
     padding: 8px 12px;
     gap: 4px;
-  }
-
-  .hud-touch-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .settings-slider-row {
@@ -1523,7 +1601,7 @@ body {
   .achievement-toast {
     left: 12px;
     right: 12px;
-    top: 76px;
+    top: 116px;
     max-width: none;
   }
 
