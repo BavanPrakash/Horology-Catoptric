@@ -45,7 +45,7 @@ export function createLevel2Config() {
         id: 'level2-reflector-2',
         x: 468,
         y: 412,
-        angle: -Math.PI / 3, // -60 deg -> target -45 deg (+3 steps)
+        angle: Math.PI / 6, // 30 deg -> target +45 deg (+3 steps CW)
         length: 58,
         thickness: 9,
         reflectivity: 0.96,
@@ -142,8 +142,8 @@ export function createLevel2Config() {
 
   const gravityBody = {
     id: 'l2-counterweight',
-    x: 405,
-    y: 295,
+    x: 375,
+    y: 360,
     vx: 0,
     vy: 0,
     radius: 12,

@@ -64,12 +64,15 @@ export function initGame(canvas, options = {}) {
   let lastFrameTimeMs = null;
   let lastTrace = null;
   let lastRotationAtMs = null;
+  let lastCollisionResetAtMs = null;
   let completedAtMs = null;
   let hasCompleted = false;
+  let isHandlingCollision = false;
   let selectedReflectorId = null;
   let lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
   const stateListeners = new Set();
   const completionListeners = new Set();
+  const collisionListeners = new Set();
 
   function getActiveReflectors() {
     if (state.reflectors?.length) {
@@ -133,6 +136,16 @@ export function initGame(canvas, options = {}) {
     );
   }
 
+  function notifyHazardCollision(collision) {
+    const payload = {
+      levelId: levelManager.getActiveLevel()?.id ?? state.currentLevel,
+      collision,
+    };
+    for (const listener of [...collisionListeners]) {
+      listener(payload);
+    }
+  }
+
   function evaluateCollisions() {
     const activeLevel = levelManager.getActiveLevel();
     const hazards = getActiveHazards();
@@ -144,8 +157,28 @@ export function initGame(canvas, options = {}) {
     return lastHazardCollision;
   }
 
+  function handleHazardCollisionReset(collision) {
+    if (isHandlingCollision || state.status !== 'playing') {
+      return false;
+    }
+    isHandlingCollision = true;
+    try {
+      lastCollisionResetAtMs = now();
+      resetLevel({ preserveCollisionFlash: true });
+      notifyHazardCollision(collision);
+      return true;
+    } finally {
+      isHandlingCollision = false;
+    }
+  }
+
   function update(dtSeconds) {
-    if (state.status !== 'playing' || !Number.isFinite(dtSeconds) || dtSeconds <= 0) {
+    if (
+      state.status !== 'playing' ||
+      isHandlingCollision ||
+      !Number.isFinite(dtSeconds) ||
+      dtSeconds <= 0
+    ) {
       return;
     }
 
@@ -167,7 +200,10 @@ export function initGame(canvas, options = {}) {
       });
     }
 
-    evaluateCollisions();
+    const collision = evaluateCollisions();
+    if (collision.collided) {
+      handleHazardCollisionReset(collision);
+    }
   }
 
   function renderFrame(timeSeconds, nowMs) {
@@ -185,6 +221,7 @@ export function initGame(canvas, options = {}) {
     const completionFeedback = {
       completed: state.status === 'completed',
       completedAtMs,
+      lastCollisionResetAtMs,
       nowMs,
       hazardCollision: lastHazardCollision,
     };
@@ -309,34 +346,29 @@ export function initGame(canvas, options = {}) {
     };
   }
 
-  function loadLevel(levelId = 1) {
-    const loaded = levelManager.loadLevel(levelId);
-    state.currentLevel = loaded.id;
+  function applyLevelReset(levelConfig, resetOptions = {}) {
+    state.currentLevel = levelConfig.id;
     resetGravityState(state);
     state.status = 'playing';
     hasCompleted = false;
     completedAtMs = null;
     lastRotationAtMs = null;
+    if (!resetOptions.preserveCollisionFlash) {
+      lastCollisionResetAtMs = null;
+    }
     selectedReflectorId = null;
     lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
     render(0);
     notifyStateChange();
-    return loaded;
+    return levelConfig;
   }
 
-  function resetLevel() {
-    const freshLevel = levelManager.resetActiveLevel();
-    state.currentLevel = freshLevel.id;
-    resetGravityState(state);
-    state.status = 'playing';
-    hasCompleted = false;
-    completedAtMs = null;
-    lastRotationAtMs = null;
-    selectedReflectorId = null;
-    lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
-    render(0);
-    notifyStateChange();
-    return freshLevel;
+  function loadLevel(levelId = 1) {
+    return applyLevelReset(levelManager.loadLevel(levelId));
+  }
+
+  function resetLevel(resetOptions = {}) {
+    return applyLevelReset(levelManager.resetActiveLevel(), resetOptions);
   }
 
   const inputUnsubscribers = [];
@@ -418,6 +450,7 @@ export function initGame(canvas, options = {}) {
     inputUnsubscribers.length = 0;
     stateListeners.clear();
     completionListeners.clear();
+    collisionListeners.clear();
     input?.destroy();
   }
 
@@ -435,6 +468,14 @@ export function initGame(canvas, options = {}) {
     }
     completionListeners.add(listener);
     return () => completionListeners.delete(listener);
+  }
+
+  function onHazardCollision(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    collisionListeners.add(listener);
+    return () => collisionListeners.delete(listener);
   }
 
   const initialTrace = render(0);
@@ -460,6 +501,7 @@ export function initGame(canvas, options = {}) {
     performAction,
     onStateChange,
     onLevelComplete,
+    onHazardCollision,
     render,
     start,
     stop,
@@ -569,6 +611,12 @@ function bootstrapBrowserGame() {
   const game = initGame(canvas, { levelId: requestedLevel });
   const unsubscribeUi = bindInputUiFeedback(game.input);
   const unsubscribeHud = bindGravityHudFeedback(game);
+  const signalEl = document.getElementById('hud-input-signal');
+  const unsubscribeCollision = game.onHazardCollision(() => {
+    if (signalEl) {
+      signalEl.textContent = 'Mainspring Hit · Reset';
+    }
+  });
   const restartBtn = document.getElementById('btn-restart');
   const lvl1Btn = document.getElementById('btn-level-1');
   const lvl2Btn = document.getElementById('btn-level-2');
@@ -585,6 +633,7 @@ function bootstrapBrowserGame() {
     restartBtn?.removeEventListener('click', onRestartClick);
     lvl1Btn?.removeEventListener('click', onLvl1Click);
     lvl2Btn?.removeEventListener('click', onLvl2Click);
+    unsubscribeCollision();
     unsubscribeUi();
     unsubscribeHud();
     game.destroy();

@@ -1271,6 +1271,24 @@ export function renderEnvironment(
     drawReceiver(ctx, receiver, timeSeconds);
   }
 
+  if (
+    completionFeedback?.lastCollisionResetAtMs !== null &&
+    completionFeedback?.lastCollisionResetAtMs !== undefined &&
+    typeof completionFeedback.nowMs === 'number'
+  ) {
+    const resetAgeMs = completionFeedback.nowMs - completionFeedback.lastCollisionResetAtMs;
+    if (resetAgeMs >= 0 && resetAgeMs < 550) {
+      const flashAlpha = (1 - resetAgeMs / 550) * 0.72;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(scene.cx, scene.cy, scene.innerRadius - 3, 0, Math.PI * 2);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = `rgba(186, 56, 68, ${flashAlpha.toFixed(3)})`;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   drawDialInscription(ctx, scene, state, levelConfig);
   drawGravityIndicator(ctx, scene, state, gravityFeedback);
   drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback, levelConfig);
