@@ -18,6 +18,10 @@ import {
   resetEscapements,
   toggleEscapement,
 } from './src/mechanisms/escapement.js';
+import {
+  evaluateMasterMechanism,
+  resetMasterMechanism,
+} from './src/mechanisms/master-mechanism.js';
 import { TOTAL_LEVELS, createProgressionManager } from './src/progression.js';
 import { findReflectorAtPoint, rotateReflector } from './src/reflectors.js';
 import { createScene, renderEnvironment } from './src/renderer.js';
@@ -159,6 +163,10 @@ export function initGame(canvas, options = {}) {
   }
 
   function isLevelSolved(trace) {
+    const activeLevel = levelManager.getActiveLevel();
+    if (activeLevel?.masterMechanism && !activeLevel.masterMechanism.activated) {
+      return false;
+    }
     const activeReceivers = getActiveReceivers().filter((r) => r && r.active);
     if (activeReceivers.length === 0 || !trace) {
       return false;
@@ -285,8 +293,20 @@ export function initGame(canvas, options = {}) {
 
   function render(timeSeconds = 0) {
     const nowMs = now();
+    const activeLevel = levelManager.getActiveLevel();
     evaluateCollisions();
     lastTrace = renderFrame(timeSeconds, nowMs);
+
+    if (activeLevel?.masterMechanism && state.status === 'playing') {
+      evaluateMasterMechanism(activeLevel.masterMechanism, {
+        receivers: getActiveReceivers(),
+        escapements: getActiveEscapements(),
+        gravityState: getGravityState(state),
+        state,
+        gravityBody: activeLevel.gravityBody ?? null,
+        trace: lastTrace,
+      });
+    }
 
     if (state.status === 'playing' && !hasCompleted && isLevelSolved(lastTrace)) {
       hasCompleted = true;
@@ -435,6 +455,7 @@ export function initGame(canvas, options = {}) {
     resetGravityState(state);
     resetGravityBody(levelConfig.gravityBody);
     resetEscapements(levelConfig.escapements ?? getActiveEscapements());
+    resetMasterMechanism(levelConfig.masterMechanism);
     state.status = 'playing';
     hasCompleted = false;
     completedAtMs = null;

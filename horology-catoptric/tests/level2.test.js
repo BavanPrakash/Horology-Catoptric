@@ -139,7 +139,7 @@ describe('Level 2 configuration (src/levels/level2.js)', () => {
 });
 
 describe('Level Manager and Level 2 gameplay systems (Phase 10)', () => {
-  it('4 & 6. loads Level 2 through Level Manager, rejects unimplemented levels (5+), and resets Level 2 cleanly', () => {
+  it('4 & 6. loads Level 2 through Level Manager, rejects unimplemented levels (6+), and resets Level 2 cleanly', () => {
     const manager = createLevelManager();
     assert.ok(manager.getSupportedLevelIds().includes(1));
     assert.ok(manager.getSupportedLevelIds().includes(2));
@@ -147,7 +147,7 @@ describe('Level Manager and Level 2 gameplay systems (Phase 10)', () => {
     const level2 = manager.loadLevel(2);
     assert.equal(level2.id, 2);
     assert.equal(level2.name, 'The Slipping Mainspring');
-    assert.throws(() => manager.loadLevel(5), /level 5/i);
+    assert.throws(() => manager.loadLevel(6), /level 6/i);
 
     const initialHazardX = level2.hazards[0].x;
     const initialMirrorAngle = level2.reflectors[0].angle;

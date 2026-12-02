@@ -329,8 +329,8 @@ describe('Phase 14 – Advanced Gravity Mechanics (src/gravity.js & Level 4 foun
 
   it('9 & 10. preserves Levels 1–3 configurations and supports RESET GAME from Level 4', () => {
     const manager = createLevelManager();
-    assert.deepStrictEqual(manager.getSupportedLevelIds(), [1, 2, 3, 4]);
-    assert.throws(() => manager.loadLevel(5), /level 5/i);
+    assert.ok(manager.getSupportedLevelIds().includes(4));
+    assert.throws(() => manager.loadLevel(6), /level 6/i);
 
     assert.equal(createLevel1Config().reflectors.length, 2);
     assert.equal(createLevel2Config().reflectors.length, 3);

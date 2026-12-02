@@ -2,12 +2,14 @@ import { createLevel1Config } from './level1.js';
 import { createLevel2Config } from './level2.js';
 import { createLevel3Config } from './level3.js';
 import { createLevel4Config } from './level4.js';
+import { createLevel5Config } from './level5.js';
 
 const DEFAULT_LEVEL_FACTORIES = new Map([
   [1, createLevel1Config],
   [2, createLevel2Config],
   [3, createLevel3Config],
   [4, createLevel4Config],
+  [5, createLevel5Config],
 ]);
 
 /**

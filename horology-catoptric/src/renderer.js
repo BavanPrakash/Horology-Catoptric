@@ -1208,6 +1208,84 @@ function drawEscapementMechanisms(ctx, escapements, timeSeconds) {
   }
 }
 
+function drawMasterMechanism(ctx, scene, master, timeSeconds) {
+  if (!master || !master.active) {
+    return;
+  }
+
+  const { cx, cy, innerRadius } = scene;
+  const activated = Boolean(master.activated);
+  const charging = master.state === 'charging';
+  const pulse = 0.88 + 0.12 * Math.sin(timeSeconds * 3.2);
+
+  ctx.save();
+
+  // Distinct crimson-gold royal filigree bezel ring around Level 5 chamber
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerRadius - 7, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = activated
+    ? `rgba(255, 224, 120, ${(0.8 * pulse).toFixed(3)})`
+    : 'rgba(186, 56, 68, 0.52)';
+  ctx.stroke();
+
+  // Counterweight seating glyph when requiredZone is configured
+  if (master.requiredZone) {
+    const z = master.requiredZone;
+    ctx.beginPath();
+    ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = master.conditions?.counterweightSeated
+      ? THEME.goldenSunlight
+      : 'rgba(200, 155, 60, 0.45)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Master chronometer status ring & pips near chamber top-center plaque
+  const ringX = master.x;
+  const ringY = master.y;
+  const ringR = 28;
+  ctx.beginPath();
+  ctx.arc(ringX, ringY, ringR, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = activated
+    ? THEME.goldenSunlight
+    : charging
+      ? 'rgba(255, 217, 112, 0.7)'
+      : 'rgba(155, 100, 52, 0.55)';
+  ctx.stroke();
+
+  const keys = Object.keys(master.conditions ?? {});
+  const total = Math.max(1, keys.length);
+  for (let i = 0; i < keys.length; i += 1) {
+    const angle = (i * Math.PI * 2) / total - Math.PI / 2;
+    const px = ringX + Math.cos(angle) * ringR;
+    const py = ringY + Math.sin(angle) * ringR;
+    const lit = Boolean(master.conditions[keys[i]]);
+    ctx.beginPath();
+    ctx.arc(px, py, lit ? 4 : 3, 0, Math.PI * 2);
+    ctx.fillStyle = lit ? THEME.goldenSunlight : THEME.cavityDeep;
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = lit ? THEME.sunlightCore : THEME.antiqueBrass;
+    ctx.stroke();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = activated ? THEME.goldenSunlight : THEME.ivoryText;
+  ctx.font = '600 9px Georgia, serif';
+  ctx.fillText(
+    `${master.label} (${master.metCount}/${master.totalCount})`,
+    ringX,
+    ringY - ringR - 10
+  );
+
+  ctx.restore();
+}
+
 function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback, levelConfig = null) {
   if (state?.status !== 'completed') {
     return;
@@ -1332,6 +1410,10 @@ export function renderEnvironment(
   }
 
   drawMechanicalComponents(ctx, scene, timeSeconds);
+
+  if (levelConfig?.masterMechanism) {
+    drawMasterMechanism(ctx, scene, levelConfig.masterMechanism, timeSeconds);
+  }
 
   if (levelConfig?.obstacles) {
     drawStaticObstacles(ctx, levelConfig.obstacles);
