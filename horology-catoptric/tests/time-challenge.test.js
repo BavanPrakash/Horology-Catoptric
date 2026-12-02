@@ -290,11 +290,6 @@ describe('Mandatory Countdown Timer Gameplay', () => {
     game.update(15);
     assert.equal(game.getTimerState().remainingSeconds, 105);
 
-    solveCurrent();
-    assert.equal(game.state.status, 'completed');
-    game.update(30);
-    assert.equal(game.getTimerState().remainingSeconds, 105);
-
     let rafCount = 0;
     const queued = [];
     game.start((fn) => {
@@ -305,15 +300,20 @@ describe('Mandatory Countdown Timer Gameplay', () => {
 
     const controller = bindLevelTransitionController({
       game,
+      celebration: null,
       transition: createLevelTransitionController({ durationMs: 2400 }),
       transitionOverlayEl,
     });
 
-    assert.equal(controller.startCompletionTransition(), true);
+    solveCurrent();
+    assert.equal(game.state.status, 'completed');
+    game.update(30);
+    assert.equal(game.getTimerState().remainingSeconds, 105);
+    assert.equal(controller.isTransitioning(), true);
     assert.equal(transitionOverlayEl.hidden, false);
 
     let nowMs = 1000;
-    for (let i = 0; i < 30 && controller.isTransitioning(); i += 1) {
+    for (let i = 0; i < 60 && controller.isTransitioning(); i += 1) {
       queued.shift()(nowMs);
       nowMs += 100;
     }

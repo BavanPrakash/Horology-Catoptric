@@ -242,6 +242,7 @@ describe('Mandatory Cinematic Level Transitions (No Skip)', () => {
 
     const controller = bindLevelTransitionController({
       game,
+      celebration: null,
       transition: createLevelTransitionController({ durationMs: DEFAULT_TRANSITION_DURATION_MS }),
       transitionOverlayEl,
       eyebrowEl,
@@ -358,6 +359,7 @@ describe('Mandatory Cinematic Level Transitions (No Skip)', () => {
 
     const controller = bindLevelTransitionController({
       game,
+      celebration: null,
       transition: createLevelTransitionController({ durationMs: 2000 }),
       transitionOverlayEl,
       eyebrowEl,

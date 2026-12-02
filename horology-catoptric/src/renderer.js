@@ -1349,8 +1349,13 @@ function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedbac
       ? Math.max(0, (completionFeedback.nowMs - completionFeedback.completedAtMs) / 1000)
       : timeSeconds;
   const pulse = 0.9 + 0.1 * Math.sin(elapsedSec * 4);
+  const celebration = completionFeedback?.celebration ?? null;
+  const revealFactor = Math.min(1, elapsedSec / 0.32);
 
   ctx.save();
+  if (typeof ctx.globalAlpha === 'number') {
+    ctx.globalAlpha = 0.45 + 0.55 * revealFactor;
+  }
 
   // Golden celebration aura along the pocketwatch dial
   ctx.beginPath();
@@ -1419,22 +1424,32 @@ function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedbac
   ctx.fillStyle = THEME.goldenSunlight;
   ctx.font = '600 18px Georgia, serif';
   ctx.fillText(
-    isFinalLevel ? 'GAME COMPLETED' : `LEVEL ${levelNum} COMPLETE`,
+    isFinalLevel ? 'GAME COMPLETED!' : 'LEVEL COMPLETED!',
     cx,
-    boxY + 28
+    boxY + 26
   );
 
   ctx.fillStyle = THEME.ivoryText;
-  ctx.font = '12px Georgia, serif';
+  ctx.font = '11px Georgia, serif';
   ctx.fillText(
-    isFinalLevel ? 'ALL 5 CHAMBERS SOLVED' : `${levelName} SOLVED`,
+    isFinalLevel
+      ? 'ALL 5 CHAMBERS SOLVED'
+      : `LEVEL ${levelNum} COMPLETE · ${levelName} SOLVED`,
     cx,
-    boxY + 49
+    boxY + 48
   );
 
   ctx.fillStyle = THEME.mutedIvory;
   ctx.font = '11px Georgia, serif';
-  ctx.fillText('Press R or Click Restart to Play Again', cx, boxY + 69);
+  ctx.fillText(
+    celebration?.active && !isFinalLevel
+      ? 'Engaging Next Chamber...'
+      : isFinalLevel
+        ? 'All Clockwork Chambers Harmonized'
+        : 'Press R or Click Reset Level to Replay',
+    cx,
+    boxY + 68
+  );
 
   ctx.restore();
 }
@@ -1519,6 +1534,86 @@ export function computeOpticalTrace(state, scene, levelConfig = null) {
     activeReceivers,
     activeEscapements,
   };
+}
+
+function drawCelebrationEffects(ctx, scene, celebration, width, height) {
+  if (!celebration || !celebration.active || typeof ctx?.save !== 'function') {
+    return;
+  }
+
+  const viewCx = scene?.viewCx ?? scene?.cx ?? width * 0.5;
+  const viewCy = scene?.viewCy ?? scene?.cy ?? height * 0.54;
+  const watchRadius = (scene?.innerRadius ?? 220) * (scene?.watchZoom ?? 1);
+  const burstAlpha = Math.max(0, Math.min(1, celebration.burstAlpha ?? 0));
+  const progress = Math.max(0, Math.min(1, celebration.progress ?? 0));
+
+  ctx.save();
+
+  // Golden radial celebratory glow & expanding shockwave halo
+  if (burstAlpha > 0.01) {
+    const glowRadius = watchRadius * (0.4 + 0.85 * Math.min(1, progress * 2.2));
+    if (typeof ctx.createRadialGradient === 'function') {
+      const glow = ctx.createRadialGradient(viewCx, viewCy, 6, viewCx, viewCy, Math.max(18, glowRadius));
+      glow.addColorStop(0, `rgba(255, 244, 194, ${(burstAlpha * 0.48).toFixed(3)})`);
+      glow.addColorStop(0.55, `rgba(255, 217, 112, ${(burstAlpha * 0.24).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(200, 155, 60, 0)');
+      ctx.beginPath();
+      ctx.arc(viewCx, viewCy, glowRadius, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(viewCx, viewCy, Math.max(10, watchRadius * (0.35 + progress * 1.15)), 0, Math.PI * 2);
+    ctx.lineWidth = celebration.isFinal ? 3 : 2;
+    ctx.strokeStyle = `rgba(255, 224, 130, ${(burstAlpha * 0.65).toFixed(3)})`;
+    ctx.stroke();
+  }
+
+  // Confetti paper pieces & sparkling golden particles
+  const particles = Array.isArray(celebration.particles) ? celebration.particles : [];
+  for (let i = 0; i < particles.length; i += 1) {
+    const p = particles[i];
+    if (!p || p.alpha <= 0.01) {
+      continue;
+    }
+
+    ctx.save();
+    if (typeof ctx.globalAlpha === 'number') {
+      ctx.globalAlpha = Math.max(0, Math.min(1, p.alpha));
+    }
+
+    if (p.kind === 'paper') {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+      // Tumble ribbon foreshortening without allocations
+      const tiltScale = 0.35 + 0.65 * Math.abs(Math.cos(p.flutterPhase));
+      const h = p.h * tiltScale;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w * 0.5, -h * 0.5, p.w, h);
+    } else {
+      const twinkle = 0.55 + 0.45 * Math.sin(p.twinklePhase);
+      const r = p.radius * twinkle;
+      // Soft halo around diamond glint
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 1.9, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 224, 138, ${(0.28 * p.alpha * twinkle).toFixed(3)})`;
+      ctx.fill();
+
+      // Crisp 4-point star sparkle
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - r * 1.6);
+      ctx.lineTo(p.x + r * 0.55, p.y);
+      ctx.lineTo(p.x, p.y + r * 1.6);
+      ctx.lineTo(p.x - r * 0.55, p.y);
+      ctx.closePath();
+      ctx.fillStyle = p.color;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
 }
 
 function drawLevelTransitionEffects(ctx, scene, transition) {
@@ -1765,6 +1860,7 @@ export function renderEnvironment(
     ctx.restore();
   }
 
+  drawCelebrationEffects(ctx, scene, completionFeedback?.celebration ?? null, width, height);
   drawCanvasCornerLabels(ctx, scene, levelConfig);
   drawInputFeedback(ctx, inputFeedback);
 
