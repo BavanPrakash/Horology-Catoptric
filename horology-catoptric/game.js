@@ -1,4 +1,5 @@
 import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './src/config.js';
+import { createAudioManager } from './src/audio.js';
 import {
   getGravityState,
   registerSuccessfulAction,
@@ -97,9 +98,17 @@ export function initGame(canvas, options = {}) {
   let isTransitioningLevel = false;
   let selectedReflectorId = null;
   let lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
+  let lastObservedReflectionCount = null;
   const stateListeners = new Set();
   const completionListeners = new Set();
   const collisionListeners = new Set();
+  const audioListeners = new Set();
+
+  function notifyAudioEvent(event) {
+    for (const listener of [...audioListeners]) {
+      listener(event);
+    }
+  }
 
   function getActiveReflectors() {
     if (state.reflectors?.length) {
@@ -337,6 +346,14 @@ export function initGame(canvas, options = {}) {
 
     lastTrace = renderFrame(timeSeconds, nowMs, optical);
 
+    const currentReflections = lastTrace?.reflectionCount ?? 0;
+    if (lastObservedReflectionCount === null) {
+      lastObservedReflectionCount = currentReflections;
+    } else if (state.status === 'playing' && currentReflections > lastObservedReflectionCount) {
+      notifyAudioEvent({ type: 'reflect', reflectionCount: currentReflections });
+    }
+    lastObservedReflectionCount = currentReflections;
+
     if (completionResult) {
       notifyLevelComplete(completionResult);
       notifyStateChange();
@@ -391,6 +408,9 @@ export function initGame(canvas, options = {}) {
       escapementId: hit.id,
       state: result.state,
     });
+    if (actionResult.accepted) {
+      notifyAudioEvent({ type: 'escapement', escapementId: hit.id, state: result.state });
+    }
     return {
       ...actionResult,
       toggled: true,
@@ -420,6 +440,7 @@ export function initGame(canvas, options = {}) {
     });
     if (result.rotated) {
       lastRotationAtMs = now();
+      notifyAudioEvent({ type: 'gravity', direction: result.direction });
     }
     if (result.accepted) {
       render(0);
@@ -452,6 +473,9 @@ export function initGame(canvas, options = {}) {
       reflectorId: reflector.id,
       direction,
     });
+    if (actionResult.accepted) {
+      notifyAudioEvent({ type: 'rotate', reflectorId: reflector.id, direction });
+    }
 
     return {
       ...actionResult,
@@ -475,6 +499,7 @@ export function initGame(canvas, options = {}) {
     }
     selectedReflectorId = null;
     lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
+    lastObservedReflectionCount = null;
     render(0);
     notifyStateChange();
     return levelConfig;
@@ -678,7 +703,16 @@ export function initGame(canvas, options = {}) {
     stateListeners.clear();
     completionListeners.clear();
     collisionListeners.clear();
+    audioListeners.clear();
     input?.destroy();
+  }
+
+  function onAudioEvent(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    audioListeners.add(listener);
+    return () => audioListeners.delete(listener);
   }
 
   function onStateChange(listener) {
@@ -739,6 +773,7 @@ export function initGame(canvas, options = {}) {
     onStateChange,
     onLevelComplete,
     onHazardCollision,
+    onAudioEvent,
     render,
     start,
     stop,
@@ -1087,6 +1122,162 @@ export function bindStartPageNavigation({
   };
 }
 
+/**
+ * Connects an audio manager to game events, navigation/pause state transitions,
+ * browser autoplay unlocking, button SFX, and volume/mute UI controls.
+ */
+export function bindAudioController({
+  game,
+  audio,
+  target = globalThis.window,
+  doc = globalThis.document,
+  isMenuActive = () => false,
+  muteButtons = [],
+  musicVolumeEl = null,
+  sfxVolumeEl = null,
+} = {}) {
+  if (!game || !audio) {
+    return { syncAudioMode: () => {}, destroy: () => {} };
+  }
+
+  let unlockedListenerBound = true;
+
+  const syncAudioMode = () => {
+    const menuActive = Boolean(isMenuActive());
+    audio.setMusicMode(menuActive ? 'menu' : 'gameplay');
+    audio.setPaused(!menuActive && game.state.status === 'paused');
+  };
+
+  const syncAudioUi = (settings = audio.getSettings()) => {
+    for (const btn of muteButtons) {
+      if (!btn) continue;
+      const isStartBtn = btn.id === 'btn-start-audio-mute';
+      btn.textContent = settings.muted
+        ? isStartBtn
+          ? 'Sound: Muted'
+          : 'Muted'
+        : isStartBtn
+          ? 'Sound: On'
+          : 'Sound On';
+      btn.setAttribute('aria-pressed', String(settings.muted));
+      btn.classList.toggle('is-muted', settings.muted);
+    }
+    if (musicVolumeEl) {
+      musicVolumeEl.value = String(Math.round(settings.musicVolume * 100));
+    }
+    if (sfxVolumeEl) {
+      sfxVolumeEl.value = String(Math.round(settings.sfxVolume * 100));
+    }
+  };
+
+  const onFirstGesture = () => {
+    audio.unlock();
+    syncAudioMode();
+    if (unlockedListenerBound && target && typeof target.removeEventListener === 'function') {
+      target.removeEventListener('pointerdown', onFirstGesture);
+      target.removeEventListener('keydown', onFirstGesture);
+      unlockedListenerBound = false;
+    }
+  };
+
+  const onButtonClick = (event) => {
+    const button = event?.target?.closest?.('button');
+    if (!button || button.disabled) {
+      return;
+    }
+    audio.unlock();
+    audio.playSfx('click');
+    syncAudioMode();
+  };
+
+  const onMuteClick = () => {
+    audio.unlock();
+    const muted = audio.toggleMuted();
+    if (!muted) {
+      audio.playSfx('click');
+    }
+    syncAudioMode();
+  };
+
+  const onMusicVolumeInput = (event) => {
+    audio.unlock();
+    const val = Number(event?.target?.value ?? 45) / 100;
+    audio.setMusicVolume(val);
+    syncAudioMode();
+  };
+
+  const onSfxVolumeInput = (event) => {
+    audio.unlock();
+    const val = Number(event?.target?.value ?? 65) / 100;
+    audio.setSfxVolume(val);
+  };
+
+  const onVisibilityChange = () => {
+    audio.handleVisibilityChange(Boolean(doc?.hidden));
+  };
+
+  if (target && typeof target.addEventListener === 'function') {
+    target.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    target.addEventListener('keydown', onFirstGesture);
+  }
+  doc?.addEventListener?.('click', onButtonClick);
+  doc?.addEventListener?.('visibilitychange', onVisibilityChange);
+
+  for (const btn of muteButtons) {
+    btn?.addEventListener?.('click', onMuteClick);
+  }
+  musicVolumeEl?.addEventListener?.('input', onMusicVolumeInput);
+  sfxVolumeEl?.addEventListener?.('input', onSfxVolumeInput);
+
+  const unsubSettings = audio.onSettingsChange(syncAudioUi);
+  const unsubState = game.onStateChange(() => {
+    syncAudioMode();
+  });
+  const unsubAudioEvent = game.onAudioEvent((ev) => {
+    if (!ev?.type) return;
+    audio.playSfx(ev.type);
+  });
+  const unsubCollision = game.onHazardCollision(() => {
+    audio.playSfx('collision');
+  });
+  const unsubComplete = game.onLevelComplete((payload) => {
+    const isFinal =
+      Boolean(payload?.progressionResult?.gameCompleted) ||
+      (payload?.level?.id ?? 0) >= TOTAL_LEVELS;
+    audio.playSfx(isFinal ? 'gameComplete' : 'levelComplete');
+  });
+
+  syncAudioUi();
+  syncAudioMode();
+
+  const destroy = () => {
+    if (unlockedListenerBound && target && typeof target.removeEventListener === 'function') {
+      target.removeEventListener('pointerdown', onFirstGesture);
+      target.removeEventListener('keydown', onFirstGesture);
+      unlockedListenerBound = false;
+    }
+    doc?.removeEventListener?.('click', onButtonClick);
+    doc?.removeEventListener?.('visibilitychange', onVisibilityChange);
+    for (const btn of muteButtons) {
+      btn?.removeEventListener?.('click', onMuteClick);
+    }
+    musicVolumeEl?.removeEventListener?.('input', onMusicVolumeInput);
+    sfxVolumeEl?.removeEventListener?.('input', onSfxVolumeInput);
+    unsubSettings();
+    unsubState();
+    unsubAudioEvent();
+    unsubCollision();
+    unsubComplete();
+    audio.destroy();
+  };
+
+  return {
+    syncAudioMode,
+    syncAudioUi,
+    destroy,
+  };
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -1136,6 +1327,11 @@ function bootstrapBrowserGame() {
   const rotateCwBtn = document.getElementById('btn-rotate-cw');
   const cycleMirrorBtn = document.getElementById('btn-cycle-mirror');
   const pauseBtn = document.getElementById('btn-pause');
+  const audioMuteBtn = document.getElementById('btn-audio-mute');
+  const startAudioMuteBtn = document.getElementById('btn-start-audio-mute');
+  const musicVolumeEl = document.getElementById('audio-music-volume');
+  const sfxVolumeEl = document.getElementById('audio-sfx-volume');
+  const audio = createAudioManager();
   const startNav = bindStartPageNavigation({
     startingPageOverlayEl,
     startingPageHomeEl,
@@ -1149,6 +1345,18 @@ function bootstrapBrowserGame() {
   });
   const { openStartingPage, openMainMenu, closeMainMenu, hideHowToPlay, destroy: destroyStartNav } =
     startNav;
+  const audioController = bindAudioController({
+    game,
+    audio,
+    target: window,
+    doc: document,
+    isMenuActive: () =>
+      (startingPageOverlayEl ? !startingPageOverlayEl.hidden : false) ||
+      (mainMenuOverlayEl ? !mainMenuOverlayEl.hidden : false),
+    muteButtons: [audioMuteBtn, startAudioMuteBtn],
+    musicVolumeEl,
+    sfxVolumeEl,
+  });
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
       const levelId = Number(btn.dataset.level);
@@ -1195,6 +1403,7 @@ function bootstrapBrowserGame() {
   const onMenuBackdropClick = (event) => {
     if (event.target === mainMenuOverlayEl) {
       closeMainMenu();
+      audioController.syncAudioMode();
     }
   };
   const onRestartClick = () => {
@@ -1252,6 +1461,7 @@ function bootstrapBrowserGame() {
     if (event.key === 'Escape' && mainMenuOverlayEl && !mainMenuOverlayEl.hidden) {
       event.stopPropagation?.();
       closeMainMenu();
+      audioController.syncAudioMode();
     }
   };
   const onRotateCcwClick = () => {
@@ -1278,6 +1488,7 @@ function bootstrapBrowserGame() {
     } else if (mainMenuOverlayEl) {
       openMainMenu();
     }
+    audioController.syncAudioMode();
   }
   restartBtn?.addEventListener('click', onRestartClick);
   resetGameBtn?.addEventListener('click', onResetGameClick);
@@ -1313,6 +1524,7 @@ function bootstrapBrowserGame() {
     cancelResetBtn?.removeEventListener('click', onCancelResetClick);
     resetDialogEl?.removeEventListener('click', onResetDialogBackdropClick);
     document.removeEventListener('keydown', onDialogKeyDown);
+    audioController.destroy();
     destroyStartNav();
     for (const [card, handler] of menuCardHandlers) {
       card.removeEventListener('click', handler);
@@ -1328,6 +1540,7 @@ function bootstrapBrowserGame() {
 
   window.addEventListener('pagehide', cleanup, { once: true });
   window.__HOROLOGY_GAME__ = game;
+  window.__HOROLOGY_AUDIO__ = audio;
 }
 
 if (typeof document !== 'undefined') {

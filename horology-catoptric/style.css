@@ -508,6 +508,41 @@ body {
   cursor: not-allowed;
 }
 
+.hud-audio-controls {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hud-volume-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: var(--panel-inset);
+  border: 1px solid var(--aged-bronze);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted-ivory);
+}
+
+.hud-volume-control input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--golden-sunlight);
+  cursor: pointer;
+}
+
+.hud-menu-btn.is-muted,
+.starting-mute-btn.is-muted {
+  color: #e6a89b;
+  border-color: #8b4c3d;
+}
+
 .hud-action-buttons {
   margin-top: 8px;
   display: grid;

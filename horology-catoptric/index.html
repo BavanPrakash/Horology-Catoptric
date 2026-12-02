@@ -43,6 +43,7 @@
           <span class="hud-heading">Mechanism Telemetry</span>
           <div class="hud-header-actions">
             <span class="hud-badge">5 Chambers</span>
+            <button type="button" id="btn-audio-mute" class="hud-menu-btn" aria-pressed="false" title="Toggle Audio Mute">Sound On</button>
             <button type="button" id="btn-main-menu" class="hud-menu-btn" title="Open Chamber Menu">Menu</button>
           </div>
         </div>
@@ -109,6 +110,16 @@
             <button type="button" id="btn-rotate-cw" class="hud-touch-btn" title="Rotate Selected Mirror Clockwise (E / D)">CW ↻</button>
             <button type="button" id="btn-pause" class="hud-touch-btn" title="Pause or Resume Chamber (Esc)">Pause</button>
           </div>
+          <div class="hud-audio-controls" role="group" aria-label="Audio Volume Controls">
+            <label class="hud-volume-control" for="audio-music-volume">
+              <span>Music</span>
+              <input id="audio-music-volume" type="range" min="0" max="100" value="45" aria-label="Music Volume">
+            </label>
+            <label class="hud-volume-control" for="audio-sfx-volume">
+              <span>SFX</span>
+              <input id="audio-sfx-volume" type="range" min="0" max="100" value="65" aria-label="Sound Effects Volume">
+            </label>
+          </div>
           <div class="hud-action-buttons">
             <button type="button" id="btn-restart" class="hud-restart-btn">Restart Level</button>
             <button type="button" id="btn-reset-game" class="hud-reset-game-btn">RESET GAME</button>
@@ -151,6 +162,7 @@
           <div class="starting-page-actions">
             <button type="button" id="btn-play-game" class="next-level-btn starting-primary-btn">PLAY GAME</button>
             <button type="button" id="btn-how-to-play" class="hud-menu-btn starting-secondary-btn">HOW TO PLAY</button>
+            <button type="button" id="btn-start-audio-mute" class="hud-menu-btn starting-mute-btn" aria-pressed="false" title="Toggle Audio Mute">Sound: On</button>
           </div>
         </div>
 
