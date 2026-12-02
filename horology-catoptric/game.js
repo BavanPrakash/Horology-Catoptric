@@ -43,7 +43,7 @@ export function initGame(canvas, options = {}) {
   }
 
   const state = createInitialState();
-  const levelManager = createLevelManager();
+  const levelManager = options.levelManager ?? createLevelManager();
   const progression =
     options.progression ?? createProgressionManager({ storage: options.storage });
 
@@ -83,6 +83,7 @@ export function initGame(canvas, options = {}) {
   let completedAtMs = null;
   let hasCompleted = false;
   let isHandlingCollision = false;
+  let isTransitioningLevel = false;
   let selectedReflectorId = null;
   let lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
   const stateListeners = new Set();
@@ -415,6 +416,69 @@ export function initGame(canvas, options = {}) {
     return applyLevelReset(levelManager.resetActiveLevel(), resetOptions);
   }
 
+  function getNextLevelUiState() {
+    if (state.status !== 'completed') {
+      return {
+        visible: false,
+        showNextButton: false,
+        showGameCompleted: false,
+        nextLevel: null,
+        buttonText: 'NEXT LEVEL',
+        nextLabel: '',
+        gameCompletedText: '',
+      };
+    }
+
+    const currentId = levelManager.getActiveLevel()?.id ?? state.currentLevel;
+    if (currentId >= TOTAL_LEVELS) {
+      return {
+        visible: true,
+        showNextButton: false,
+        showGameCompleted: true,
+        nextLevel: null,
+        buttonText: 'NEXT LEVEL',
+        nextLabel: '',
+        gameCompletedText: 'GAME COMPLETED',
+      };
+    }
+
+    const nextId = currentId + 1;
+    return {
+      visible: true,
+      showNextButton: true,
+      showGameCompleted: false,
+      nextLevel: nextId,
+      buttonText: 'NEXT LEVEL',
+      nextLabel: `Next: Level ${nextId}`,
+      gameCompletedText: '',
+    };
+  }
+
+  function goToNextLevel() {
+    if (isTransitioningLevel || state.status !== 'completed') {
+      return null;
+    }
+
+    const currentId = levelManager.getActiveLevel()?.id ?? state.currentLevel;
+    if (currentId >= TOTAL_LEVELS) {
+      return null;
+    }
+
+    const nextId = currentId + 1;
+    if (!progression.isLevelUnlocked(nextId)) {
+      unlockNotice = 'Complete the previous level to unlock this level.';
+      notifyStateChange();
+      return null;
+    }
+
+    isTransitioningLevel = true;
+    try {
+      return loadLevel(nextId);
+    } finally {
+      isTransitioningLevel = false;
+    }
+  }
+
   const inputUnsubscribers = [];
   if (input) {
     inputUnsubscribers.push(
@@ -541,6 +605,8 @@ export function initGame(canvas, options = {}) {
     rotateSelectedReflector,
     loadLevel,
     resetLevel,
+    getNextLevelUiState,
+    goToNextLevel,
     update,
     getLastTrace: () => lastTrace ?? initialTrace,
     getGravityState: () => getGravityState(state),
@@ -596,6 +662,10 @@ function bindGravityHudFeedback(game) {
   const statusEl = document.getElementById('hud-status');
   const selectedEl = document.getElementById('hud-selected');
   const unlockNoticeEl = document.getElementById('hud-unlock-notice');
+  const completionControlsEl = document.getElementById('completion-controls');
+  const nextLevelBtnEl = document.getElementById('btn-next-level');
+  const nextLevelLabelEl = document.getElementById('next-level-label');
+  const gameCompletedBadgeEl = document.getElementById('game-completed-badge');
   const receiverSlots = [...document.querySelectorAll('.hud-reserved-slots .receiver-slot')];
   const levelBtns = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')];
 
@@ -655,6 +725,24 @@ function bindGravityHudFeedback(game) {
       }
     }
 
+    const nextUi = game.getNextLevelUiState();
+    if (completionControlsEl) {
+      completionControlsEl.hidden = !nextUi.visible;
+    }
+    if (nextLevelBtnEl) {
+      nextLevelBtnEl.hidden = !nextUi.showNextButton;
+      nextLevelBtnEl.disabled = !nextUi.showNextButton;
+      nextLevelBtnEl.textContent = nextUi.buttonText;
+    }
+    if (nextLevelLabelEl) {
+      nextLevelLabelEl.hidden = !nextUi.showNextButton;
+      nextLevelLabelEl.textContent = nextUi.nextLabel;
+    }
+    if (gameCompletedBadgeEl) {
+      gameCompletedBadgeEl.hidden = !nextUi.showGameCompleted;
+      gameCompletedBadgeEl.textContent = nextUi.gameCompletedText;
+    }
+
     const trace = game.getLastTrace?.();
     if (trace && receiverSlots.length > 0) {
       const hitCount = trace.illuminatedReceiverIds.length;
@@ -688,6 +776,7 @@ function bootstrapBrowserGame() {
     }
   });
   const restartBtn = document.getElementById('btn-restart');
+  const nextLevelBtn = document.getElementById('btn-next-level');
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
       const levelId = Number(btn.dataset.level);
@@ -701,12 +790,15 @@ function bootstrapBrowserGame() {
     }
   );
   const onRestartClick = () => game.resetLevel();
+  const onNextLevelClick = () => game.goToNextLevel();
   restartBtn?.addEventListener('click', onRestartClick);
+  nextLevelBtn?.addEventListener('click', onNextLevelClick);
 
   game.start();
 
   const cleanup = () => {
     restartBtn?.removeEventListener('click', onRestartClick);
+    nextLevelBtn?.removeEventListener('click', onNextLevelClick);
     for (const [btn, handler] of levelBtnHandlers) {
       btn.removeEventListener('click', handler);
     }

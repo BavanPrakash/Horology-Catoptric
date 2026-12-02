@@ -1163,14 +1163,23 @@ function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedbac
 
   const levelNum = levelConfig?.id ?? state.currentLevel ?? 1;
   const levelName = (levelConfig?.name ?? 'THE FIRST REFLECTION').toUpperCase();
+  const isFinalLevel = levelNum >= 5;
 
   ctx.fillStyle = THEME.goldenSunlight;
   ctx.font = '600 18px Georgia, serif';
-  ctx.fillText(`LEVEL ${levelNum} COMPLETE`, cx, boxY + 28);
+  ctx.fillText(
+    isFinalLevel ? 'GAME COMPLETED' : `LEVEL ${levelNum} COMPLETE`,
+    cx,
+    boxY + 28
+  );
 
   ctx.fillStyle = THEME.ivoryText;
   ctx.font = '12px Georgia, serif';
-  ctx.fillText(`${levelName} SOLVED`, cx, boxY + 49);
+  ctx.fillText(
+    isFinalLevel ? 'ALL 5 CHAMBERS SOLVED' : `${levelName} SOLVED`,
+    cx,
+    boxY + 49
+  );
 
   ctx.fillStyle = THEME.mutedIvory;
   ctx.font = '11px Georgia, serif';
