@@ -1,8 +1,3 @@
-export const GAME_MODES = Object.freeze({
-  CLASSIC: 'classic',
-  TIMED: 'timed',
-});
-
 export const LEVEL_TIME_LIMITS_SECONDS = Object.freeze({
   1: 120,
   2: 180,
@@ -15,17 +10,7 @@ export const TIMER_LOW_THRESHOLD_SECONDS = 30;
 export const TIMER_CRITICAL_THRESHOLD_SECONDS = 10;
 
 /**
- * Normalizes a game mode string to 'classic' or 'timed'.
- *
- * @param {string} mode
- * @returns {'classic' | 'timed'}
- */
-export function normalizeGameMode(mode) {
-  return mode === GAME_MODES.TIMED ? GAME_MODES.TIMED : GAME_MODES.CLASSIC;
-}
-
-/**
- * Returns the confirmed Time Challenge duration in seconds for levels 1–5.
+ * Returns the confirmed countdown duration in seconds for levels 1–5.
  *
  * @param {number} levelId
  * @returns {number}

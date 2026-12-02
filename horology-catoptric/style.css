@@ -1811,25 +1811,7 @@ body {
   }
 }
 
-/* Time Challenge Mode Selector, Top-Right HUD Timer & Time's Up Overlay */
-.floating-mode-badge {
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted-ivory);
-  background: rgba(20, 17, 13, 0.72);
-  border: 1px solid rgba(122, 84, 38, 0.55);
-}
-
-.floating-mode-badge.is-timed {
-  color: var(--golden-sunlight);
-  background: rgba(200, 155, 60, 0.16);
-  border-color: rgba(255, 217, 112, 0.58);
-}
-
+/* Top-Right HUD Timer & Time's Up Overlay */
 .hud-timer-badge {
   display: inline-flex;
   align-items: center;
@@ -1894,59 +1876,9 @@ body {
   color: #ffdce2;
 }
 
-.main-menu-modes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.mode-select-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 9px 12px;
-  border-radius: 9px;
-  font-family: inherit;
-  color: var(--ivory-text);
-  background: rgba(15, 13, 10, 0.85);
-  border: 1px solid var(--aged-bronze);
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
-}
-
-.mode-select-btn:hover {
-  border-color: var(--bright-brass);
-  background: #1b1712;
-}
-
-.mode-select-btn.is-selected {
-  border-color: var(--golden-sunlight);
-  background: linear-gradient(180deg, rgba(200, 155, 60, 0.24), rgba(22, 18, 12, 0.94));
-  box-shadow: 0 0 14px rgba(255, 217, 112, 0.16);
-}
-
-.mode-title {
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--golden-sunlight);
-}
-
-.mode-desc {
-  font-size: 0.7rem;
-  color: var(--muted-ivory);
-}
-
 .menu-level-time {
   color: var(--bright-brass);
   font-variant-numeric: tabular-nums;
-}
-
-.menu-level-card:not(.is-timed-visible) .menu-level-time {
-  display: none;
 }
 
 .timeout-overlay {
@@ -1983,11 +1915,5 @@ body {
   50% {
     transform: scale(1.03);
     box-shadow: 0 0 16px rgba(255, 92, 112, 0.65);
-  }
-}
-
-@media (max-width: 560px) {
-  .main-menu-modes {
-    grid-template-columns: 1fr;
   }
 }

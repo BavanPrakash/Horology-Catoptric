@@ -2,11 +2,9 @@ import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './src/config.js';
 import { createAchievementManager } from './src/achievements.js';
 import { createAudioManager } from './src/audio.js';
 import {
-  GAME_MODES,
   formatCountdown,
   getLevelTimeLimitSeconds,
   getTimerWarningLevel,
-  normalizeGameMode,
 } from './src/timer.js';
 import { createLevelTransitionController } from './src/transition.js';
 import {
@@ -114,13 +112,11 @@ export function initGame(canvas, options = {}) {
   let selectedReflectorId = null;
   let lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
   let lastObservedReflectionCount = null;
-  let gameMode = normalizeGameMode(options.gameMode);
-  let timeLimitSeconds =
-    gameMode === GAME_MODES.TIMED ? getLevelTimeLimitSeconds(initialLevelId) : null;
+  let timeLimitSeconds = getLevelTimeLimitSeconds(initialLevelId);
   let timeRemainingSeconds = timeLimitSeconds;
   let hasTimedOut = false;
-  let lastDisplayedTimerSecond = null;
-  let lastWarningLevel = 'normal';
+  let lastDisplayedTimerSecond = Math.ceil(timeRemainingSeconds);
+  let lastWarningLevel = getTimerWarningLevel(timeRemainingSeconds);
   const stateListeners = new Set();
   const completionListeners = new Set();
   const collisionListeners = new Set();
@@ -129,31 +125,20 @@ export function initGame(canvas, options = {}) {
   const timeoutListeners = new Set();
 
   function getTimerState() {
-    const isTimed = gameMode === GAME_MODES.TIMED;
-    const remaining = isTimed ? Math.max(0, timeRemainingSeconds ?? 0) : null;
+    const remaining = Math.max(0, timeRemainingSeconds);
     return {
-      mode: gameMode,
-      enabled: isTimed,
-      timeLimitSeconds: isTimed ? timeLimitSeconds : null,
+      timeLimitSeconds,
       remainingSeconds: remaining,
-      formatted: isTimed ? formatCountdown(remaining) : null,
-      warningLevel: isTimed ? getTimerWarningLevel(remaining) : 'normal',
-      timedOut: isTimed && hasTimedOut,
+      formatted: formatCountdown(remaining),
+      warningLevel: getTimerWarningLevel(remaining),
+      timedOut: hasTimedOut,
     };
   }
 
   function syncLevelTimerFor(levelId, preserveTimer = false) {
-    if (gameMode !== GAME_MODES.TIMED) {
-      timeLimitSeconds = null;
-      timeRemainingSeconds = null;
-      hasTimedOut = false;
-      lastDisplayedTimerSecond = null;
-      lastWarningLevel = 'normal';
-      return;
-    }
     const limit = getLevelTimeLimitSeconds(levelId);
     timeLimitSeconds = limit;
-    if (!preserveTimer || timeRemainingSeconds === null) {
+    if (!preserveTimer || !Number.isFinite(timeRemainingSeconds)) {
       timeRemainingSeconds = limit;
     }
     hasTimedOut = false;
@@ -334,12 +319,7 @@ export function initGame(canvas, options = {}) {
       handleHazardCollisionReset(collision);
     }
 
-    if (
-      gameMode === GAME_MODES.TIMED &&
-      state.status === 'playing' &&
-      !hasTimedOut &&
-      timeRemainingSeconds !== null
-    ) {
+    if (state.status === 'playing' && !hasTimedOut) {
       timeRemainingSeconds = Math.max(0, timeRemainingSeconds - dtSeconds);
       if (timeRemainingSeconds <= 0) {
         timeRemainingSeconds = 0;
@@ -708,22 +688,6 @@ export function initGame(canvas, options = {}) {
     }
   }
 
-  function setGameMode(nextMode, modeOptions = {}) {
-    const normalized = normalizeGameMode(nextMode);
-    const activeId = levelManager.getActiveLevel()?.id ?? state.currentLevel ?? 1;
-    const modeChanged = gameMode !== normalized;
-    gameMode = normalized;
-    if (modeChanged || modeOptions.resetTimer) {
-      syncLevelTimerFor(activeId, false);
-      if (state.status === 'timeout') {
-        state.status = 'playing';
-      }
-      render(0);
-      notifyStateChange();
-    }
-    return getTimerState();
-  }
-
   function togglePause() {
     if (state.status === 'completed' || state.status === 'timeout') {
       return state.status;
@@ -916,8 +880,6 @@ export function initGame(canvas, options = {}) {
     update,
     getLastTrace: () => lastTrace ?? initialTrace,
     getGravityState: () => getGravityState(state),
-    getGameMode: () => gameMode,
-    setGameMode,
     getTimerState,
     performAction,
     onStateChange,
@@ -969,7 +931,6 @@ function bindInputUiFeedback(input) {
 function bindGravityHudFeedback(game) {
   const levelEl = document.getElementById('hud-level');
   const difficultyEl = document.getElementById('hud-difficulty');
-  const modeBadgeEl = document.getElementById('hud-mode-badge');
   const actionsEl = document.getElementById('hud-actions');
   const gravityEl = document.getElementById('hud-gravity');
   const rotationsEl = document.getElementById('hud-rotations');
@@ -987,8 +948,6 @@ function bindGravityHudFeedback(game) {
   const slotsContainerEl = document.querySelector('.hud-reserved-slots');
   const levelBtns = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')];
   const menuLevelCards = [...document.querySelectorAll('.main-menu-levels .menu-level-card[data-menu-level]')];
-  const classicModeBtnEl = document.getElementById('btn-mode-classic');
-  const timedModeBtnEl = document.getElementById('btn-mode-timed');
   const startGameBtnEl = document.getElementById('btn-start-game');
   const rotateCcwBtnEl = document.getElementById('btn-rotate-ccw');
   const rotateCwBtnEl = document.getElementById('btn-rotate-cw');
@@ -1047,26 +1006,13 @@ function bindGravityHudFeedback(game) {
       statusEl.classList.toggle('is-completed', state.status === 'completed');
     }
     const timerState = game.getTimerState?.() ?? null;
-    const isTimed = Boolean(timerState?.enabled);
-    if (modeBadgeEl) {
-      modeBadgeEl.textContent = isTimed ? 'Time Challenge' : 'Classic';
-      modeBadgeEl.classList.toggle('is-timed', isTimed);
-    }
     if (timerChipEl) {
-      timerChipEl.hidden = !isTimed;
-      timerChipEl.classList.toggle('is-warning', isTimed && timerState.warningLevel === 'warning');
-      timerChipEl.classList.toggle('is-critical', isTimed && timerState.warningLevel === 'critical');
+      timerChipEl.hidden = false;
+      timerChipEl.classList.toggle('is-warning', timerState?.warningLevel === 'warning');
+      timerChipEl.classList.toggle('is-critical', timerState?.warningLevel === 'critical');
     }
-    if (timerEl && isTimed) {
+    if (timerEl && timerState) {
       timerEl.textContent = timerState.formatted ?? '00:00';
-    }
-    if (classicModeBtnEl) {
-      classicModeBtnEl.classList.toggle('is-selected', !isTimed);
-      classicModeBtnEl.setAttribute('aria-pressed', String(!isTimed));
-    }
-    if (timedModeBtnEl) {
-      timedModeBtnEl.classList.toggle('is-selected', isTimed);
-      timedModeBtnEl.setAttribute('aria-pressed', String(isTimed));
     }
     if (selectedEl) {
       const selected = game.getSelectedReflector();
@@ -1118,7 +1064,6 @@ function bindGravityHudFeedback(game) {
       card.classList.toggle('is-locked', !unlocked);
       card.classList.toggle('is-completed', completed);
       card.classList.toggle('is-active', isCurrent);
-      card.classList.toggle('is-timed-visible', isTimed);
       const numEl = card.querySelector('.menu-level-num');
       if (numEl) {
         numEl.textContent = unlocked
@@ -1907,13 +1852,11 @@ export function bindLevelTransitionController({
 }
 
 /**
- * Connects Classic / Time Challenge mode selection buttons and the TIME'S UP overlay
- * (RETRY & MAIN MENU actions) cleanly without extra timers or duplicate listeners.
+ * Connects the mandatory countdown TIME'S UP overlay (RETRY & MAIN MENU actions)
+ * cleanly without extra timers or duplicate listeners.
  */
 export function bindTimeChallengeController({
   game,
-  classicModeBtn = null,
-  timedModeBtn = null,
   timeoutOverlayEl = null,
   timeoutSubtitleEl = null,
   retryBtn = null,
@@ -1956,16 +1899,6 @@ export function bindTimeChallengeController({
     retryBtn?.focus?.();
   };
 
-  const selectMode = (nextMode) => {
-    closeTimeoutOverlay();
-    game.setGameMode?.(nextMode, { resetTimer: true });
-    // Reset active chamber board when switching modes so timers and actions always start clean
-    game.resetLevel?.();
-    onStateSync?.();
-  };
-
-  const onClassicClick = () => selectMode(GAME_MODES.CLASSIC);
-  const onTimedClick = () => selectMode(GAME_MODES.TIMED);
   const onRetryClick = () => {
     closeTimeoutOverlay();
     game.resetLevel?.();
@@ -1977,8 +1910,6 @@ export function bindTimeChallengeController({
     onStateSync?.();
   };
 
-  classicModeBtn?.addEventListener?.('click', onClassicClick);
-  timedModeBtn?.addEventListener?.('click', onTimedClick);
   retryBtn?.addEventListener?.('click', onRetryClick);
   mainMenuBtn?.addEventListener?.('click', onTimeoutMenuClick);
 
@@ -1992,8 +1923,6 @@ export function bindTimeChallengeController({
   syncTimeoutOverlay();
 
   const destroy = () => {
-    classicModeBtn?.removeEventListener?.('click', onClassicClick);
-    timedModeBtn?.removeEventListener?.('click', onTimedClick);
     retryBtn?.removeEventListener?.('click', onRetryClick);
     mainMenuBtn?.removeEventListener?.('click', onTimeoutMenuClick);
     unsubTimeout();
@@ -2017,7 +1946,6 @@ function bootstrapBrowserGame() {
   const params = new URLSearchParams(window.location.search);
   const parsedLevel = Number(params.get('level'));
   const requestedLevel = Number.isInteger(parsedLevel) && parsedLevel >= 1 ? parsedLevel : 1;
-  const requestedMode = normalizeGameMode(params.get('mode'));
 
   const startingPageOverlayEl = document.getElementById('starting-page-overlay');
   const startingPageHomeEl = document.getElementById('starting-page-home');
@@ -2031,8 +1959,6 @@ function bootstrapBrowserGame() {
   const timeoutSubtitleEl = document.getElementById('timeout-subtitle');
   const timeoutRetryBtn = document.getElementById('btn-timeout-retry');
   const timeoutMenuBtn = document.getElementById('btn-timeout-menu');
-  const classicModeBtn = document.getElementById('btn-mode-classic');
-  const timedModeBtn = document.getElementById('btn-mode-timed');
   const transitionOverlayEl = document.getElementById('level-transition-overlay');
   const transitionLevelNumEl = document.getElementById('transition-level-num');
   const transitionLevelNameEl = document.getElementById('transition-level-name');
@@ -2050,7 +1976,6 @@ function bootstrapBrowserGame() {
     (transitionOverlayEl ? transitionOverlayEl.hidden : true);
   const game = initGame(canvas, {
     levelId: requestedLevel,
-    gameMode: requestedMode,
     canPause: isOverlayClosed,
     canInteract: isOverlayClosed,
   });
@@ -2166,8 +2091,6 @@ function bootstrapBrowserGame() {
   });
   const timeChallengeController = bindTimeChallengeController({
     game,
-    classicModeBtn,
-    timedModeBtn,
     timeoutOverlayEl,
     timeoutSubtitleEl,
     retryBtn: timeoutRetryBtn,

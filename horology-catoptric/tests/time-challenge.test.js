@@ -8,7 +8,6 @@ import {
   initGame,
 } from '../game.js';
 import {
-  GAME_MODES,
   LEVEL_TIME_LIMITS_SECONDS,
   formatCountdown,
   getLevelTimeLimitSeconds,
@@ -95,7 +94,7 @@ function createSimpleLevel(id, name, difficulty) {
   });
 }
 
-function createTestHarness({ gameMode = GAME_MODES.TIMED, storage = createMemoryStorage() } = {}) {
+function createTestHarness({ storage = createMemoryStorage() } = {}) {
   const targetListeners = new Map();
   const target = {
     addEventListener(type, fn) {
@@ -173,7 +172,6 @@ function createTestHarness({ gameMode = GAME_MODES.TIMED, storage = createMemory
     target,
     levelManager,
     progression,
-    gameMode,
     canInteract: () => transitionOverlayEl.hidden && timeoutOverlayEl.hidden,
     canPause: () => transitionOverlayEl.hidden && timeoutOverlayEl.hidden,
   });
@@ -197,8 +195,31 @@ function createTestHarness({ gameMode = GAME_MODES.TIMED, storage = createMemory
   };
 }
 
-describe('Time Challenge Mode & Countdown Timer', () => {
-  it('1. verifies exact confirmed time limits for Levels 1–5 and warning formatting', () => {
+describe('Mandatory Countdown Timer Gameplay', () => {
+  it('1. removes all Classic Mode & mode-selection UI/logic references while exposing top-right HUD timer', () => {
+    const rootDir = path.resolve(import.meta.dirname, '..');
+    const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const css = fs.readFileSync(path.join(rootDir, 'style.css'), 'utf8');
+    const gameSource = fs.readFileSync(path.join(rootDir, 'game.js'), 'utf8');
+    const timerSource = fs.readFileSync(path.join(rootDir, 'src', 'timer.js'), 'utf8');
+
+    assert.doesNotMatch(html, /Classic Mode/i);
+    assert.doesNotMatch(html, /btn-mode-classic|btn-mode-timed|main-menu-modes|hud-mode-badge/);
+    assert.doesNotMatch(css, /\.main-menu-modes|\.mode-select-btn|\.floating-mode-badge/);
+    assert.doesNotMatch(gameSource, /GAME_MODES|setGameMode|getGameMode|normalizeGameMode/);
+    assert.doesNotMatch(timerSource, /GAME_MODES|classic|normalizeGameMode/i);
+
+    // Top-right timer badge is present & not hidden by default
+    assert.match(html, /id="floating-hud-tr"[\s\S]*id="hud-timer-chip"[\s\S]*id="hud-timer"/);
+    assert.doesNotMatch(html, /id="hud-timer-chip"[^>]*hidden/);
+    assert.match(html, /id="timeout-overlay"/);
+    assert.match(html, /id="btn-timeout-retry"/);
+    assert.match(html, /id="btn-timeout-menu"/);
+    assert.match(css, /\.hud-timer-badge\.is-warning/);
+    assert.match(css, /\.hud-timer-badge\.is-critical/);
+  });
+
+  it('2. initializes mandatory countdown automatically with confirmed limits (Levels 1–5) & live warnings', () => {
     assert.deepStrictEqual(LEVEL_TIME_LIMITS_SECONDS, {
       1: 120,
       2: 180,
@@ -216,61 +237,27 @@ describe('Time Challenge Mode & Countdown Timer', () => {
     assert.equal(getTimerWarningLevel(30), 'warning');
     assert.equal(getTimerWarningLevel(10), 'critical');
 
-    const rootDir = path.resolve(import.meta.dirname, '..');
-    const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
-    const css = fs.readFileSync(path.join(rootDir, 'style.css'), 'utf8');
-    assert.match(html, /id="btn-mode-classic"/);
-    assert.match(html, /id="btn-mode-timed"/);
-    assert.match(html, /id="hud-timer-chip"/);
-    assert.match(html, /id="hud-timer"/);
-    assert.match(html, /id="floating-hud-tr"[\s\S]*id="hud-timer-chip"/);
-    assert.match(html, /id="timeout-overlay"/);
-    assert.match(html, /id="btn-timeout-retry"/);
-    assert.match(html, /id="btn-timeout-menu"/);
-    assert.match(css, /\.hud-timer-badge\.is-warning/);
-    assert.match(css, /\.hud-timer-badge\.is-critical/);
+    const harness = createTestHarness();
+    assert.equal(harness.game.getTimerState().remainingSeconds, 120);
+    assert.equal(harness.game.getTimerState().formatted, '02:00');
+    assert.equal(harness.game.getTimerState().warningLevel, 'normal');
+
+    harness.game.update(25);
+    assert.equal(harness.game.getTimerState().remainingSeconds, 95);
+    assert.equal(harness.game.getTimerState().formatted, '01:35');
+
+    harness.game.update(65); // 30s remaining -> warning
+    assert.equal(harness.game.getTimerState().remainingSeconds, 30);
+    assert.equal(harness.game.getTimerState().warningLevel, 'warning');
+
+    harness.game.update(20); // 10s remaining -> stronger warning
+    assert.equal(harness.game.getTimerState().remainingSeconds, 10);
+    assert.equal(harness.game.getTimerState().warningLevel, 'critical');
+    harness.game.destroy();
   });
 
-  it('2 & 3 & 4. Classic Mode has no countdown while Time Challenge starts & decrements accurately', () => {
-    const classicHarness = createTestHarness({ gameMode: GAME_MODES.CLASSIC });
-    assert.equal(classicHarness.game.getGameMode(), GAME_MODES.CLASSIC);
-    assert.equal(classicHarness.game.getTimerState().enabled, false);
-    assert.equal(classicHarness.game.getTimerState().remainingSeconds, null);
-
-    let classicTimeoutCount = 0;
-    classicHarness.game.onTimeout(() => {
-      classicTimeoutCount += 1;
-    });
-    for (let i = 0; i < 600; i += 1) {
-      classicHarness.game.update(1);
-    }
-    assert.equal(classicHarness.game.state.status, 'playing');
-    assert.equal(classicTimeoutCount, 0);
-    classicHarness.game.destroy();
-
-    const timedHarness = createTestHarness({ gameMode: GAME_MODES.TIMED });
-    assert.equal(timedHarness.game.getGameMode(), GAME_MODES.TIMED);
-    assert.equal(timedHarness.game.getTimerState().enabled, true);
-    assert.equal(timedHarness.game.getTimerState().remainingSeconds, 120);
-    assert.equal(timedHarness.game.getTimerState().formatted, '02:00');
-
-    timedHarness.game.update(25);
-    assert.equal(timedHarness.game.getTimerState().remainingSeconds, 95);
-    assert.equal(timedHarness.game.getTimerState().formatted, '01:35');
-    assert.equal(timedHarness.game.getTimerState().warningLevel, 'normal');
-
-    timedHarness.game.update(65); // 30s remaining -> warning
-    assert.equal(timedHarness.game.getTimerState().remainingSeconds, 30);
-    assert.equal(timedHarness.game.getTimerState().warningLevel, 'warning');
-
-    timedHarness.game.update(20); // 10s remaining -> critical
-    assert.equal(timedHarness.game.getTimerState().remainingSeconds, 10);
-    assert.equal(timedHarness.game.getTimerState().warningLevel, 'critical');
-    timedHarness.game.destroy();
-  });
-
-  it('5 & 6 & 7. Pause freezes timer, Resume continues, and Restart restores full level time', () => {
-    const harness = createTestHarness({ gameMode: GAME_MODES.TIMED });
+  it('3. freezes timer on pause, resumes cleanly, and restores full time on Restart Level', () => {
+    const harness = createTestHarness();
     const { game } = harness;
 
     game.update(18);
@@ -284,7 +271,7 @@ describe('Time Challenge Mode & Countdown Timer', () => {
     game.update(12);
     assert.equal(game.getTimerState().remainingSeconds, 90);
 
-    // Hazard reset with preserveTimer preserves remaining countdown time
+    // Hazard collision resets preserve remaining timer
     game.resetLevel({ preserveCollisionFlash: true, preserveTimer: true });
     assert.equal(game.getTimerState().remainingSeconds, 90);
 
@@ -296,8 +283,8 @@ describe('Time Challenge Mode & Countdown Timer', () => {
     game.destroy();
   });
 
-  it('8 & 9. Level completion stops timer and cinematic transitions do not consume gameplay time', () => {
-    const harness = createTestHarness({ gameMode: GAME_MODES.TIMED });
+  it('4. stops timer on level completion and consumes zero gameplay time during cinematic transitions', () => {
+    const harness = createTestHarness();
     const { game, transitionOverlayEl, solveCurrent } = harness;
 
     game.update(15);
@@ -325,7 +312,6 @@ describe('Time Challenge Mode & Countdown Timer', () => {
     assert.equal(controller.startNextLevelTransition(), true);
     assert.equal(transitionOverlayEl.hidden, false);
 
-    // Drive through entire 2.4s cinematic transition cleanly
     let nowMs = 1000;
     for (let i = 0; i < 30 && controller.isTransitioning(); i += 1) {
       queued.shift()(nowMs);
@@ -335,7 +321,6 @@ describe('Time Challenge Mode & Countdown Timer', () => {
     assert.equal(controller.isTransitioning(), false);
     assert.equal(transitionOverlayEl.hidden, true);
     assert.equal(game.getActiveLevel().id, 2);
-    // Level 2 starts with full 180s (03:00), zero seconds lost to the 2.4s cinematic transition
     assert.equal(game.getTimerState().timeLimitSeconds, 180);
     assert.equal(game.getTimerState().remainingSeconds, 180);
     assert.equal(game.getTimerState().formatted, '03:00');
@@ -344,13 +329,11 @@ describe('Time Challenge Mode & Countdown Timer', () => {
     game.destroy(() => {});
   });
 
-  it('10 & 11 & 12. Timeout triggers once, RETRY restores full time, and saved progression is preserved across modes', () => {
+  it('5. triggers timeout once at 00:00, supports RETRY & MAIN MENU, and preserves progression & reset behavior', () => {
     const storage = createMemoryStorage();
-    const harness = createTestHarness({ gameMode: GAME_MODES.TIMED, storage });
+    const harness = createTestHarness({ storage });
     const { game, timeoutOverlayEl, solveCurrent } = harness;
 
-    const classicModeBtn = createFakeButton();
-    const timedModeBtn = createFakeButton();
     const timeoutSubtitleEl = { textContent: '' };
     const retryBtn = createFakeButton();
     const mainMenuBtn = createFakeButton();
@@ -358,8 +341,6 @@ describe('Time Challenge Mode & Countdown Timer', () => {
 
     const tcController = bindTimeChallengeController({
       game,
-      classicModeBtn,
-      timedModeBtn,
       timeoutOverlayEl,
       timeoutSubtitleEl,
       retryBtn,
@@ -369,21 +350,10 @@ describe('Time Challenge Mode & Countdown Timer', () => {
       },
     });
 
-    // Solve Level 1 so Level 2 unlocks cleanly in Time Challenge Mode
     solveCurrent();
     assert.equal(game.progression.isLevelUnlocked(2), true);
     assert.notEqual(game.goToNextLevel(), null);
     assert.equal(game.getActiveLevel().id, 2);
-    assert.equal(game.getTimerState().remainingSeconds, 180);
-
-    // Switching mode in Menu does NOT reset saved progression (Level 2 stays unlocked)
-    classicModeBtn.click();
-    assert.equal(game.getGameMode(), GAME_MODES.CLASSIC);
-    assert.equal(game.progression.isLevelUnlocked(2), true);
-    assert.deepStrictEqual(game.progression.getCompletedLevels(), [1]);
-
-    timedModeBtn.click();
-    assert.equal(game.getGameMode(), GAME_MODES.TIMED);
     assert.equal(game.getTimerState().remainingSeconds, 180);
 
     let timeoutEvents = 0;
@@ -391,12 +361,11 @@ describe('Time Challenge Mode & Countdown Timer', () => {
       timeoutEvents += 1;
     });
 
-    // Advance past 180s to trigger timeout once
     game.update(179.5);
     assert.equal(game.state.status, 'playing');
     assert.equal(timeoutEvents, 0);
 
-    game.update(5); // overshoot beyond 0 -> must clamp to 0 & fire only once
+    game.update(5); // clamps to 0 and triggers timeout once
     assert.equal(game.state.status, 'timeout');
     assert.equal(game.getTimerState().remainingSeconds, 0);
     assert.equal(game.getTimerState().formatted, '00:00');
@@ -404,27 +373,28 @@ describe('Time Challenge Mode & Countdown Timer', () => {
     assert.equal(timeoutOverlayEl.hidden, false);
     assert.match(timeoutSubtitleEl.textContent, /03:00/);
 
-    // Subsequent updates & player interactions are blocked
+    // No duplicate timeouts, no negative time, input/pause blocked
     game.update(10);
     assert.equal(timeoutEvents, 1);
+    assert.equal(game.getTimerState().remainingSeconds, 0);
     assert.equal(game.togglePause(), 'timeout');
     const mirror = game.getActiveLevel().reflectors[0];
     assert.equal(game.selectReflectorAt(mirror.x, mirror.y), null);
 
-    // RETRY button restores Level 2 full 180s time and resumes play cleanly
+    // RETRY restores full 180s and resumes gameplay
     retryBtn.click();
     assert.equal(timeoutOverlayEl.hidden, true);
     assert.equal(game.state.status, 'playing');
     assert.equal(game.getTimerState().remainingSeconds, 180);
 
-    // Timeout again -> MAIN MENU opens cleanly
+    // Timeout again -> MAIN MENU button opens Main Menu
     game.update(180);
     assert.equal(game.state.status, 'timeout');
     mainMenuBtn.click();
     assert.equal(timeoutOverlayEl.hidden, true);
     assert.equal(mainMenuOpened, 1);
 
-    // Confirm remaining Levels 3, 4, 5 get 240s, 300s, 360s when entered
+    // Verify Levels 3, 4, 5 time limits sequentially
     game.resetLevel();
     solveCurrent();
     game.goToNextLevel();
@@ -441,21 +411,19 @@ describe('Time Challenge Mode & Countdown Timer', () => {
     assert.equal(game.getActiveLevel().id, 5);
     assert.equal(game.getTimerState().remainingSeconds, 360);
 
-    // Complete Level 5 -> stops timer on Level 5
+    // Complete Level 5 -> stops timer
     game.update(10);
     solveCurrent();
     game.update(20);
     assert.equal(game.getTimerState().remainingSeconds, 350);
 
-    // RESET GAME resets progression back to Level 1 while preserving mode timer reset
+    // RESET GAME clears progression and restores Level 1 timer (02:00)
     game.resetGame({ confirmed: true });
     assert.equal(game.getActiveLevel().id, 1);
     assert.equal(game.getTimerState().remainingSeconds, 120);
     assert.deepStrictEqual(game.progression.getCompletedLevels(), []);
 
     tcController.destroy();
-    assert.equal(classicModeBtn.listenerCount('click'), 0);
-    assert.equal(timedModeBtn.listenerCount('click'), 0);
     assert.equal(retryBtn.listenerCount('click'), 0);
     assert.equal(mainMenuBtn.listenerCount('click'), 0);
     game.destroy();
