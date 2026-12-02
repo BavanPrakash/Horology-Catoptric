@@ -27,86 +27,43 @@ button:focus-visible {
 
 body {
   min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: hidden;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: clamp(8px, 1.5vw, 16px);
+  padding: 0;
   background:
-    radial-gradient(circle at 50% 35%, #232026 0%, var(--bg-charcoal) 62%, #09090b 100%);
+    radial-gradient(circle at 50% 45%, #232026 0%, var(--bg-charcoal) 62%, #09090b 100%);
   color: var(--ivory-text);
   font-family: Georgia, "Times New Roman", serif;
 }
 
 .workshop-shell {
-  width: 100%;
-  max-width: 1220px;
+  width: 100vw;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.2vw, 14px);
 }
 
-/* Top Decorative Header */
-.watch-header {
-  text-align: center;
-  padding: 2px 12px;
-}
-
-.header-ornament {
+/* Full-Screen Stage: Centered Pocketwatch Canvas + Floating Overlays */
+.watch-stage {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  max-width: 380px;
-  margin: 0 auto 4px;
-}
-
-.ornament-line {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--aged-bronze) 35%,
-    var(--antique-brass) 75%,
-    transparent
-  );
-}
-
-.ornament-diamond {
-  width: 9px;
-  height: 9px;
-  transform: rotate(45deg);
-  background: var(--golden-sunlight);
-  border: 1px solid var(--aged-bronze);
-  box-shadow: 0 0 10px rgba(255, 217, 112, 0.45);
-}
-
-.watch-title {
-  font-size: clamp(1.35rem, 2.5vw, 2.05rem);
-  letter-spacing: 0.16em;
-  color: var(--golden-sunlight);
-  text-shadow:
-    0 2px 14px rgba(255, 217, 112, 0.28),
-    0 2px 2px rgba(0, 0, 0, 0.85);
-}
-
-.watch-subtitle {
-  margin-top: 3px;
-  font-size: clamp(0.76rem, 1.15vw, 0.88rem);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted-ivory);
-}
-
-/* Main Stage: Center Pocketwatch Canvas + Side HUD Area */
-.watch-stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
-  gap: clamp(12px, 1.6vw, 18px);
-  align-items: center;
+  padding: 8px;
 }
 
 .canvas-viewport {
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -115,9 +72,10 @@ body {
 
 .watch-bezel {
   position: relative;
-  width: 100%;
-  max-width: 860px;
-  padding: clamp(7px, 1vw, 11px);
+  width: min(96vw, calc((100vh - 44px) * 1.6));
+  width: min(96vw, calc((100dvh - 44px) * 1.6));
+  max-width: 1480px;
+  padding: clamp(6px, 0.9vw, 10px);
   border-radius: 16px;
   background: linear-gradient(
     145deg,
@@ -244,18 +202,244 @@ body {
   background: linear-gradient(180deg, #3b2d1d 0%, #241b12 100%);
 }
 
-/* Side HUD Panel */
-.hud-panel {
+/* Floating Corner HUD & Controls */
+.floating-hud-top,
+.floating-hud-bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: clamp(8px, 1.2vw, 14px);
+  pointer-events: none;
+}
+
+.floating-hud-top {
+  top: 0;
+  align-items: flex-start;
+}
+
+.floating-hud-bottom {
+  bottom: 0;
+  align-items: flex-end;
+}
+
+.floating-cluster {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.floating-hud-tl {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  max-width: min(56vw, 480px);
+}
+
+.floating-chamber-pill {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(16, 15, 18, 0.84);
+  border: 1px solid var(--antique-brass);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
+.floating-level-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--golden-sunlight);
+}
+
+.floating-difficulty-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ivory-text);
+  background: rgba(200, 155, 60, 0.16);
+  border: 1px solid var(--aged-bronze);
+}
+
+.floating-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(16, 15, 18, 0.8);
+  border: 1px solid var(--aged-bronze);
+  backdrop-filter: blur(5px);
+  font-size: 0.72rem;
+  color: var(--ivory-text);
+}
+
+.status-chip .chip-label {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted-ivory);
+}
+
+.status-chip strong {
+  color: var(--ivory-text);
+  font-weight: 700;
+}
+
+.status-chip strong.is-completed {
+  color: var(--golden-sunlight);
+}
+
+.floating-btn,
+.floating-ctrl-btn {
+  width: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-height: 36px;
+  padding: 6px 12px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.floating-hud-tr,
+.floating-controls-bl,
+.floating-controls-br {
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(16, 15, 18, 0.72);
+  border: 1px solid rgba(122, 84, 38, 0.75);
+  backdrop-filter: blur(6px);
+}
+
+/* Collapsible Mechanism Telemetry Drawer */
+.hud-panel,
+.telemetry-panel {
+  position: fixed;
+  top: 62px;
+  right: 12px;
+  z-index: 35;
+  width: min(332px, calc(100vw - 24px));
+  max-height: calc(100dvh - 134px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 9px;
   padding: 12px;
   border-radius: 14px;
-  background: linear-gradient(180deg, var(--bg-charcoal-light) 0%, var(--panel-dark) 100%);
-  border: 2px solid var(--aged-bronze);
+  background: linear-gradient(180deg, rgba(30, 28, 33, 0.96) 0%, rgba(20, 18, 22, 0.98) 100%);
+  border: 2px solid var(--antique-brass);
+  backdrop-filter: blur(8px);
   box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.6),
+    0 20px 44px rgba(0, 0, 0, 0.78),
     inset 0 1px 0 rgba(230, 194, 110, 0.22);
+}
+
+.telemetry-panel[hidden] {
+  display: none;
+}
+
+/* Settings Popup Controls */
+.settings-card {
+  width: min(440px, 100%);
+}
+
+.settings-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.settings-slider-row,
+.settings-mute-row {
+  display: grid;
+  grid-template-columns: 140px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel-inset);
+  border: 1px solid var(--aged-bronze);
+  text-align: left;
+}
+
+.settings-mute-row {
+  grid-template-columns: 1fr auto;
+}
+
+.settings-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ivory-text);
+}
+
+.settings-slider-row input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--golden-sunlight);
+  cursor: pointer;
+}
+
+.settings-value {
+  min-width: 38px;
+  text-align: right;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--golden-sunlight);
+}
+
+.settings-mute-btn {
+  min-width: 104px;
+}
+
+.header-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: 380px;
+  margin: 0 auto 4px;
+}
+
+.ornament-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--aged-bronze) 35%,
+    var(--antique-brass) 75%,
+    transparent
+  );
+}
+
+.ornament-diamond {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: var(--golden-sunlight);
+  border: 1px solid var(--aged-bronze);
+  box-shadow: 0 0 10px rgba(255, 217, 112, 0.45);
 }
 
 .hud-panel-header {
@@ -564,6 +748,10 @@ body {
   transition: transform 90ms ease, background 120ms ease, box-shadow 120ms ease;
 }
 
+.floating-controls-br .hud-restart-btn {
+  width: auto;
+}
+
 .hud-restart-btn {
   color: var(--golden-sunlight);
   background: linear-gradient(180deg, #2d2318 0%, #1a140e 100%);
@@ -607,6 +795,7 @@ body {
 .how-to-play-panel[hidden],
 .main-menu-overlay[hidden],
 .achievements-overlay[hidden],
+.settings-overlay[hidden],
 .achievement-toast[hidden],
 .reset-confirm-dialog[hidden] {
   display: none;
@@ -936,8 +1125,8 @@ body {
 
 .achievement-toast {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: 16px;
+  top: 64px;
   z-index: 60;
   max-width: 340px;
   display: flex;
@@ -1238,12 +1427,48 @@ body {
 
 /* Responsive Breakpoints */
 @media (max-width: 980px) {
+  .watch-bezel {
+    width: min(98vw, calc((100dvh - 120px) * 1.6));
+  }
+
+  .floating-hud-tl {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 720px) {
   .watch-stage {
-    grid-template-columns: 1fr;
+    padding: 86px 6px 72px;
   }
 
   .watch-bezel {
-    max-width: 100%;
+    width: min(96vw, calc((100dvh - 170px) * 1.6));
+  }
+
+  .floating-hud-top,
+  .floating-hud-bottom {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .floating-btn,
+  .floating-ctrl-btn {
+    min-height: 32px;
+    padding: 5px 8px;
+    font-size: 0.68rem;
+  }
+
+  .floating-chamber-pill {
+    padding: 4px 9px;
+  }
+
+  .floating-level-name {
+    font-size: 0.78rem;
+  }
+
+  .status-chip {
+    padding: 3px 6px;
+    font-size: 0.66rem;
   }
 }
 
@@ -1263,6 +1488,15 @@ body {
 
   .hud-touch-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .settings-slider-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .settings-slider-row input[type="range"] {
+    grid-column: 1 / -1;
+    order: 3;
   }
 
   .next-level-btn {
@@ -1289,7 +1523,7 @@ body {
   .achievement-toast {
     left: 12px;
     right: 12px;
-    bottom: 12px;
+    top: 76px;
     max-width: none;
   }
 

@@ -9,16 +9,6 @@
 </head>
 <body>
   <div class="workshop-shell">
-    <header class="watch-header">
-      <div class="header-ornament" aria-hidden="true">
-        <span class="ornament-line"></span>
-        <span class="ornament-diamond"></span>
-        <span class="ornament-line"></span>
-      </div>
-      <h1 class="watch-title">HOROLOGY CATOPTRIC</h1>
-      <p class="watch-subtitle">Antique Pocketwatch Optical &amp; Gravity Puzzle</p>
-    </header>
-
     <main class="watch-stage">
       <section class="canvas-viewport" aria-label="Pocketwatch Mechanism Canvas">
         <div class="watch-bezel">
@@ -38,13 +28,50 @@
         </div>
       </section>
 
-      <aside class="hud-panel" aria-label="Horological Telemetry">
+      <!-- Floating HUD: Top Corners & Compact Status -->
+      <div class="floating-hud-top" aria-label="Chamber HUD">
+        <div id="floating-hud-tl" class="floating-cluster floating-hud-tl">
+          <div class="floating-chamber-pill">
+            <span id="hud-level" class="floating-level-name">1 · The First Reflection</span>
+            <span id="hud-difficulty" class="floating-difficulty-badge">Beginner</span>
+          </div>
+          <div class="floating-status-strip" aria-label="Chamber Status">
+            <span class="status-chip"><span class="chip-label">Gravity</span> <strong id="hud-gravity">0° · DOWN</strong></span>
+            <span class="status-chip"><span class="chip-label">Actions</span> <strong id="hud-actions">0/5 (0)</strong></span>
+            <span class="status-chip"><span class="chip-label">Mirror</span> <strong id="hud-selected">None</strong></span>
+            <span class="status-chip"><span class="chip-label">State</span> <strong id="hud-status">Playing</strong></span>
+          </div>
+        </div>
+
+        <div id="floating-hud-tr" class="floating-cluster floating-hud-tr">
+          <button type="button" id="btn-toggle-telemetry" class="hud-menu-btn floating-btn" aria-expanded="false" aria-controls="telemetry-panel" title="Show or Hide Detailed Mechanism Telemetry">Telemetry</button>
+          <button type="button" id="btn-audio-mute" class="hud-menu-btn floating-btn" aria-pressed="false" title="Toggle Audio Mute">Sound On</button>
+          <button type="button" id="btn-open-settings" class="hud-menu-btn floating-btn" aria-haspopup="dialog" aria-controls="settings-overlay" title="Open Audio Settings">Settings</button>
+          <button type="button" id="btn-main-menu" class="hud-menu-btn floating-btn" title="Open Chamber Menu">Menu</button>
+        </div>
+      </div>
+
+      <!-- Floating Controls: Bottom Corners -->
+      <div class="floating-hud-bottom" aria-label="Mechanism Controls">
+        <div id="floating-controls-bl" class="floating-cluster floating-controls-bl" role="group" aria-label="Mirror Rotation Controls">
+          <button type="button" id="btn-rotate-ccw" class="hud-touch-btn floating-ctrl-btn" title="Rotate Selected Mirror Counter-Clockwise (Q / A)">↺ CCW</button>
+          <button type="button" id="btn-cycle-mirror" class="hud-touch-btn floating-ctrl-btn" title="Select Next Mirror (Space)">◎ Mirror</button>
+          <button type="button" id="btn-rotate-cw" class="hud-touch-btn floating-ctrl-btn" title="Rotate Selected Mirror Clockwise (E / D)">CW ↻</button>
+        </div>
+
+        <div id="floating-controls-br" class="floating-cluster floating-controls-br" role="group" aria-label="Chamber Flow Controls">
+          <button type="button" id="btn-pause" class="hud-touch-btn floating-ctrl-btn" title="Pause or Resume Chamber (Esc)">Pause</button>
+          <button type="button" id="btn-restart" class="hud-restart-btn floating-ctrl-btn" title="Restart Current Chamber (R)">Restart</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Mechanism Telemetry Panel -->
+      <aside id="telemetry-panel" class="hud-panel telemetry-panel" aria-label="Horological Telemetry" hidden>
         <div class="hud-panel-header">
           <span class="hud-heading">Mechanism Telemetry</span>
           <div class="hud-header-actions">
             <span class="hud-badge">5 Chambers</span>
-            <button type="button" id="btn-audio-mute" class="hud-menu-btn" aria-pressed="false" title="Toggle Audio Mute">Sound On</button>
-            <button type="button" id="btn-main-menu" class="hud-menu-btn" title="Open Chamber Menu">Menu</button>
+            <button type="button" id="btn-close-telemetry" class="hud-menu-btn" aria-label="Close Telemetry Panel" title="Close Telemetry">✕</button>
           </div>
         </div>
 
@@ -58,39 +85,15 @@
         <p id="hud-unlock-notice" class="hud-unlock-notice">Complete the previous level to unlock locked chambers.</p>
 
         <dl class="hud-metrics">
-          <div class="hud-plate hud-plate-wide">
-            <dt>Chamber</dt>
-            <dd id="hud-level">1 · The First Reflection</dd>
-          </div>
-          <div class="hud-plate">
-            <dt>Difficulty</dt>
-            <dd id="hud-difficulty">Beginner</dd>
-          </div>
-          <div class="hud-plate">
-            <dt>Selected Mirror</dt>
-            <dd id="hud-selected">None</dd>
-          </div>
-          <div class="hud-plate">
-            <dt>Actions (X/5)</dt>
-            <dd id="hud-actions">0/5 (0)</dd>
-          </div>
-          <div class="hud-plate">
-            <dt>Gravity</dt>
-            <dd id="hud-gravity">0° · DOWN</dd>
-          </div>
           <div class="hud-plate">
             <dt>Rotations</dt>
             <dd id="hud-rotations">0</dd>
           </div>
           <div class="hud-plate">
-            <dt>State</dt>
-            <dd id="hud-status">Playing</dd>
-          </div>
-          <div class="hud-plate">
             <dt>Cursor</dt>
             <dd id="hud-cursor">—</dd>
           </div>
-          <div class="hud-plate">
+          <div class="hud-plate hud-plate-wide">
             <dt>Signal</dt>
             <dd id="hud-input-signal">Standby</dd>
           </div>
@@ -104,29 +107,52 @@
             </div>
           </div>
           <p id="hud-objective" class="hud-reserved-note">Illuminate the solar collector to complete the chamber.</p>
-          <div class="hud-touch-controls" role="group" aria-label="Touch and Click Mechanism Controls">
-            <button type="button" id="btn-rotate-ccw" class="hud-touch-btn" title="Rotate Selected Mirror Counter-Clockwise (Q / A)">↺ CCW</button>
-            <button type="button" id="btn-cycle-mirror" class="hud-touch-btn" title="Select Next Mirror (Space)">◎ Mirror</button>
-            <button type="button" id="btn-rotate-cw" class="hud-touch-btn" title="Rotate Selected Mirror Clockwise (E / D)">CW ↻</button>
-            <button type="button" id="btn-pause" class="hud-touch-btn" title="Pause or Resume Chamber (Esc)">Pause</button>
-          </div>
-          <div class="hud-audio-controls" role="group" aria-label="Audio Volume Controls">
-            <label class="hud-volume-control" for="audio-music-volume">
-              <span>Music</span>
-              <input id="audio-music-volume" type="range" min="0" max="100" value="45" aria-label="Music Volume">
-            </label>
-            <label class="hud-volume-control" for="audio-sfx-volume">
-              <span>SFX</span>
-              <input id="audio-sfx-volume" type="range" min="0" max="100" value="65" aria-label="Sound Effects Volume">
-            </label>
-          </div>
           <div class="hud-action-buttons">
-            <button type="button" id="btn-restart" class="hud-restart-btn">Restart Level</button>
             <button type="button" id="btn-reset-game" class="hud-reset-game-btn">RESET GAME</button>
           </div>
         </div>
+
+        <div class="controls-bar telemetry-shortcuts" aria-label="Keyboard Shortcuts">
+          <div class="control-item"><kbd data-key="MouseLeft">Click</kbd><span>Select / Pallet</span></div>
+          <div class="control-item"><kbd data-key="KeyQ">Q</kbd><kbd data-key="KeyE">E</kbd><kbd data-key="KeyA,ArrowLeft">←</kbd><kbd data-key="KeyD,ArrowRight">→</kbd><span>Rotate</span></div>
+          <div class="control-item"><kbd data-key="Space">Space</kbd><span>Cycle</span></div>
+          <div class="control-item"><kbd data-key="Escape">Esc</kbd><span>Pause</span></div>
+          <div class="control-item"><kbd data-key="KeyR">R</kbd><span>Restart</span></div>
+        </div>
       </aside>
     </main>
+
+    <!-- Settings Popup -->
+    <div id="settings-overlay" class="main-menu-overlay settings-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+      <div class="main-menu-card settings-card">
+        <div class="header-ornament" aria-hidden="true">
+          <span class="ornament-line"></span>
+          <span class="ornament-diamond"></span>
+          <span class="ornament-line"></span>
+        </div>
+        <h2 id="settings-title" class="main-menu-title">CHRONOMETER SETTINGS</h2>
+        <p class="main-menu-subtitle">Adjust chamber music, mechanical chimes, and sound muting.</p>
+        <div class="settings-controls">
+          <label class="settings-slider-row" for="audio-music-volume">
+            <span class="settings-label">Background Music</span>
+            <input id="audio-music-volume" type="range" min="0" max="100" value="45" aria-label="Music Volume">
+            <span id="settings-music-value" class="settings-value">45%</span>
+          </label>
+          <label class="settings-slider-row" for="audio-sfx-volume">
+            <span class="settings-label">Sound Effects</span>
+            <input id="audio-sfx-volume" type="range" min="0" max="100" value="65" aria-label="Sound Effects Volume">
+            <span id="settings-sfx-value" class="settings-value">65%</span>
+          </label>
+          <div class="settings-mute-row">
+            <span class="settings-label">Master Audio</span>
+            <button type="button" id="btn-settings-mute" class="hud-menu-btn settings-mute-btn" aria-pressed="false">Sound On</button>
+          </div>
+        </div>
+        <div class="main-menu-actions">
+          <button type="button" id="btn-settings-close" class="next-level-btn main-menu-start-btn">Close</button>
+        </div>
+      </div>
+    </div>
 
     <div id="starting-page-overlay" class="starting-page-overlay" role="dialog" aria-modal="true" aria-labelledby="starting-page-title" hidden>
       <div class="starting-page-ambient" aria-hidden="true">
@@ -279,31 +305,7 @@
       </div>
     </div>
 
-    <footer class="controls-bar" aria-label="Controls and Help">
-      <div class="control-item">
-        <kbd data-key="MouseLeft">Click</kbd>
-        <span>Select Mirror / Toggle Pallet</span>
-      </div>
-      <div class="control-item">
-        <kbd data-key="KeyQ">Q</kbd>
-        <kbd data-key="KeyE">E</kbd>
-        <kbd data-key="KeyA,ArrowLeft">A / ←</kbd>
-        <kbd data-key="KeyD,ArrowRight">D / →</kbd>
-        <span>Rotate Mirror</span>
-      </div>
-      <div class="control-item">
-        <kbd data-key="Space">Space</kbd>
-        <span>Cycle Mirror</span>
-      </div>
-      <div class="control-item">
-        <kbd data-key="Escape">Esc</kbd>
-        <span>Pause</span>
-      </div>
-      <div class="control-item">
-        <kbd data-key="KeyR">R</kbd>
-        <span>Restart</span>
-      </div>
-    </footer>
+    </div>
   </div>
 
   <script type="module" src="./game.js"></script>

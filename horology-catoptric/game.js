@@ -1136,6 +1136,8 @@ export function bindAudioController({
   muteButtons = [],
   musicVolumeEl = null,
   sfxVolumeEl = null,
+  musicValueEl = null,
+  sfxValueEl = null,
 } = {}) {
   if (!game || !audio) {
     return { syncAudioMode: () => {}, destroy: () => {} };
@@ -1163,11 +1165,19 @@ export function bindAudioController({
       btn.setAttribute('aria-pressed', String(settings.muted));
       btn.classList.toggle('is-muted', settings.muted);
     }
+    const musicPct = String(Math.round(settings.musicVolume * 100));
+    const sfxPct = String(Math.round(settings.sfxVolume * 100));
     if (musicVolumeEl) {
-      musicVolumeEl.value = String(Math.round(settings.musicVolume * 100));
+      musicVolumeEl.value = musicPct;
     }
     if (sfxVolumeEl) {
-      sfxVolumeEl.value = String(Math.round(settings.sfxVolume * 100));
+      sfxVolumeEl.value = sfxPct;
+    }
+    if (musicValueEl) {
+      musicValueEl.textContent = `${musicPct}%`;
+    }
+    if (sfxValueEl) {
+      sfxValueEl.textContent = `${sfxPct}%`;
     }
   };
 
@@ -1458,6 +1468,84 @@ export function bindAchievementsController({
   };
 }
 
+/**
+ * Binds floating Settings popup and collapsible Mechanism Telemetry drawer
+ * without introducing duplicate listeners or affecting canvas geometry.
+ */
+export function bindFloatingPanelsController({
+  settingsOverlayEl = null,
+  openSettingsBtn = null,
+  closeSettingsBtn = null,
+  telemetryPanelEl = null,
+  toggleTelemetryBtn = null,
+  closeTelemetryBtn = null,
+} = {}) {
+  const openSettings = () => {
+    if (settingsOverlayEl) {
+      settingsOverlayEl.hidden = false;
+      closeSettingsBtn?.focus?.();
+    }
+  };
+
+  const closeSettings = () => {
+    if (settingsOverlayEl) {
+      settingsOverlayEl.hidden = true;
+      openSettingsBtn?.focus?.();
+    }
+  };
+
+  const setTelemetryOpen = (open) => {
+    const nextOpen = Boolean(open);
+    if (telemetryPanelEl) {
+      telemetryPanelEl.hidden = !nextOpen;
+    }
+    toggleTelemetryBtn?.setAttribute?.('aria-expanded', String(nextOpen));
+    if (nextOpen) {
+      closeTelemetryBtn?.focus?.();
+    }
+  };
+
+  const toggleTelemetry = () => {
+    const isCurrentlyOpen = Boolean(telemetryPanelEl && !telemetryPanelEl.hidden);
+    setTelemetryOpen(!isCurrentlyOpen);
+  };
+
+  const onSettingsOpenClick = () => openSettings();
+  const onSettingsCloseClick = () => closeSettings();
+  const onSettingsBackdropClick = (event) => {
+    if (event?.target === settingsOverlayEl) {
+      closeSettings();
+    }
+  };
+  const onTelemetryToggleClick = () => toggleTelemetry();
+  const onTelemetryCloseClick = () => {
+    setTelemetryOpen(false);
+    toggleTelemetryBtn?.focus?.();
+  };
+
+  openSettingsBtn?.addEventListener?.('click', onSettingsOpenClick);
+  closeSettingsBtn?.addEventListener?.('click', onSettingsCloseClick);
+  settingsOverlayEl?.addEventListener?.('click', onSettingsBackdropClick);
+  toggleTelemetryBtn?.addEventListener?.('click', onTelemetryToggleClick);
+  closeTelemetryBtn?.addEventListener?.('click', onTelemetryCloseClick);
+
+  const destroy = () => {
+    openSettingsBtn?.removeEventListener?.('click', onSettingsOpenClick);
+    closeSettingsBtn?.removeEventListener?.('click', onSettingsCloseClick);
+    settingsOverlayEl?.removeEventListener?.('click', onSettingsBackdropClick);
+    toggleTelemetryBtn?.removeEventListener?.('click', onTelemetryToggleClick);
+    closeTelemetryBtn?.removeEventListener?.('click', onTelemetryCloseClick);
+  };
+
+  return {
+    openSettings,
+    closeSettings,
+    setTelemetryOpen,
+    toggleTelemetry,
+    destroy,
+  };
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -1473,11 +1561,14 @@ function bootstrapBrowserGame() {
   const howToPlayPanelEl = document.getElementById('how-to-play-panel');
   const mainMenuOverlayEl = document.getElementById('main-menu-overlay');
   const achievementsOverlayEl = document.getElementById('achievements-overlay');
+  const settingsOverlayEl = document.getElementById('settings-overlay');
+  const telemetryPanelEl = document.getElementById('telemetry-panel');
   const resetDialogEl = document.getElementById('reset-confirm-dialog');
   const isOverlayClosed = () =>
     (startingPageOverlayEl ? startingPageOverlayEl.hidden : true) &&
     (mainMenuOverlayEl ? mainMenuOverlayEl.hidden : true) &&
     (achievementsOverlayEl ? achievementsOverlayEl.hidden : true) &&
+    (settingsOverlayEl ? settingsOverlayEl.hidden : true) &&
     (resetDialogEl ? resetDialogEl.hidden : true);
   const game = initGame(canvas, {
     levelId: requestedLevel,
@@ -1511,8 +1602,15 @@ function bootstrapBrowserGame() {
   const pauseBtn = document.getElementById('btn-pause');
   const audioMuteBtn = document.getElementById('btn-audio-mute');
   const startAudioMuteBtn = document.getElementById('btn-start-audio-mute');
+  const settingsMuteBtn = document.getElementById('btn-settings-mute');
   const musicVolumeEl = document.getElementById('audio-music-volume');
   const sfxVolumeEl = document.getElementById('audio-sfx-volume');
+  const musicValueEl = document.getElementById('settings-music-value');
+  const sfxValueEl = document.getElementById('settings-sfx-value');
+  const openSettingsBtn = document.getElementById('btn-open-settings');
+  const closeSettingsBtn = document.getElementById('btn-settings-close');
+  const toggleTelemetryBtn = document.getElementById('btn-toggle-telemetry');
+  const closeTelemetryBtn = document.getElementById('btn-close-telemetry');
   const openAchievementsBtn = document.getElementById('btn-open-achievements');
   const backFromAchievementsBtn = document.getElementById('btn-achievements-back');
   const achievementsListEl = document.getElementById('achievements-list');
@@ -1560,9 +1658,19 @@ function bootstrapBrowserGame() {
       (startingPageOverlayEl ? !startingPageOverlayEl.hidden : false) ||
       (mainMenuOverlayEl ? !mainMenuOverlayEl.hidden : false) ||
       (achievementsOverlayEl ? !achievementsOverlayEl.hidden : false),
-    muteButtons: [audioMuteBtn, startAudioMuteBtn],
+    muteButtons: [audioMuteBtn, startAudioMuteBtn, settingsMuteBtn],
     musicVolumeEl,
     sfxVolumeEl,
+    musicValueEl,
+    sfxValueEl,
+  });
+  const floatingPanels = bindFloatingPanelsController({
+    settingsOverlayEl,
+    openSettingsBtn,
+    closeSettingsBtn,
+    telemetryPanelEl,
+    toggleTelemetryBtn,
+    closeTelemetryBtn,
   });
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
@@ -1605,6 +1713,8 @@ function bootstrapBrowserGame() {
   };
   const onMainMenuClick = () => {
     closeResetDialog();
+    floatingPanels.closeSettings();
+    floatingPanels.setTelemetryOpen(false);
     achievementsController.closeAchievements({ returnToMenu: false });
     openMainMenu();
   };
@@ -1669,6 +1779,16 @@ function bootstrapBrowserGame() {
     if (event.key === 'Escape' && achievementsOverlayEl && !achievementsOverlayEl.hidden) {
       event.stopPropagation?.();
       achievementsController.closeAchievements({ returnToMenu: true });
+      return;
+    }
+    if (event.key === 'Escape' && settingsOverlayEl && !settingsOverlayEl.hidden) {
+      event.stopPropagation?.();
+      floatingPanels.closeSettings();
+      return;
+    }
+    if (event.key === 'Escape' && telemetryPanelEl && !telemetryPanelEl.hidden) {
+      event.stopPropagation?.();
+      floatingPanels.setTelemetryOpen(false);
       return;
     }
     if (event.key === 'Escape' && mainMenuOverlayEl && !mainMenuOverlayEl.hidden) {
@@ -1737,6 +1857,7 @@ function bootstrapBrowserGame() {
     cancelResetBtn?.removeEventListener('click', onCancelResetClick);
     resetDialogEl?.removeEventListener('click', onResetDialogBackdropClick);
     document.removeEventListener('keydown', onDialogKeyDown);
+    floatingPanels.destroy();
     audioController.destroy();
     achievementsController.destroy();
     destroyStartNav();
