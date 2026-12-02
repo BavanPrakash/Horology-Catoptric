@@ -176,7 +176,15 @@ export function createProgressionManager(options = {}) {
     highestUnlockedLevel = 1;
     completedSet.clear();
     gameCompleted = false;
-    persist();
+    if (typeof storage?.removeItem === 'function') {
+      try {
+        storage.removeItem(PROGRESSION_STORAGE_KEY);
+      } catch {
+        // Ignore storage deletion failures (e.g., restricted environments)
+      }
+    } else {
+      persist();
+    }
     return getSnapshot();
   }
 

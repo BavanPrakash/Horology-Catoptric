@@ -416,6 +416,25 @@ export function initGame(canvas, options = {}) {
     return applyLevelReset(levelManager.resetActiveLevel(), resetOptions);
   }
 
+  function resetGame(resetOptions = {}) {
+    if (!resetOptions.confirmed) {
+      return { reset: false, cancelled: true };
+    }
+
+    progression.resetProgress();
+    unlockNotice = '';
+    applyLevelReset(levelManager.loadLevel(1));
+    return { reset: true, cancelled: false };
+  }
+
+  function requestResetGame(confirmFn = options.confirmReset) {
+    const approved = typeof confirmFn === 'function' ? Boolean(confirmFn()) : false;
+    if (!approved) {
+      return { reset: false, cancelled: true };
+    }
+    return resetGame({ confirmed: true });
+  }
+
   function getNextLevelUiState() {
     if (state.status !== 'completed') {
       return {
@@ -605,6 +624,8 @@ export function initGame(canvas, options = {}) {
     rotateSelectedReflector,
     loadLevel,
     resetLevel,
+    resetGame,
+    requestResetGame,
     getNextLevelUiState,
     goToNextLevel,
     update,
@@ -776,7 +797,11 @@ function bootstrapBrowserGame() {
     }
   });
   const restartBtn = document.getElementById('btn-restart');
+  const resetGameBtn = document.getElementById('btn-reset-game');
   const nextLevelBtn = document.getElementById('btn-next-level');
+  const resetDialogEl = document.getElementById('reset-confirm-dialog');
+  const confirmResetBtn = document.getElementById('btn-confirm-reset');
+  const cancelResetBtn = document.getElementById('btn-cancel-reset');
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
       const levelId = Number(btn.dataset.level);
@@ -789,16 +814,73 @@ function bootstrapBrowserGame() {
       return [btn, handler];
     }
   );
-  const onRestartClick = () => game.resetLevel();
-  const onNextLevelClick = () => game.goToNextLevel();
+  const closeResetDialog = () => {
+    if (resetDialogEl) {
+      resetDialogEl.hidden = true;
+    }
+  };
+  const onRestartClick = () => {
+    closeResetDialog();
+    game.resetLevel();
+  };
+  const onNextLevelClick = () => {
+    closeResetDialog();
+    game.goToNextLevel();
+  };
+  const onResetGameClick = () => {
+    if (resetDialogEl) {
+      resetDialogEl.hidden = false;
+      cancelResetBtn?.focus?.();
+      return;
+    }
+    const result = game.requestResetGame(() =>
+      typeof window.confirm === 'function'
+        ? window.confirm('Reset all saved level progression and return to Level 1?')
+        : false
+    );
+    if (result.reset && signalEl) {
+      signalEl.textContent = 'Standby';
+    }
+  };
+  const onConfirmResetClick = () => {
+    closeResetDialog();
+    const result = game.requestResetGame(() => true);
+    if (result.reset && signalEl) {
+      signalEl.textContent = 'Standby';
+    }
+  };
+  const onCancelResetClick = () => {
+    closeResetDialog();
+    game.requestResetGame(() => false);
+  };
+  const onResetDialogBackdropClick = (event) => {
+    if (event.target === resetDialogEl) {
+      onCancelResetClick();
+    }
+  };
+  const onDialogKeyDown = (event) => {
+    if (event.key === 'Escape' && resetDialogEl && !resetDialogEl.hidden) {
+      onCancelResetClick();
+    }
+  };
   restartBtn?.addEventListener('click', onRestartClick);
+  resetGameBtn?.addEventListener('click', onResetGameClick);
   nextLevelBtn?.addEventListener('click', onNextLevelClick);
+  confirmResetBtn?.addEventListener('click', onConfirmResetClick);
+  cancelResetBtn?.addEventListener('click', onCancelResetClick);
+  resetDialogEl?.addEventListener('click', onResetDialogBackdropClick);
+  document.addEventListener('keydown', onDialogKeyDown);
 
   game.start();
 
   const cleanup = () => {
     restartBtn?.removeEventListener('click', onRestartClick);
+    resetGameBtn?.removeEventListener('click', onResetGameClick);
     nextLevelBtn?.removeEventListener('click', onNextLevelClick);
+    confirmResetBtn?.removeEventListener('click', onConfirmResetClick);
+    cancelResetBtn?.removeEventListener('click', onCancelResetClick);
+    resetDialogEl?.removeEventListener('click', onResetDialogBackdropClick);
+    document.removeEventListener('keydown', onDialogKeyDown);
     for (const [btn, handler] of levelBtnHandlers) {
       btn.removeEventListener('click', handler);
     }

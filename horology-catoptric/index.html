@@ -98,10 +98,24 @@
             <span class="receiver-slot"></span>
           </div>
           <p class="hud-reserved-note">Illuminate the solar collector to complete the chamber.</p>
-          <button type="button" id="btn-restart" class="hud-restart-btn">Restart Level</button>
+          <div class="hud-action-buttons">
+            <button type="button" id="btn-restart" class="hud-restart-btn">Restart Level</button>
+            <button type="button" id="btn-reset-game" class="hud-reset-game-btn">RESET GAME</button>
+          </div>
         </div>
       </aside>
     </main>
+
+    <div id="reset-confirm-dialog" class="reset-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-dialog-title" hidden>
+      <div class="reset-confirm-card">
+        <h2 id="reset-dialog-title" class="reset-confirm-title">Reset Entire Game?</h2>
+        <p class="reset-confirm-body">This will erase all saved level progression, lock Levels 2–5 again, and return you to Level 1.</p>
+        <div class="reset-confirm-actions">
+          <button type="button" id="btn-cancel-reset" class="reset-dialog-btn reset-dialog-btn-cancel">Cancel</button>
+          <button type="button" id="btn-confirm-reset" class="reset-dialog-btn reset-dialog-btn-confirm">Confirm Reset</button>
+        </div>
+      </div>
+    </div>
 
     <footer class="controls-bar" aria-label="Controls and Help">
       <div class="control-item">

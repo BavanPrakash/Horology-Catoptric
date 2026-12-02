@@ -378,22 +378,32 @@ body {
   text-transform: uppercase;
 }
 
-.hud-restart-btn {
-  margin-top: 12px;
+.hud-action-buttons {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hud-restart-btn,
+.hud-reset-game-btn {
   width: 100%;
-  padding: 9px 14px;
+  padding: 8px 10px;
   border-radius: 8px;
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 90ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.hud-restart-btn {
   color: var(--golden-sunlight);
   background: linear-gradient(180deg, #2d2318 0%, #1a140e 100%);
   border: 1px solid var(--antique-brass);
   box-shadow: 0 3px 0 var(--dark-bronze);
-  cursor: pointer;
-  transition: transform 90ms ease, background 120ms ease, box-shadow 120ms ease;
 }
 
 .hud-restart-btn:hover {
@@ -401,9 +411,118 @@ body {
   box-shadow: 0 0 12px rgba(255, 217, 112, 0.25), 0 3px 0 var(--dark-bronze);
 }
 
-.hud-restart-btn:active {
+.hud-reset-game-btn {
+  color: #f4d8c8;
+  background: linear-gradient(180deg, #43201b 0%, #27120f 100%);
+  border: 1px solid #9d5b49;
+  box-shadow: 0 3px 0 #3f1c16;
+}
+
+.hud-reset-game-btn:hover {
+  background: linear-gradient(180deg, #592a23 0%, #331713 100%);
+  box-shadow: 0 0 12px rgba(212, 120, 96, 0.28), 0 3px 0 #3f1c16;
+}
+
+.hud-restart-btn:active,
+.hud-reset-game-btn:active {
   transform: translateY(2px);
+}
+
+.hud-restart-btn:active {
   box-shadow: 0 1px 0 var(--dark-bronze);
+}
+
+.hud-reset-game-btn:active {
+  box-shadow: 0 1px 0 #3f1c16;
+}
+
+.reset-confirm-dialog[hidden] {
+  display: none;
+}
+
+.reset-confirm-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 7, 6, 0.78);
+  backdrop-filter: blur(3px);
+}
+
+.reset-confirm-card {
+  width: min(420px, 100%);
+  padding: 20px 22px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #211c17 0%, #15120f 100%);
+  border: 1px solid var(--antique-brass);
+  box-shadow:
+    0 20px 44px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(230, 194, 110, 0.25);
+  text-align: center;
+}
+
+.reset-confirm-title {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--golden-sunlight);
+}
+
+.reset-confirm-body {
+  margin: 0 0 18px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--muted-ivory);
+}
+
+.reset-confirm-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.reset-dialog-btn {
+  flex: 1;
+  padding: 9px 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 90ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.reset-dialog-btn-cancel {
+  color: var(--muted-ivory);
+  background: linear-gradient(180deg, #2d251d 0%, #1b1611 100%);
+  border: 1px solid var(--aged-bronze);
+  box-shadow: 0 3px 0 #14100d;
+}
+
+.reset-dialog-btn-cancel:hover {
+  background: linear-gradient(180deg, #3b3026 0%, #241d17 100%);
+}
+
+.reset-dialog-btn-confirm {
+  color: #fff2eb;
+  background: linear-gradient(180deg, #743227 0%, #4b1d16 100%);
+  border: 1px solid #c9755f;
+  box-shadow: 0 3px 0 #2e110d;
+}
+
+.reset-dialog-btn-confirm:hover {
+  background: linear-gradient(180deg, #8b3b2e 0%, #5b241b 100%);
+  box-shadow: 0 0 14px rgba(212, 120, 96, 0.35), 0 3px 0 #2e110d;
+}
+
+.reset-dialog-btn:active {
+  transform: translateY(2px);
 }
 
 .hud-reserved-note {

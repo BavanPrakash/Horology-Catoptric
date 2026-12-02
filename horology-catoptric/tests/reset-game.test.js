@@ -1,0 +1,210 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { initGame } from '../game.js';
+import { PROGRESSION_STORAGE_KEY } from '../src/progression.js';
+
+function createMemoryStorage(initial = {}) {
+  const store = new Map(Object.entries(initial));
+  return {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+}
+
+function createHarness() {
+  const targetListeners = new Map();
+  let targetAddCount = 0;
+  const target = {
+    addEventListener(type, fn) {
+      targetAddCount += 1;
+      if (!targetListeners.has(type)) targetListeners.set(type, new Set());
+      targetListeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      targetListeners.get(type)?.delete(fn);
+    },
+    dispatch(type, event = {}) {
+      for (const fn of [...(targetListeners.get(type) ?? [])]) {
+        fn({ preventDefault() {}, ...event });
+      }
+    },
+    get addCount() {
+      return targetAddCount;
+    },
+  };
+
+  const canvasListeners = new Map();
+  let canvasAddCount = 0;
+  const gradientStub = { addColorStop: () => {} };
+  const ctx = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    font: '',
+    textAlign: '',
+    textBaseline: '',
+    lineCap: '',
+    lineJoin: '',
+    fillRect: () => {},
+    strokeRect: () => {},
+    beginPath: () => {},
+    closePath: () => {},
+    moveTo: () => {},
+    lineTo: () => {},
+    quadraticCurveTo: () => {},
+    arc: () => {},
+    stroke: () => {},
+    fill: () => {},
+    fillText: () => {},
+    setLineDash: () => {},
+    translate: () => {},
+    rotate: () => {},
+    save: () => {},
+    restore: () => {},
+    createRadialGradient: () => gradientStub,
+    createLinearGradient: () => gradientStub,
+  };
+
+  const canvas = {
+    width: 960,
+    height: 600,
+    getContext: (type) => (type === '2d' ? ctx : null),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 960, height: 600 }),
+    addEventListener(type, fn) {
+      canvasAddCount += 1;
+      if (!canvasListeners.has(type)) canvasListeners.set(type, new Set());
+      canvasListeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      canvasListeners.get(type)?.delete(fn);
+    },
+    dispatch(type, event = {}) {
+      for (const fn of [...(canvasListeners.get(type) ?? [])]) {
+        fn(event);
+      }
+    },
+    get addCount() {
+      return canvasAddCount;
+    },
+  };
+
+  return { target, canvas };
+}
+
+function solveLevel1(target, canvas, game) {
+  const [, r2] = game.getActiveLevel().reflectors;
+  canvas.dispatch('mousedown', { button: 0, clientX: r2.x, clientY: r2.y });
+  target.dispatch('mouseup', { button: 0 });
+  for (let i = 0; i < 4 && game.state.status === 'playing'; i += 1) {
+    target.dispatch('keydown', { code: 'KeyE', key: 'e', repeat: false });
+    target.dispatch('keyup', { code: 'KeyE', key: 'e' });
+  }
+}
+
+describe('RESET GAME functionality (Phase 11+)', () => {
+  it('exposes RESET GAME UI/confirmation state and preserves progress when cancelled', () => {
+    const storage = createMemoryStorage();
+    const { target, canvas } = createHarness();
+    const game = initGame(canvas, { target, storage });
+
+    // Complete Level 1 -> Level 2 unlocked and persisted
+    solveLevel1(target, canvas, game);
+    assert.equal(game.state.status, 'completed');
+    assert.equal(game.progression.getHighestUnlockedLevel(), 2);
+    assert.ok(storage.getItem(PROGRESSION_STORAGE_KEY) !== null);
+
+    // Move to Level 2 and adjust Mirror I once
+    assert.equal(game.goToNextLevel()?.id, 2);
+    const [m1] = game.getActiveLevel().reflectors;
+    canvas.dispatch('mousedown', { button: 0, clientX: m1.x, clientY: m1.y });
+    target.dispatch('mouseup', { button: 0 });
+    target.dispatch('keydown', { code: 'KeyE', key: 'e', repeat: false });
+    target.dispatch('keyup', { code: 'KeyE', key: 'e' });
+    assert.equal(game.state.actions, 1);
+
+    // Cancel confirmation -> nothing changes
+    const cancelled = game.requestResetGame(() => false);
+    assert.deepStrictEqual(cancelled, { reset: false, cancelled: true });
+    assert.equal(game.getActiveLevel().id, 2);
+    assert.equal(game.state.actions, 1);
+    assert.equal(game.progression.getHighestUnlockedLevel(), 2);
+    assert.equal(game.progression.isLevelUnlocked(2), true);
+    assert.ok(storage.getItem(PROGRESSION_STORAGE_KEY) !== null);
+
+    game.destroy();
+  });
+
+  it('clears saved progression, locks Levels 2–5, and loads clean Level 1 when confirmed (including from completion screen)', () => {
+    const storage = createMemoryStorage();
+    const { target, canvas } = createHarness();
+    const game = initGame(canvas, { target, storage });
+
+    let rafCalls = 0;
+    game.start(() => {
+      rafCalls += 1;
+      return rafCalls;
+    });
+    const baseRaf = rafCalls;
+    const baseTargetListeners = target.addCount;
+    const baseCanvasListeners = canvas.addCount;
+
+    // Solve Level 1, advance to Level 2, and solve Level 2 (now on Level 2 completion screen, Level 3 unlocked)
+    solveLevel1(target, canvas, game);
+    game.goToNextLevel();
+    const [m1, m2, m3] = game.getActiveLevel().reflectors;
+    const rot = (m, code, key, n) => {
+      canvas.dispatch('mousedown', { button: 0, clientX: m.x, clientY: m.y });
+      target.dispatch('mouseup', { button: 0 });
+      for (let i = 0; i < n; i += 1) {
+        target.dispatch('keydown', { code, key, repeat: false });
+        target.dispatch('keyup', { code, key });
+      }
+    };
+    rot(m1, 'KeyE', 'e', 3);
+    rot(m2, 'KeyE', 'e', 3);
+    rot(m3, 'KeyQ', 'q', 3);
+
+    assert.equal(game.state.status, 'completed');
+    assert.equal(game.progression.getHighestUnlockedLevel(), 3);
+    assert.equal(game.getNextLevelUiState().visible, true);
+
+    // Confirm full RESET GAME while on completion screen
+    const result = game.requestResetGame(() => true);
+    assert.deepStrictEqual(result, { reset: true, cancelled: false });
+
+    // Saved progression cleared from storage
+    assert.equal(storage.getItem(PROGRESSION_STORAGE_KEY), null);
+
+    // Only Level 1 unlocked; Levels 2-5 locked
+    assert.equal(game.progression.getHighestUnlockedLevel(), 1);
+    assert.deepStrictEqual(game.progression.getCompletedLevels(), []);
+    assert.equal(game.progression.isLevelUnlocked(1), true);
+    for (let id = 2; id <= 5; id += 1) {
+      assert.equal(game.progression.isLevelUnlocked(id), false);
+    }
+
+    // Fresh Level 1 starting state restored & completion screen hidden
+    assert.equal(game.getActiveLevel().id, 1);
+    assert.equal(game.getActiveLevel().name, 'The First Reflection');
+    assert.equal(game.state.currentLevel, 1);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.state.actions, 0);
+    assert.equal(game.state.gravityDirection, 0);
+    assert.equal(game.getSelectedReflector(), null);
+    assert.equal(game.getActiveLevel().receivers[0].illuminated, false);
+    assert.equal(game.getNextLevelUiState().visible, false);
+
+    // No duplicate listeners or animation loops
+    assert.equal(target.addCount, baseTargetListeners);
+    assert.equal(canvas.addCount, baseCanvasListeners);
+    assert.equal(rafCalls, baseRaf);
+
+    // Verify NEXT LEVEL works normally again after resetting and re-solving Level 1
+    solveLevel1(target, canvas, game);
+    assert.equal(game.getNextLevelUiState().nextLevel, 2);
+    assert.equal(game.goToNextLevel()?.id, 2);
+
+    game.destroy();
+  });
+});
