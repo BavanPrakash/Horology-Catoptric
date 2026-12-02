@@ -143,23 +143,23 @@ export function createLevel3Config() {
 
   const hazards = [
     createMainspringHazard({
-      id: 'l3-mainspring-w',
-      x: 375,
-      y: 424,
+      id: 'l3-mainspring-e',
+      x: 626,
+      y: 308,
       radius: 15,
-      axis: 'horizontal',
+      axis: 'vertical',
       speed: 58,
-      min: 345,
-      max: 405,
-      direction: 1,
+      min: 242,
+      max: 374,
+      direction: -1,
       coils: 4,
     }),
   ];
 
   const gravityBody = {
     id: 'l3-counterweight',
-    x: 365,
-    y: 318,
+    x: 375,
+    y: 360,
     vx: 0,
     vy: 0,
     radius: 11,
