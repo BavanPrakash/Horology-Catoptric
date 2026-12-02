@@ -1,4 +1,4 @@
-import { intersectRayCircle, normalizeVec, reflectVector } from './physics.js';
+import { intersectRayCircle, intersectRaySegment, normalizeVec, reflectVector } from './physics.js';
 import { intersectRayReceiver } from './receivers.js';
 import { intersectRayReflector } from './reflectors.js';
 
@@ -46,7 +46,8 @@ function findClosestHit(
   reflectors,
   receivers,
   chamberBounds,
-  lastReflectorId
+  lastReflectorId,
+  occluders = []
 ) {
   let closest = null;
 
@@ -73,6 +74,19 @@ function findClosestHit(
     }
   }
 
+  for (const occluder of occluders) {
+    if (!occluder || occluder.active === false || !occluder.a || !occluder.b) {
+      continue;
+    }
+    const hit = intersectRaySegment(origin, dir, occluder.a, occluder.b, {
+      minT: RAY_EPSILON,
+      maxT,
+    });
+    if (hit && (!closest || hit.t < closest.t)) {
+      closest = { ...hit, kind: 'occluder', occluder };
+    }
+  }
+
   if (chamberBounds && chamberBounds.radius > 0) {
     const wallHit = intersectRayCircle(
       origin,
@@ -91,7 +105,7 @@ function findClosestHit(
 
 /**
  * Traces a sunbeam from origin along direction, resolving intersections with
- * reflectors, receivers, and optional circular chamber bounds.
+ * reflectors, receivers, optional occluders, and optional circular chamber bounds.
  *
  * @param {{
  *   origin: { x: number, y: number },
@@ -101,6 +115,7 @@ function findClosestHit(
  *   intensity?: number,
  *   reflectors?: Array,
  *   receivers?: Array,
+ *   occluders?: Array,
  *   chamberBounds?: { cx: number, cy: number, radius: number } | null
  * }} params
  */
@@ -112,6 +127,7 @@ export function traceSunbeam({
   intensity = 1,
   reflectors = [],
   receivers = [],
+  occluders = [],
   chamberBounds = null,
 }) {
   let currentDir = normalizeVec(direction);
@@ -137,7 +153,8 @@ export function traceSunbeam({
       reflectors,
       receivers,
       chamberBounds,
-      lastReflectorId
+      lastReflectorId,
+      occluders
     );
 
     if (!hit) {
@@ -165,6 +182,19 @@ export function traceSunbeam({
       });
       totalLength += hit.t;
       terminatedBy = 'boundary';
+      break;
+    }
+
+    if (hit.kind === 'occluder') {
+      segments.push({
+        start: { ...currentOrigin },
+        end: hit.point,
+        intensity: currentIntensity,
+        hitType: 'occluder',
+        targetId: hit.occluder.id,
+      });
+      totalLength += hit.t;
+      terminatedBy = 'occluder';
       break;
     }
 

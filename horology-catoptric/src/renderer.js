@@ -2,6 +2,7 @@ import { THEME } from './config.js';
 import { computeGearAngle, createDecorativeGears, drawGear } from './gears.js';
 import { getGravityState } from './gravity.js';
 import { createSunSource, traceSunbeam } from './light.js';
+import { getEscapementOccluderSegments } from './mechanisms/escapement.js';
 import { applyReceiverIllumination, createReceiver } from './receivers.js';
 import { createReflector } from './reflectors.js';
 
@@ -639,6 +640,22 @@ function drawSunbeamTrace(ctx, trace, timeSeconds) {
     ctx.fill();
   }
 
+  // Opaque occluder / escapement impact sparks
+  for (const segment of trace.segments) {
+    if (segment.hitType !== 'occluder') {
+      continue;
+    }
+    ctx.beginPath();
+    ctx.arc(segment.end.x, segment.end.y, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(220, 120, 72, 0.35)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(segment.end.x, segment.end.y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.sunlightCore;
+    ctx.fill();
+  }
+
   ctx.restore();
 }
 
@@ -1104,6 +1121,93 @@ function drawGravityBody(ctx, body, hazardCollision = null) {
   ctx.restore();
 }
 
+function drawEscapementMechanisms(ctx, escapements, timeSeconds) {
+  if (!Array.isArray(escapements) || escapements.length === 0) {
+    return;
+  }
+
+  for (const esc of escapements) {
+    if (!esc || !esc.active) {
+      continue;
+    }
+    const released = esc.state === 'exit-released';
+    const segments = getEscapementOccluderSegments(esc);
+
+    // Subtle toothed escape wheel behind pallet pivot
+    drawGear(
+      ctx,
+      {
+        x: esc.x,
+        y: esc.y,
+        radius: 20,
+        teeth: 12,
+        spokes: 4,
+        fill: THEME.darkBronze,
+        rim: released ? THEME.brightBrass : THEME.copperAccent,
+        jewel: false,
+      },
+      released ? timeSeconds * 0.4 : 0
+    );
+
+    ctx.save();
+
+    // Brass pallet fork / opaque blocker arm(s)
+    for (const seg of segments) {
+      ctx.beginPath();
+      ctx.moveTo(seg.a.x, seg.a.y);
+      ctx.lineTo(seg.b.x, seg.b.y);
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = THEME.darkBronze;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(seg.a.x, seg.a.y);
+      ctx.lineTo(seg.b.x, seg.b.y);
+      ctx.lineWidth = 4.5;
+      ctx.strokeStyle = released ? THEME.brightBrass : THEME.copperAccent;
+      ctx.stroke();
+
+      // Ruby pallet stone at arm tip
+      ctx.beginPath();
+      ctx.arc(seg.b.x, seg.b.y, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = THEME.rubyJewel;
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = THEME.goldenSunlight;
+      ctx.stroke();
+    }
+
+    // Pivot housing & clickable reticle
+    ctx.beginPath();
+    ctx.arc(esc.x, esc.y, 14, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.agedBronze;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = released ? THEME.goldenSunlight : THEME.copperAccent;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(esc.x, esc.y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.rubyJewel;
+    ctx.fill();
+
+    if (esc.label) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = released ? THEME.goldenSunlight : THEME.copperAccent;
+      ctx.font = '600 9px Georgia, serif';
+      ctx.fillText(
+        `${esc.label} · ${released ? 'OPEN' : 'LOCKED'}`,
+        esc.x,
+        esc.y - 24
+      );
+    }
+
+    ctx.restore();
+  }
+}
+
 function drawCompletionOverlay(ctx, scene, state, timeSeconds, completionFeedback, levelConfig = null) {
   if (state?.status !== 'completed') {
     return;
@@ -1250,6 +1354,10 @@ export function renderEnvironment(
   const activeReceivers = state?.receivers?.length
     ? state.receivers
     : levelConfig?.receivers ?? scene.opticalDemo.receivers;
+  const activeEscapements = state?.escapements?.length
+    ? state.escapements
+    : levelConfig?.escapements ?? [];
+  const activeOccluders = getEscapementOccluderSegments(activeEscapements);
   const sunSource = state?.sunSource ?? levelConfig?.sunSource ?? scene.opticalDemo.sunSource;
 
   const trace = traceSunbeam({
@@ -1260,6 +1368,7 @@ export function renderEnvironment(
     intensity: sunSource.intensity,
     reflectors: activeReflectors,
     receivers: activeReceivers,
+    occluders: activeOccluders,
     chamberBounds: {
       cx: scene.cx,
       cy: scene.cy,
@@ -1271,6 +1380,7 @@ export function renderEnvironment(
 
   drawSunlightSource(ctx, scene, timeSeconds, sunSource);
   drawSunbeamTrace(ctx, trace, timeSeconds);
+  drawEscapementMechanisms(ctx, activeEscapements, timeSeconds);
 
   const selectedReflectorId = inputFeedback?.selectedReflectorId ?? null;
   for (const reflector of activeReflectors) {

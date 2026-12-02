@@ -240,4 +240,55 @@ describe('sunbeam raycasting, reflectors, and receivers', () => {
     assert.equal(receiverHit.illuminated, true);
     assert.equal(receiverMiss.illuminated, false);
   });
+
+  it('10. blocks beam at active opaque occluders and ignores inactive occluders', () => {
+    const mirror = createReflector({
+      id: 'occ-m1',
+      x: 100,
+      y: 0,
+      angle: Math.PI / 4,
+      length: 80,
+    });
+    const receiver = createReceiver({
+      id: 'occ-r1',
+      x: 100,
+      y: 200,
+      radius: 20,
+    });
+    const blocker = {
+      id: 'occ-arm-1',
+      a: { x: 60, y: 110 },
+      b: { x: 140, y: 110 },
+      active: true,
+    };
+
+    const blockedTrace = traceSunbeam({
+      origin: { x: 0, y: 0 },
+      direction: { x: 1, y: 0 },
+      maxLength: 600,
+      reflectors: [mirror],
+      receivers: [receiver],
+      occluders: [blocker],
+    });
+
+    assert.equal(blockedTrace.terminatedBy, 'occluder');
+    assert.deepStrictEqual(blockedTrace.illuminatedReceiverIds, []);
+    assert.equal(blockedTrace.segments.length, 2);
+    assert.equal(blockedTrace.segments[1].hitType, 'occluder');
+    assert.equal(blockedTrace.segments[1].targetId, 'occ-arm-1');
+    assertVecNear(blockedTrace.segments[1].end, { x: 100, y: 110 }, 1e-3);
+
+    blocker.active = false;
+    const clearTrace = traceSunbeam({
+      origin: { x: 0, y: 0 },
+      direction: { x: 1, y: 0 },
+      maxLength: 600,
+      reflectors: [mirror],
+      receivers: [receiver],
+      occluders: [blocker],
+    });
+
+    assert.equal(clearTrace.terminatedBy, 'receiver');
+    assert.deepStrictEqual(clearTrace.illuminatedReceiverIds, ['occ-r1']);
+  });
 });

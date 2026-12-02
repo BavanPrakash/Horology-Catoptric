@@ -11,6 +11,11 @@ import {
 } from './src/hazards/mainspring.js';
 import { createInputManager } from './src/input.js';
 import { createLevelManager } from './src/levels/index.js';
+import {
+  findEscapementAtPoint,
+  resetEscapements,
+  toggleEscapement,
+} from './src/mechanisms/escapement.js';
 import { TOTAL_LEVELS, createProgressionManager } from './src/progression.js';
 import { findReflectorAtPoint, rotateReflector } from './src/reflectors.js';
 import { createScene, renderEnvironment } from './src/renderer.js';
@@ -109,6 +114,13 @@ export function initGame(canvas, options = {}) {
       return state.hazards;
     }
     return levelManager.getActiveLevel()?.hazards ?? [];
+  }
+
+  function getActiveEscapements() {
+    if (state.escapements?.length) {
+      return state.escapements;
+    }
+    return levelManager.getActiveLevel()?.escapements ?? [];
   }
 
   function getSelectedReflector() {
@@ -272,10 +284,12 @@ export function initGame(canvas, options = {}) {
       const activeId = levelManager.getActiveLevel()?.id ?? state.currentLevel;
       const progResult = progression.completeLevel(activeId);
       if (progResult.newlyUnlockedLevel) {
-        unlockNotice =
-          progResult.newlyUnlockedLevel <= 2
-            ? `Level ${progResult.newlyUnlockedLevel} Unlocked!`
-            : `Level ${progResult.newlyUnlockedLevel} Unlocked (Coming in a future phase)!`;
+        const isSupported = levelManager
+          .getSupportedLevelIds()
+          .includes(progResult.newlyUnlockedLevel);
+        unlockNotice = isSupported
+          ? `Level ${progResult.newlyUnlockedLevel} Unlocked!`
+          : `Level ${progResult.newlyUnlockedLevel} Unlocked (Coming in a future phase)!`;
       } else if (progResult.gameCompleted) {
         unlockNotice = 'All 5 Chambers Completed!';
       }
@@ -314,6 +328,32 @@ export function initGame(canvas, options = {}) {
     render(0);
     notifyStateChange();
     return next;
+  }
+
+  function toggleEscapementAt(x, y) {
+    if (state.status !== 'playing') {
+      return { accepted: false, toggled: false };
+    }
+    const hit = findEscapementAtPoint(getActiveEscapements(), x, y);
+    if (!hit) {
+      return { accepted: false, toggled: false };
+    }
+    const result = toggleEscapement(hit);
+    if (!result.toggled) {
+      return { accepted: false, toggled: false };
+    }
+    const actionResult = performAction({
+      type: 'escapement:toggle',
+      valid: true,
+      escapementId: hit.id,
+      state: result.state,
+    });
+    return {
+      ...actionResult,
+      toggled: true,
+      escapementId: hit.id,
+      state: result.state,
+    };
   }
 
   function isActionValid(action) {
@@ -380,6 +420,7 @@ export function initGame(canvas, options = {}) {
   function applyLevelReset(levelConfig, resetOptions = {}) {
     state.currentLevel = levelConfig.id;
     resetGravityState(state);
+    resetEscapements(levelConfig.escapements ?? getActiveEscapements());
     state.status = 'playing';
     hasCompleted = false;
     completedAtMs = null;
@@ -513,9 +554,11 @@ export function initGame(canvas, options = {}) {
         }
       }),
       input.on('interact', (payload) => {
-        if (payload?.source !== 'mouse') {
-          cycleSelectedReflector();
+        if (payload?.source === 'mouse') {
+          toggleEscapementAt(payload.x, payload.y);
+          return;
         }
+        cycleSelectedReflector();
       }),
       input.on('pause', () => {
         if (state.status === 'completed') {
@@ -616,12 +659,14 @@ export function initGame(canvas, options = {}) {
     levelManager,
     progression,
     getActiveLevel: () => levelManager.getActiveLevel(),
+    getActiveEscapements,
     getUnlockNotice: () => unlockNotice,
     getSelectedReflector,
     getSelectedReflectorId: () => selectedReflectorId,
     getHazardCollision: () => evaluateCollisions(),
     selectReflectorAt,
     rotateSelectedReflector,
+    toggleEscapementAt,
     loadLevel,
     resetLevel,
     resetGame,
