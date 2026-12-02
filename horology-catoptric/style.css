@@ -1805,13 +1805,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .level-transition-overlay,
   .transition-card,
-  .status-chip-timer.is-warning,
-  .status-chip-timer.is-critical {
+  .hud-timer-badge.is-warning,
+  .hud-timer-badge.is-critical {
     animation: none;
   }
 }
 
-/* Time Challenge Mode Selector, HUD Timer & Time's Up Overlay */
+/* Time Challenge Mode Selector, Top-Right HUD Timer & Time's Up Overlay */
 .floating-mode-badge {
   padding: 2px 9px;
   border-radius: 999px;
@@ -1830,41 +1830,68 @@ body {
   border-color: rgba(255, 217, 112, 0.58);
 }
 
-.status-chip-timer strong {
-  color: var(--golden-sunlight);
+.hud-timer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(36, 28, 18, 0.96), rgba(17, 14, 10, 0.96));
+  border: 1.5px solid var(--antique-brass);
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.45),
+    inset 0 0 12px rgba(200, 155, 60, 0.14);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.05em;
 }
 
-.status-chip-timer[hidden],
-#hud-timer-divider[hidden],
+.hud-timer-icon {
+  font-size: 0.85rem;
+  line-height: 1;
+  color: var(--bright-brass);
+}
+
+.hud-timer-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-ivory);
+}
+
+.hud-timer-badge strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--golden-sunlight);
+}
+
+.hud-timer-badge[hidden],
 .timeout-overlay[hidden] {
   display: none;
 }
 
-.status-chip-timer.is-warning {
-  padding: 1px 7px;
-  border-radius: 5px;
-  background: rgba(200, 140, 32, 0.18);
-  border: 1px solid rgba(255, 200, 82, 0.6);
+.hud-timer-badge.is-warning {
+  background: linear-gradient(180deg, rgba(64, 42, 14, 0.96), rgba(32, 21, 9, 0.96));
+  border-color: rgba(255, 200, 82, 0.82);
   animation: timerWarnPulse 1.1s ease-in-out infinite;
 }
 
-.status-chip-timer.is-warning strong {
-  color: #ffe08a;
+.hud-timer-badge.is-warning strong,
+.hud-timer-badge.is-warning .hud-timer-icon {
+  color: #ffe28c;
 }
 
-.status-chip-timer.is-critical {
-  padding: 1px 7px;
-  border-radius: 5px;
-  background: rgba(168, 44, 62, 0.34);
-  border: 1px solid rgba(255, 110, 128, 0.85);
-  box-shadow: 0 0 12px rgba(212, 62, 82, 0.38);
+.hud-timer-badge.is-critical {
+  background: linear-gradient(180deg, rgba(112, 24, 38, 0.96), rgba(56, 12, 20, 0.96));
+  border-color: rgba(255, 110, 128, 0.92);
+  box-shadow: 0 0 14px rgba(212, 62, 82, 0.5);
   animation: timerCriticalPulse 0.6s ease-in-out infinite;
 }
 
-.status-chip-timer.is-critical strong {
-  color: #ffd5dc;
+.hud-timer-badge.is-critical strong,
+.hud-timer-badge.is-critical .hud-timer-icon {
+  color: #ffdce2;
 }
 
 .main-menu-modes {

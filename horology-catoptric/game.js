@@ -974,7 +974,6 @@ function bindGravityHudFeedback(game) {
   const gravityEl = document.getElementById('hud-gravity');
   const rotationsEl = document.getElementById('hud-rotations');
   const statusEl = document.getElementById('hud-status');
-  const timerDividerEl = document.getElementById('hud-timer-divider');
   const timerChipEl = document.getElementById('hud-timer-chip');
   const timerEl = document.getElementById('hud-timer');
   const selectedEl = document.getElementById('hud-selected');
@@ -1052,9 +1051,6 @@ function bindGravityHudFeedback(game) {
     if (modeBadgeEl) {
       modeBadgeEl.textContent = isTimed ? 'Time Challenge' : 'Classic';
       modeBadgeEl.classList.toggle('is-timed', isTimed);
-    }
-    if (timerDividerEl) {
-      timerDividerEl.hidden = !isTimed;
     }
     if (timerChipEl) {
       timerChipEl.hidden = !isTimed;

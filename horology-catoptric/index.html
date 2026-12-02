@@ -19,6 +19,18 @@
         </div>
 
         <div id="floating-hud-tr" class="floating-hud-tr">
+          <div
+            id="hud-timer-chip"
+            class="hud-timer-badge"
+            role="timer"
+            aria-label="Remaining Time"
+            aria-live="off"
+            hidden
+          >
+            <span class="hud-timer-icon" aria-hidden="true">⏱</span>
+            <span class="hud-timer-label">TIME</span>
+            <strong id="hud-timer">02:00</strong>
+          </div>
           <button type="button" id="btn-toggle-telemetry" class="dock-btn" aria-expanded="false" aria-controls="telemetry-panel" title="Show or Hide Detailed Mechanism Telemetry">Telemetry</button>
           <button type="button" id="btn-audio-mute" class="dock-btn" aria-pressed="false" title="Toggle Audio Mute">Sound On</button>
           <button type="button" id="btn-open-settings" class="dock-btn" aria-haspopup="dialog" aria-controls="settings-overlay" title="Open Audio Settings">Settings</button>
@@ -34,8 +46,6 @@
         <span class="status-chip"><span class="chip-label">Mirror</span><strong id="hud-selected">None</strong></span>
         <span class="status-divider" aria-hidden="true"></span>
         <span class="status-chip"><span class="chip-label">State</span><strong id="hud-status">Playing</strong></span>
-        <span id="hud-timer-divider" class="status-divider" aria-hidden="true" hidden></span>
-        <span id="hud-timer-chip" class="status-chip status-chip-timer" hidden><span class="chip-label">Time</span><strong id="hud-timer">02:00</strong></span>
       </div>
     </header>
 

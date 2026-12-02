@@ -223,11 +223,12 @@ describe('Time Challenge Mode & Countdown Timer', () => {
     assert.match(html, /id="btn-mode-timed"/);
     assert.match(html, /id="hud-timer-chip"/);
     assert.match(html, /id="hud-timer"/);
+    assert.match(html, /id="floating-hud-tr"[\s\S]*id="hud-timer-chip"/);
     assert.match(html, /id="timeout-overlay"/);
     assert.match(html, /id="btn-timeout-retry"/);
     assert.match(html, /id="btn-timeout-menu"/);
-    assert.match(css, /\.status-chip-timer\.is-warning/);
-    assert.match(css, /\.status-chip-timer\.is-critical/);
+    assert.match(css, /\.hud-timer-badge\.is-warning/);
+    assert.match(css, /\.hud-timer-badge\.is-critical/);
   });
 
   it('2 & 3 & 4. Classic Mode has no countdown while Time Challenge starts & decrements accurately', () => {
