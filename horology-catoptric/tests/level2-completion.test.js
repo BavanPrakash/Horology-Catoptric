@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { initGame } from '../game.js';
+import { createProgressionManager } from '../src/progression.js';
+
+function createUnlockedLevel2Progression() {
+  const progression = createProgressionManager({ storage: null });
+  progression.completeLevel(1);
+  return progression;
+}
 
 function createLevel2GameplayHarness() {
   const targetListeners = new Map();
@@ -107,7 +114,11 @@ function solveLevel2(target, canvas, game) {
 describe('Phase 11 – Level 2 full gameplay, collision reset, and completion', () => {
   it('1, 2, 3. selects and rotates all 3 Level 2 reflectors and activates receiver only on correct optical path', () => {
     const { target, canvas } = createLevel2GameplayHarness();
-    const game = initGame(canvas, { target, levelId: 2 });
+    const game = initGame(canvas, {
+      target,
+      levelId: 2,
+      progression: createUnlockedLevel2Progression(),
+    });
     const level = game.getActiveLevel();
     const [r1, r2, r3] = level.reflectors;
     const [receiver] = level.receivers;
@@ -136,7 +147,11 @@ describe('Phase 11 – Level 2 full gameplay, collision reset, and completion', 
 
   it('4 & 11. triggers Level 2 completion only once and stops gameplay, hazard, and input updates after completion', () => {
     const { target, canvas, calls } = createLevel2GameplayHarness();
-    const game = initGame(canvas, { target, levelId: 2 });
+    const game = initGame(canvas, {
+      target,
+      levelId: 2,
+      progression: createUnlockedLevel2Progression(),
+    });
 
     let completionCount = 0;
     game.onLevelComplete(() => {
@@ -178,7 +193,11 @@ describe('Phase 11 – Level 2 full gameplay, collision reset, and completion', 
 
   it('5, 6, 7. detects mainspring collision during Level 2 gameplay, resets puzzle once, and avoids repeated resets', () => {
     const { target, canvas } = createLevel2GameplayHarness();
-    const game = initGame(canvas, { target, levelId: 2 });
+    const game = initGame(canvas, {
+      target,
+      levelId: 2,
+      progression: createUnlockedLevel2Progression(),
+    });
 
     let collisionResets = 0;
     game.onHazardCollision(() => {
@@ -227,7 +246,11 @@ describe('Phase 11 – Level 2 full gameplay, collision reset, and completion', 
 
   it('8 & 9. rotates gravity clockwise every 5 successful actions across all 4 directions in Level 2', () => {
     const { target, canvas } = createLevel2GameplayHarness();
-    const game = initGame(canvas, { target, levelId: 2 });
+    const game = initGame(canvas, {
+      target,
+      levelId: 2,
+      progression: createUnlockedLevel2Progression(),
+    });
     const [r1] = game.getActiveLevel().reflectors;
 
     // 5 actions -> LEFT
@@ -255,7 +278,11 @@ describe('Phase 11 – Level 2 full gameplay, collision reset, and completion', 
 
   it('10 & 12. restarting Level 2 restores all state without creating duplicate listeners or animation loops', () => {
     const { target, canvas } = createLevel2GameplayHarness();
-    const game = initGame(canvas, { target, levelId: 2 });
+    const game = initGame(canvas, {
+      target,
+      levelId: 2,
+      progression: createUnlockedLevel2Progression(),
+    });
 
     let rafCount = 0;
     game.start(() => {

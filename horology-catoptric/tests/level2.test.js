@@ -6,7 +6,14 @@ import { createLevelManager } from '../src/levels/index.js';
 import { checkMainspringCollisions } from '../src/hazards/mainspring.js';
 import { createScene, renderEnvironment } from '../src/renderer.js';
 import { createInitialState } from '../src/state.js';
+import { createProgressionManager } from '../src/progression.js';
 import { initGame } from '../game.js';
+
+function createUnlockedLevel2Progression() {
+  const progression = createProgressionManager({ storage: null });
+  progression.completeLevel(1);
+  return progression;
+}
 
 function createLevel2Harness() {
   const targetListeners = new Map();
@@ -154,7 +161,11 @@ describe('Level Manager and Level 2 gameplay systems (Phase 10)', () => {
 
   it('7, 8, 9. starts gravity DOWN, rotates after 5 actions, and drives gravity movement in all 4 directions', () => {
     const { target, canvas } = createLevel2Harness();
-    const game = initGame(canvas, { target, levelId: 2 });
+    const game = initGame(canvas, {
+      target,
+      levelId: 2,
+      progression: createUnlockedLevel2Progression(),
+    });
 
     assert.equal(game.state.currentLevel, 2);
     assert.equal(game.state.gravityDirection, 0);
@@ -219,7 +230,11 @@ describe('Level Manager and Level 2 gameplay systems (Phase 10)', () => {
 
   it('10, 11, 12. updates Level 2 mainsprings, detects collisions, and renders Level 2 environment', () => {
     const { target, canvas, calls } = createLevel2Harness();
-    const game = initGame(canvas, { target, levelId: 2 });
+    const game = initGame(canvas, {
+      target,
+      levelId: 2,
+      progression: createUnlockedLevel2Progression(),
+    });
     const level2 = game.getActiveLevel();
     const [h1, h2] = level2.hazards;
 

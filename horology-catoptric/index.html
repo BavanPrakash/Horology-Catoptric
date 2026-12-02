@@ -38,9 +38,13 @@
         </div>
 
         <div class="hud-level-switch" role="group" aria-label="Chamber Selection">
-          <button type="button" id="btn-level-1" data-level="1" class="hud-level-btn is-active">Lv 1</button>
-          <button type="button" id="btn-level-2" data-level="2" class="hud-level-btn">Lv 2</button>
+          <button type="button" id="btn-level-1" data-level="1" class="hud-level-btn is-active" title="Enter Level 1">1</button>
+          <button type="button" id="btn-level-2" data-level="2" class="hud-level-btn is-locked" disabled aria-disabled="true" title="Complete the previous level to unlock this level.">🔒 2</button>
+          <button type="button" id="btn-level-3" data-level="3" class="hud-level-btn is-locked" disabled aria-disabled="true" title="Complete the previous level to unlock this level.">🔒 3</button>
+          <button type="button" id="btn-level-4" data-level="4" class="hud-level-btn is-locked" disabled aria-disabled="true" title="Complete the previous level to unlock this level.">🔒 4</button>
+          <button type="button" id="btn-level-5" data-level="5" class="hud-level-btn is-locked" disabled aria-disabled="true" title="Complete the previous level to unlock this level.">🔒 5</button>
         </div>
+        <p id="hud-unlock-notice" class="hud-unlock-notice">Complete the previous level to unlock locked chambers.</p>
 
         <dl class="hud-metrics">
           <div class="hud-plate">

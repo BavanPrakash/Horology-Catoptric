@@ -11,6 +11,7 @@ import {
 } from './src/hazards/mainspring.js';
 import { createInputManager } from './src/input.js';
 import { createLevelManager } from './src/levels/index.js';
+import { TOTAL_LEVELS, createProgressionManager } from './src/progression.js';
 import { findReflectorAtPoint, rotateReflector } from './src/reflectors.js';
 import { createScene, renderEnvironment } from './src/renderer.js';
 import { createInitialState } from './src/state.js';
@@ -43,7 +44,21 @@ export function initGame(canvas, options = {}) {
 
   const state = createInitialState();
   const levelManager = createLevelManager();
-  const initialLevelId = options.levelId ?? 1;
+  const progression =
+    options.progression ?? createProgressionManager({ storage: options.storage });
+
+  const requestedLevelId = options.levelId ?? 1;
+  let unlockNotice = '';
+  let initialLevelId = 1;
+  if (
+    progression.isLevelUnlocked(requestedLevelId) &&
+    levelManager.getSupportedLevelIds().includes(requestedLevelId)
+  ) {
+    initialLevelId = requestedLevelId;
+  } else if (requestedLevelId !== 1) {
+    unlockNotice = 'Complete the previous level to unlock this level.';
+  }
+
   levelManager.loadLevel(initialLevelId);
   state.currentLevel = initialLevelId;
 
@@ -113,12 +128,15 @@ export function initGame(canvas, options = {}) {
     }
   }
 
-  function notifyLevelComplete() {
+  function notifyLevelComplete(progressionResult = null) {
     const payload = {
       level: levelManager.getActiveLevel(),
       state,
       gravity: getGravityState(state),
       trace: lastTrace,
+      progression: progression.getSnapshot(),
+      progressionResult,
+      unlockNotice,
     };
     for (const listener of [...completionListeners]) {
       listener(payload);
@@ -249,8 +267,20 @@ export function initGame(canvas, options = {}) {
       state.status = 'completed';
       completedAtMs = nowMs;
       selectedReflectorId = null;
+
+      const activeId = levelManager.getActiveLevel()?.id ?? state.currentLevel;
+      const progResult = progression.completeLevel(activeId);
+      if (progResult.newlyUnlockedLevel) {
+        unlockNotice =
+          progResult.newlyUnlockedLevel <= 2
+            ? `Level ${progResult.newlyUnlockedLevel} Unlocked!`
+            : `Level ${progResult.newlyUnlockedLevel} Unlocked (Coming in a future phase)!`;
+      } else if (progResult.gameCompleted) {
+        unlockNotice = 'All 5 Chambers Completed!';
+      }
+
       lastTrace = renderFrame(timeSeconds, nowMs);
-      notifyLevelComplete();
+      notifyLevelComplete(progResult);
       notifyStateChange();
     }
 
@@ -364,10 +394,24 @@ export function initGame(canvas, options = {}) {
   }
 
   function loadLevel(levelId = 1) {
+    if (!progression.isLevelUnlocked(levelId)) {
+      unlockNotice = 'Complete the previous level to unlock this level.';
+      notifyStateChange();
+      return null;
+    }
+    if (!levelManager.getSupportedLevelIds().includes(levelId)) {
+      unlockNotice = `Level ${levelId} is unlocked and coming in a future phase.`;
+      notifyStateChange();
+      return null;
+    }
+    unlockNotice = '';
     return applyLevelReset(levelManager.loadLevel(levelId));
   }
 
   function resetLevel(resetOptions = {}) {
+    if (!resetOptions.preserveCollisionFlash) {
+      unlockNotice = '';
+    }
     return applyLevelReset(levelManager.resetActiveLevel(), resetOptions);
   }
 
@@ -487,7 +531,9 @@ export function initGame(canvas, options = {}) {
     scene,
     input,
     levelManager,
+    progression,
     getActiveLevel: () => levelManager.getActiveLevel(),
+    getUnlockNotice: () => unlockNotice,
     getSelectedReflector,
     getSelectedReflectorId: () => selectedReflectorId,
     getHazardCollision: () => evaluateCollisions(),
@@ -549,11 +595,9 @@ function bindGravityHudFeedback(game) {
   const rotationsEl = document.getElementById('hud-rotations');
   const statusEl = document.getElementById('hud-status');
   const selectedEl = document.getElementById('hud-selected');
+  const unlockNoticeEl = document.getElementById('hud-unlock-notice');
   const receiverSlots = [...document.querySelectorAll('.hud-reserved-slots .receiver-slot')];
-  const levelBtns = [
-    document.getElementById('btn-level-1'),
-    document.getElementById('btn-level-2'),
-  ];
+  const levelBtns = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')];
 
   const syncHud = (state, gravity, activeLevel = game.getActiveLevel()) => {
     if (levelEl && activeLevel) {
@@ -579,10 +623,35 @@ function bindGravityHudFeedback(game) {
       const selected = game.getSelectedReflector();
       selectedEl.textContent = selected ? `Mirror ${selected.label ?? selected.id}` : 'None';
     }
+
     for (const btn of levelBtns) {
-      if (btn) {
-        const btnLevel = Number(btn.dataset.level);
-        btn.classList.toggle('is-active', btnLevel === activeLevel?.id);
+      const btnLevel = Number(btn.dataset.level);
+      const unlocked = game.progression.isLevelUnlocked(btnLevel);
+      const completed = game.progression.isLevelCompleted(btnLevel);
+      const isCurrent = btnLevel === activeLevel?.id;
+
+      btn.disabled = !unlocked;
+      btn.setAttribute('aria-disabled', String(!unlocked));
+      btn.classList.toggle('is-locked', !unlocked);
+      btn.classList.toggle('is-completed', completed);
+      btn.classList.toggle('is-active', isCurrent);
+      btn.title = unlocked
+        ? `Enter Level ${btnLevel}`
+        : 'Complete the previous level to unlock this level.';
+      btn.textContent = unlocked ? (completed ? `✓ ${btnLevel}` : `${btnLevel}`) : `🔒 ${btnLevel}`;
+    }
+
+    if (unlockNoticeEl) {
+      const notice = game.getUnlockNotice?.();
+      if (notice) {
+        unlockNoticeEl.textContent = notice;
+        unlockNoticeEl.classList.add('is-highlight');
+      } else if (game.progression.getHighestUnlockedLevel() < TOTAL_LEVELS) {
+        unlockNoticeEl.textContent = 'Complete the previous level to unlock locked chambers.';
+        unlockNoticeEl.classList.remove('is-highlight');
+      } else {
+        unlockNoticeEl.textContent = 'All 5 chambers unlocked.';
+        unlockNoticeEl.classList.remove('is-highlight');
       }
     }
 
@@ -606,7 +675,8 @@ function bootstrapBrowserGame() {
   }
 
   const params = new URLSearchParams(window.location.search);
-  const requestedLevel = Number(params.get('level')) === 2 ? 2 : 1;
+  const parsedLevel = Number(params.get('level'));
+  const requestedLevel = Number.isInteger(parsedLevel) && parsedLevel >= 1 ? parsedLevel : 1;
 
   const game = initGame(canvas, { levelId: requestedLevel });
   const unsubscribeUi = bindInputUiFeedback(game.input);
@@ -618,21 +688,28 @@ function bootstrapBrowserGame() {
     }
   });
   const restartBtn = document.getElementById('btn-restart');
-  const lvl1Btn = document.getElementById('btn-level-1');
-  const lvl2Btn = document.getElementById('btn-level-2');
+  const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
+    (btn) => {
+      const levelId = Number(btn.dataset.level);
+      const handler = () => {
+        if (game.progression.isLevelUnlocked(levelId)) {
+          game.loadLevel(levelId);
+        }
+      };
+      btn.addEventListener('click', handler);
+      return [btn, handler];
+    }
+  );
   const onRestartClick = () => game.resetLevel();
-  const onLvl1Click = () => game.loadLevel(1);
-  const onLvl2Click = () => game.loadLevel(2);
   restartBtn?.addEventListener('click', onRestartClick);
-  lvl1Btn?.addEventListener('click', onLvl1Click);
-  lvl2Btn?.addEventListener('click', onLvl2Click);
 
   game.start();
 
   const cleanup = () => {
     restartBtn?.removeEventListener('click', onRestartClick);
-    lvl1Btn?.removeEventListener('click', onLvl1Click);
-    lvl2Btn?.removeEventListener('click', onLvl2Click);
+    for (const [btn, handler] of levelBtnHandlers) {
+      btn.removeEventListener('click', handler);
+    }
     unsubscribeCollision();
     unsubscribeUi();
     unsubscribeHud();
