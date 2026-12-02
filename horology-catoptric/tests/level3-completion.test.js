@@ -273,9 +273,11 @@ describe('Phase 13 – Level 3 Final Gameplay ("The Broken Escapement")', () => 
     assert.ok(texts.some((t) => t.includes('LEVEL 3 COMPLETE')));
     assert.ok(texts.some((t) => t.includes('THE BROKEN ESCAPEMENT SOLVED')));
 
-    // Calling goToNextLevel() with default LevelManager (Levels 1-3 only) fails safely
-    assert.equal(game.goToNextLevel(), null);
-    assert.match(game.getUnlockNotice(), /level 4/i);
+    // Calling goToNextLevel() after Level 3 win loads Level 4 ("The Gravity Clock")
+    const loaded4 = game.goToNextLevel();
+    assert.equal(loaded4?.id, 4);
+    assert.equal(loaded4?.name, 'The Gravity Clock');
+    assert.equal(game.progression.isLevelUnlocked(5), false);
 
     game.destroy();
 

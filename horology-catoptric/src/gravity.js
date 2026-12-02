@@ -1,5 +1,14 @@
 export const ACTIONS_PER_ROTATION = 5;
 
+export const DEFAULT_GRAVITY_CONFIG = Object.freeze({
+  acceleration: 320,
+  maxSpeed: 260,
+  damping: 1.4,
+  maxSubstepSeconds: 1 / 120,
+  restitution: 0,
+  solidObstacles: true,
+});
+
 export const GRAVITY_DIRECTIONS = Object.freeze([
   Object.freeze({ index: 0, name: 'DOWN', angleDegrees: 0, vector: Object.freeze({ x: 0, y: 1 }) }),
   Object.freeze({ index: 1, name: 'LEFT', angleDegrees: 90, vector: Object.freeze({ x: -1, y: 0 }) }),
@@ -211,5 +220,263 @@ export function stepGravityMovement(body, stateOrDirection, dtSeconds, options =
   body.y += body.vy * dtSeconds;
 
   clampToBounds(body, options.bounds ?? null);
+  return body;
+}
+
+/**
+ * Creates a configurable gravity-driven gameplay body with an immutable initial snapshot.
+ *
+ * @param {{
+ *   id: string,
+ *   x: number,
+ *   y: number,
+ *   vx?: number,
+ *   vy?: number,
+ *   radius?: number,
+ *   gravityScale?: number,
+ *   active?: boolean
+ * }} config
+ */
+export function createGravityBody({
+  id,
+  x,
+  y,
+  vx = 0,
+  vy = 0,
+  radius = 12,
+  gravityScale = 1,
+  active = true,
+}) {
+  if (!id || typeof id !== 'string') {
+    throw new Error('Gravity body requires a non-empty string id.');
+  }
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new Error('Gravity body requires finite numeric x and y coordinates.');
+  }
+
+  const r = Math.max(1, radius);
+  const scale = Number.isFinite(gravityScale) ? gravityScale : 1;
+  const isActive = Boolean(active);
+
+  return {
+    id,
+    x,
+    y,
+    vx,
+    vy,
+    radius: r,
+    gravityScale: scale,
+    active: isActive,
+    initial: Object.freeze({
+      x,
+      y,
+      vx,
+      vy,
+      radius: r,
+      gravityScale: scale,
+      active: isActive,
+    }),
+  };
+}
+
+/**
+ * Restores a gravity body to its initial position, velocity, and active state.
+ *
+ * @param {ReturnType<typeof createGravityBody> | null | undefined} body
+ */
+export function resetGravityBody(body) {
+  if (!body || !body.initial) {
+    if (body) {
+      body.vx = 0;
+      body.vy = 0;
+    }
+    return body;
+  }
+  body.x = body.initial.x;
+  body.y = body.initial.y;
+  body.vx = body.initial.vx;
+  body.vy = body.initial.vy;
+  body.active = body.initial.active;
+  return body;
+}
+
+function resolveCircleAabbCollision(body, obstacle, restitution = 0) {
+  const minX = obstacle.x;
+  const maxX = obstacle.x + obstacle.width;
+  const minY = obstacle.y;
+  const maxY = obstacle.y + obstacle.height;
+  const radius = Math.max(0, body.radius ?? 0);
+
+  const closestX = Math.max(minX, Math.min(body.x, maxX));
+  const closestY = Math.max(minY, Math.min(body.y, maxY));
+  const dx = body.x - closestX;
+  const dy = body.y - closestY;
+  const distSq = dx * dx + dy * dy;
+
+  if (distSq >= radius * radius) {
+    return false;
+  }
+
+  let nx = 0;
+  let ny = 0;
+  let penetration = 0;
+
+  if (distSq > 1e-12) {
+    const dist = Math.sqrt(distSq);
+    nx = dx / dist;
+    ny = dy / dist;
+    penetration = radius - dist;
+  } else {
+    // Center lies inside obstacle AABB; push out along shallowest edge
+    const leftPen = body.x - minX;
+    const rightPen = maxX - body.x;
+    const topPen = body.y - minY;
+    const bottomPen = maxY - body.y;
+    const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+    if (minPen === topPen) {
+      nx = 0;
+      ny = -1;
+      penetration = topPen + radius;
+    } else if (minPen === bottomPen) {
+      nx = 0;
+      ny = 1;
+      penetration = bottomPen + radius;
+    } else if (minPen === leftPen) {
+      nx = -1;
+      ny = 0;
+      penetration = leftPen + radius;
+    } else {
+      nx = 1;
+      ny = 0;
+      penetration = rightPen + radius;
+    }
+  }
+
+  body.x += nx * penetration;
+  body.y += ny * penetration;
+
+  const inwardVel = (body.vx ?? 0) * nx + (body.vy ?? 0) * ny;
+  if (inwardVel < 0) {
+    const bounce = Math.max(0, Math.min(1, restitution));
+    body.vx = (body.vx ?? 0) - (1 + bounce) * inwardVel * nx;
+    body.vy = (body.vy ?? 0) - (1 + bounce) * inwardVel * ny;
+  }
+
+  return true;
+}
+
+/**
+ * Resolves solid collisions between a gravity-driven body and level obstacles
+ * without triggering a level reset.
+ *
+ * @param {{ x: number, y: number, vx?: number, vy?: number, radius?: number }} body
+ * @param {Array} obstacles
+ * @param {{ restitution?: number }} [options]
+ */
+export function resolveBodyObstacleCollisions(body, obstacles, options = {}) {
+  if (!body || !Array.isArray(obstacles) || obstacles.length === 0) {
+    return { collided: false, hitCount: 0, hits: [] };
+  }
+
+  const restitution = options.restitution ?? 0;
+  const hits = [];
+
+  for (const obs of obstacles) {
+    if (
+      !obs ||
+      obs.blocksBody === false ||
+      typeof obs.x !== 'number' ||
+      typeof obs.y !== 'number' ||
+      typeof obs.width !== 'number' ||
+      typeof obs.height !== 'number'
+    ) {
+      continue;
+    }
+    if (resolveCircleAabbCollision(body, obs, restitution)) {
+      hits.push(obs.id ?? 'obstacle');
+    }
+  }
+
+  return {
+    collided: hits.length > 0,
+    hitCount: hits.length,
+    hits,
+  };
+}
+
+/**
+ * Advances a gravity-driven body using configurable sub-stepped integration,
+ * linear damping, solid obstacle resolution, and chamber boundary clamping.
+ *
+ * @param {{ x: number, y: number, vx?: number, vy?: number, radius?: number, gravityScale?: number, active?: boolean }} body
+ * @param {number | { gravityDirection?: number }} stateOrDirection
+ * @param {number} dtSeconds
+ * @param {{
+ *   acceleration?: number,
+ *   maxSpeed?: number,
+ *   damping?: number,
+ *   maxSubstepSeconds?: number,
+ *   restitution?: number,
+ *   bounds?: object | null,
+ *   obstacles?: Array
+ * }} [options]
+ */
+export function stepAdvancedGravityMovement(
+  body,
+  stateOrDirection,
+  dtSeconds,
+  options = {}
+) {
+  if (!body || body.active === false || !Number.isFinite(dtSeconds) || dtSeconds <= 0) {
+    return body;
+  }
+
+  const direction =
+    typeof stateOrDirection === 'number'
+      ? stateOrDirection
+      : stateOrDirection?.gravityDirection ?? 0;
+
+  const acceleration = options.acceleration ?? DEFAULT_GRAVITY_CONFIG.acceleration;
+  const maxSpeed = options.maxSpeed ?? DEFAULT_GRAVITY_CONFIG.maxSpeed;
+  const damping = Math.max(0, options.damping ?? DEFAULT_GRAVITY_CONFIG.damping);
+  const maxSubstep = Math.max(
+    1e-4,
+    options.maxSubstepSeconds ?? DEFAULT_GRAVITY_CONFIG.maxSubstepSeconds
+  );
+  const restitution = options.restitution ?? DEFAULT_GRAVITY_CONFIG.restitution;
+  const gravityScale = body.gravityScale ?? 1;
+  const g = getGravityVector(direction);
+
+  const steps = Math.max(1, Math.ceil(dtSeconds / maxSubstep));
+  const stepDt = dtSeconds / steps;
+
+  for (let i = 0; i < steps; i += 1) {
+    body.vx = (body.vx ?? 0) + g.x * acceleration * gravityScale * stepDt;
+    body.vy = (body.vy ?? 0) + g.y * acceleration * gravityScale * stepDt;
+
+    if (damping > 0) {
+      const decay = Math.exp(-damping * stepDt);
+      body.vx *= decay;
+      body.vy *= decay;
+    }
+
+    if (maxSpeed > 0) {
+      const speed = Math.hypot(body.vx, body.vy);
+      if (speed > maxSpeed) {
+        const scale = maxSpeed / speed;
+        body.vx *= scale;
+        body.vy *= scale;
+      }
+    }
+
+    body.x += body.vx * stepDt;
+    body.y += body.vy * stepDt;
+
+    if (Array.isArray(options.obstacles) && options.obstacles.length > 0) {
+      resolveBodyObstacleCollisions(body, options.obstacles, { restitution });
+    }
+    clampToBounds(body, options.bounds ?? null);
+  }
+
   return body;
 }

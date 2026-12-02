@@ -2,7 +2,9 @@ import { DEFAULT_CANVAS_HEIGHT, DEFAULT_CANVAS_WIDTH } from './src/config.js';
 import {
   getGravityState,
   registerSuccessfulAction,
+  resetGravityBody,
   resetGravityState,
+  stepAdvancedGravityMovement,
   stepGravityMovement,
 } from './src/gravity.js';
 import {
@@ -220,15 +222,26 @@ export function initGame(canvas, options = {}) {
     }
 
     if (activeLevel?.gravityBody) {
-      stepGravityMovement(activeLevel.gravityBody, state, dtSeconds, {
-        acceleration: 260,
-        maxSpeed: 280,
-        bounds: {
-          cx: scene.cx,
-          cy: scene.cy,
-          radius: scene.innerRadius - 6,
-        },
-      });
+      const bounds = {
+        cx: scene.cx,
+        cy: scene.cy,
+        radius: scene.innerRadius - 6,
+      };
+      if (activeLevel.gravityConfig?.enabled) {
+        stepAdvancedGravityMovement(activeLevel.gravityBody, state, dtSeconds, {
+          ...activeLevel.gravityConfig,
+          bounds: activeLevel.gravityConfig.bounds ?? bounds,
+          obstacles: activeLevel.gravityConfig.solidObstacles
+            ? activeLevel.obstacles ?? []
+            : [],
+        });
+      } else {
+        stepGravityMovement(activeLevel.gravityBody, state, dtSeconds, {
+          acceleration: 260,
+          maxSpeed: 280,
+          bounds,
+        });
+      }
     }
 
     const collision = evaluateCollisions();
@@ -420,6 +433,7 @@ export function initGame(canvas, options = {}) {
   function applyLevelReset(levelConfig, resetOptions = {}) {
     state.currentLevel = levelConfig.id;
     resetGravityState(state);
+    resetGravityBody(levelConfig.gravityBody);
     resetEscapements(levelConfig.escapements ?? getActiveEscapements());
     state.status = 'playing';
     hasCompleted = false;

@@ -81,8 +81,8 @@ describe('Level 3 configuration (src/levels/level3.js)', () => {
 
   it('3. registers Level 3 in Level Manager, preserves Levels 1–2, and renders escapement cleanly', () => {
     const manager = createLevelManager();
-    assert.deepStrictEqual(manager.getSupportedLevelIds(), [1, 2, 3]);
-    assert.throws(() => manager.loadLevel(4), /level 4/i);
+    assert.deepStrictEqual(manager.getSupportedLevelIds(), [1, 2, 3, 4]);
+    assert.throws(() => manager.loadLevel(5), /level 5/i);
 
     const level3 = manager.loadLevel(3);
     assert.equal(level3.id, 3);
