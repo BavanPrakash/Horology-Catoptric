@@ -1091,6 +1091,228 @@ function drawSecretTransitionEffects(ctx, scene, transition) {
   ctx.restore();
 }
 
+function drawSecretRelic(ctx, relic, timeSeconds = 0, options = {}) {
+  if (!relic || typeof relic.x !== 'number' || typeof relic.y !== 'number') {
+    return;
+  }
+
+  const collected = Boolean(options.collected);
+  const pulseAgeMs = typeof options.pulseAgeMs === 'number' ? options.pulseAgeMs : -1;
+  const rx = relic.x;
+  const ry = relic.y;
+  const pulse = 0.5 + 0.5 * Math.sin(timeSeconds * 3.1 + (relic.chamberId ?? 1));
+
+  ctx.save();
+
+  if (collected) {
+    // Faint dormant pedestal rune once claimed so players know it was found
+    ctx.translate(rx, ry);
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(130, 152, 214, 0.28)';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, -6);
+    ctx.lineTo(5, 0);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(-5, 0);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(122, 168, 255, 0.22)';
+    ctx.fill();
+
+    if (pulseAgeMs >= 0 && pulseAgeMs < 1500) {
+      const t = pulseAgeMs / 1500;
+      const burstRadius = 14 + t * 56;
+      const alpha = Math.max(0, 1 - t);
+      ctx.beginPath();
+      ctx.arc(0, 0, burstRadius, 0, Math.PI * 2);
+      ctx.lineWidth = Math.max(1, 3.2 * alpha);
+      ctx.strokeStyle = `rgba(125, 243, 255, ${(alpha * 0.85).toFixed(3)})`;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, burstRadius * 0.68, 0, Math.PI * 2);
+      ctx.lineWidth = Math.max(0.8, 2.2 * alpha);
+      ctx.strokeStyle = `rgba(196, 138, 255, ${(alpha * 0.78).toFixed(3)})`;
+      ctx.stroke();
+
+      for (let i = 0; i < 8; i += 1) {
+        const ang = (Math.PI * 2 * i) / 8 + t * 1.4;
+        const dist = 10 + t * 44;
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist, Math.max(1.2, 2.6 * alpha), 0, Math.PI * 2);
+        ctx.fillStyle = i % 2 === 0
+          ? `rgba(230, 247, 255, ${(alpha * 0.9).toFixed(3)})`
+          : `rgba(196, 138, 255, ${(alpha * 0.85).toFixed(3)})`;
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  const floatOffset = Math.sin(timeSeconds * 2.2 + (relic.chamberId ?? 1)) * 2.2;
+  ctx.translate(rx, ry + floatOffset);
+
+  const auraRadius = 25 + pulse * 5;
+  if (typeof ctx.createRadialGradient === 'function') {
+    const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, auraRadius);
+    aura.addColorStop(0, `rgba(196, 138, 255, ${(0.34 + pulse * 0.16).toFixed(3)})`);
+    aura.addColorStop(0.55, `rgba(77, 226, 255, ${(0.2 + pulse * 0.1).toFixed(3)})`);
+    aura.addColorStop(1, 'rgba(77, 226, 255, 0)');
+    ctx.beginPath();
+    ctx.arc(0, 0, auraRadius, 0, Math.PI * 2);
+    ctx.fillStyle = aura;
+    ctx.fill();
+  }
+
+  // Orbiting arcane sigil ring
+  ctx.beginPath();
+  ctx.arc(0, 0, 15 + pulse * 1.5, 0, Math.PI * 2);
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = `rgba(143, 212, 255, ${(0.42 + pulse * 0.25).toFixed(3)})`;
+  ctx.stroke();
+
+  const orbAngle = timeSeconds * 1.4 + (relic.chamberId ?? 1);
+  for (let i = 0; i < 3; i += 1) {
+    const a = orbAngle + (Math.PI * 2 * i) / 3;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * 15.5, Math.sin(a) * 15.5, 1.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#d7f4ff';
+    ctx.fill();
+  }
+
+  // Distinct silhouette per relic
+  switch (relic.id) {
+    case 'heart-of-the-ancients': {
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(8, -2);
+      ctx.lineTo(5, 8);
+      ctx.lineTo(0, 11);
+      ctx.lineTo(-5, 8);
+      ctx.lineTo(-8, -2);
+      ctx.closePath();
+      ctx.fillStyle = '#c45cff';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#e6f7ff';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2 + pulse * 0.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffe29c';
+      ctx.fill();
+      break;
+    }
+    case 'shattered-moon-crystal': {
+      ctx.rotate(-0.22);
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(6, -1);
+      ctx.lineTo(2, 10);
+      ctx.lineTo(-6, 4);
+      ctx.closePath();
+      ctx.fillStyle = '#6feaff';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(8, -7);
+      ctx.lineTo(11, -3);
+      ctx.lineTo(7, -1);
+      ctx.closePath();
+      ctx.fillStyle = '#c8f8ff';
+      ctx.fill();
+      break;
+    }
+    case 'oracles-lost-eye': {
+      ctx.beginPath();
+      ctx.moveTo(-11, 0);
+      ctx.lineTo(-4, -6.5);
+      ctx.lineTo(4, -6.5);
+      ctx.lineTo(11, 0);
+      ctx.lineTo(4, 6.5);
+      ctx.lineTo(-4, 6.5);
+      ctx.closePath();
+      ctx.fillStyle = '#20183a';
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#8ef0ff';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#b47cff';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(0, -3.5);
+      ctx.lineTo(1.6, 0);
+      ctx.lineTo(0, 3.5);
+      ctx.lineTo(-1.6, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      break;
+    }
+    case 'voidbound-sigil': {
+      ctx.rotate(timeSeconds * 0.45);
+      for (let tri = 0; tri < 2; tri += 1) {
+        ctx.save();
+        ctx.rotate(tri * Math.PI);
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(8.5, 5);
+        ctx.lineTo(-8.5, 5);
+        ctx.closePath();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = tri === 0 ? '#a985ff' : '#4de2ff';
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = '#e6f7ff';
+      ctx.fill();
+      break;
+    }
+    case 'eternal-flame':
+    default: {
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(7, 1);
+      ctx.lineTo(4.5, 9);
+      ctx.lineTo(0, 11);
+      ctx.lineTo(-4.5, 9);
+      ctx.lineTo(-7, 1);
+      ctx.closePath();
+      ctx.fillStyle = '#6fe6ff';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#e8fbff';
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, -6.5);
+      ctx.lineTo(3.5, 2);
+      ctx.lineTo(0, 7);
+      ctx.lineTo(-3.5, 2);
+      ctx.closePath();
+      ctx.fillStyle = '#ffd778';
+      ctx.fill();
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
 export function renderSecretEnvironment(
   ctx,
   width,
@@ -1177,6 +1399,23 @@ export function renderSecretEnvironment(
   }
   for (const receiver of activeReceivers) {
     drawAncientDoorReceiver(ctx, receiver, timeSeconds);
+  }
+  if (levelConfig?.relic) {
+    const collectedIds = completionFeedback?.collectedRelicIds;
+    const isCollected = Array.isArray(collectedIds)
+      ? collectedIds.includes(levelConfig.relic.id)
+      : collectedIds instanceof Set
+        ? collectedIds.has(levelConfig.relic.id)
+        : false;
+    const pulse = completionFeedback?.relicPulse ?? null;
+    const pulseAgeMs =
+      pulse && pulse.relicId === levelConfig.relic.id && typeof completionFeedback?.nowMs === 'number'
+        ? completionFeedback.nowMs - pulse.collectedAtMs
+        : -1;
+    drawSecretRelic(ctx, levelConfig.relic, timeSeconds, {
+      collected: isCollected,
+      pulseAgeMs,
+    });
   }
 
   drawSecretGravityCompass(ctx, scene, state);

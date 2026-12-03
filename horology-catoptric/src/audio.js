@@ -16,6 +16,8 @@ const SFX_COOLDOWN_MS = Object.freeze({
   timeout: 300,
   levelComplete: 250,
   gameComplete: 300,
+  relic: 150,
+  hiddenEnding: 400,
 });
 
 const MENU_MOTIF = [392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0, 523.25];
@@ -501,6 +503,30 @@ export function createAudioManager(options = {}) {
             startOffset: idx * 0.085,
             duration: idx === 5 ? 0.65 : 0.36,
             peakGain: 0.15,
+          });
+        });
+        return true;
+      case 'relic':
+        [587.33, 880, 1174.66, 1479.98].forEach((freq, idx) => {
+          playTone({
+            destination: sfxGain,
+            type: idx % 2 === 0 ? 'sine' : 'triangle',
+            frequency: freq,
+            startOffset: idx * 0.065,
+            duration: idx === 3 ? 0.48 : 0.24,
+            peakGain: 0.125,
+          });
+        });
+        return true;
+      case 'hiddenEnding':
+        [392.0, 493.88, 587.33, 739.99, 987.77, 1174.66, 1567.98].forEach((freq, idx) => {
+          playTone({
+            destination: sfxGain,
+            type: idx % 2 === 0 ? 'triangle' : 'sine',
+            frequency: freq,
+            startOffset: idx * 0.095,
+            duration: idx === 6 ? 0.9 : 0.44,
+            peakGain: 0.145,
           });
         });
         return true;

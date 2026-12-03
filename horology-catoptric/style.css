@@ -2206,3 +2206,178 @@ body[data-adventure="secret"] .transition-progress-bar {
     font-size: 0.92rem;
   }
 }
+
+/* Secret Chambers Relic Collection & Hidden Ending */
+.main-menu-relics-btn {
+  border-color: #6b58b6;
+  color: #dcd8ff;
+}
+
+.main-menu-relics-btn:hover {
+  border-color: #4de2ff;
+  color: #e6f7ff;
+  box-shadow: 0 0 12px rgba(77, 226, 255, 0.25);
+}
+
+.secret-relics-btn {
+  border-color: #7c67d6;
+  color: #e2e8ff;
+}
+
+.relics-card,
+.hidden-ending-card {
+  max-width: 720px;
+}
+
+.relics-summary {
+  color: #9de8ff;
+}
+
+.relics-list {
+  display: grid;
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 14px;
+}
+
+.relic-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid #353b60;
+  background: rgba(15, 18, 32, 0.92);
+  text-align: left;
+}
+
+.relic-card.is-collected {
+  border-color: #4de2ff;
+  background: linear-gradient(135deg, rgba(19, 26, 48, 0.96), rgba(33, 21, 56, 0.92));
+  box-shadow: 0 0 14px rgba(77, 226, 255, 0.16);
+}
+
+.relic-card.is-locked {
+  opacity: 0.78;
+}
+
+.relic-glyph {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  border: 1px solid #49527e;
+  background: rgba(24, 28, 48, 0.9);
+  color: #8f9bc6;
+}
+
+.relic-card.is-collected .relic-glyph {
+  border-color: #4de2ff;
+  color: #e6f7ff;
+  background: radial-gradient(circle, rgba(77, 226, 255, 0.28), rgba(157, 107, 255, 0.24));
+}
+
+.relic-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+}
+
+.relic-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.relic-name {
+  font-size: 0.95rem;
+  color: #e8f1ff;
+}
+
+.relic-chamber-tag {
+  font-size: 0.72rem;
+  color: #a6b2db;
+  letter-spacing: 0.04em;
+}
+
+.relic-state {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7c89b5;
+}
+
+.relic-card.is-collected .relic-state {
+  color: #4de2ff;
+}
+
+.relic-lore {
+  margin: 4px 0 0;
+  font-size: 0.81rem;
+  line-height: 1.48;
+  color: #c8d3f6;
+}
+
+.relic-card.is-locked .relic-lore {
+  color: #7985ad;
+  font-style: italic;
+}
+
+.relics-actions {
+  justify-content: space-between;
+}
+
+#btn-view-hidden-ending:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.hidden-ending-subtitle {
+  color: #c48aff;
+  margin-bottom: 10px;
+}
+
+.hidden-ending-story {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #6b58b6;
+  background: rgba(16, 17, 34, 0.92);
+  color: #e6f2ff;
+  font-size: 0.86rem;
+  line-height: 1.56;
+  text-align: left;
+}
+
+.hidden-ending-fragments {
+  display: grid;
+  gap: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.hidden-ending-fragment-item {
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: rgba(20, 24, 44, 0.88);
+  border: 1px solid rgba(77, 226, 255, 0.25);
+  text-align: left;
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: #cbd8fb;
+}
+
+.hidden-ending-fragment-item strong {
+  color: #4de2ff;
+}

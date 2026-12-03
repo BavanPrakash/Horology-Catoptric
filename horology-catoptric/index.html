@@ -306,6 +306,7 @@
         <div class="main-menu-actions">
           <button type="button" id="btn-back-to-start" class="hud-menu-btn main-menu-back-btn">Title Screen</button>
           <button type="button" id="btn-open-achievements" class="hud-menu-btn main-menu-achievements-btn">Achievements (0/8)</button>
+          <button type="button" id="btn-open-relics" class="hud-menu-btn main-menu-relics-btn">Relic Collection (0/5)</button>
           <button type="button" id="btn-start-game" class="next-level-btn main-menu-start-btn">Start Chamber 1</button>
         </div>
       </div>
@@ -350,6 +351,7 @@
         <p id="secret-menu-notice" class="main-menu-notice secret-menu-notice">Complete each Secret Chamber in order to unseal the next sanctum.</p>
         <div class="main-menu-actions">
           <button type="button" id="btn-secret-back-main" class="hud-menu-btn main-menu-back-btn">Return to Main Menu</button>
+          <button type="button" id="btn-secret-relics" class="hud-menu-btn secret-relics-btn">Relics (0/5)</button>
           <button type="button" id="btn-secret-start" class="next-level-btn secret-start-btn main-menu-start-btn">Enter Chamber 1</button>
         </div>
       </div>
@@ -367,6 +369,33 @@
         <div id="achievements-list" class="achievements-grid" role="list" aria-label="Achievements"></div>
         <div class="main-menu-actions">
           <button type="button" id="btn-achievements-back" class="hud-menu-btn main-menu-back-btn">Back</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="relics-overlay" class="main-menu-overlay relics-overlay" role="dialog" aria-modal="true" aria-labelledby="relics-overlay-title" hidden>
+      <div class="main-menu-card secret-menu-card relics-card">
+        <p class="main-menu-eyebrow secret-menu-eyebrow">Secret Chambers Archive</p>
+        <h2 id="relics-overlay-title" class="main-menu-title secret-menu-title">Relic Collection</h2>
+        <p id="relics-progress-summary" class="achievements-summary relics-summary">0 / 5 Relics Discovered</p>
+        <div id="relics-list" class="relics-list" role="list" aria-label="Relic Collection"></div>
+        <div class="main-menu-actions relics-actions">
+          <button type="button" id="btn-relics-back" class="hud-menu-btn main-menu-back-btn">Back</button>
+          <button type="button" id="btn-view-hidden-ending" class="next-level-btn secret-start-btn" disabled aria-disabled="true">Final Chronicle (Locked)</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="hidden-ending-overlay" class="main-menu-overlay hidden-ending-overlay" role="dialog" aria-modal="true" aria-labelledby="hidden-ending-title" hidden>
+      <div class="main-menu-card secret-menu-card hidden-ending-card">
+        <p class="main-menu-eyebrow secret-menu-eyebrow">Final Hidden Ending · 5/5 Relics Restored</p>
+        <h2 id="hidden-ending-title" class="main-menu-title secret-menu-title">THE CHRONICLE OF THE ASTRAL PENDULUM</h2>
+        <p id="hidden-ending-subtitle" class="secret-menu-subtitle hidden-ending-subtitle">All five relics resonate as one across eternity.</p>
+        <p id="hidden-ending-story" class="hidden-ending-story"></p>
+        <div id="hidden-ending-fragments" class="hidden-ending-fragments" role="list" aria-label="Chronicle Fragments"></div>
+        <div class="main-menu-actions relics-actions">
+          <button type="button" id="btn-hidden-ending-close" class="hud-menu-btn main-menu-back-btn">Continue</button>
+          <button type="button" id="btn-hidden-ending-main" class="next-level-btn secret-start-btn">Return to Main Menu</button>
         </div>
       </div>
     </div>

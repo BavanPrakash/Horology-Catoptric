@@ -40,6 +40,11 @@ import {
   TOTAL_SECRET_CHAMBERS,
   createSecretProgressionManager,
 } from './src/secret-progression.js';
+import {
+  TOTAL_SECRET_RELICS,
+  createSecretRelicManager,
+  isPointInRelic,
+} from './src/secret-relics.js';
 import { findReflectorAtPoint, rotateReflector } from './src/reflectors.js';
 import {
   canvasToWorldCoords,
@@ -173,6 +178,8 @@ export function initGame(canvas, options = {}) {
     options.progression ?? createProgressionManager({ storage: options.storage });
   const secretProgression =
     options.secretProgression ?? createSecretProgressionManager({ storage: options.storage });
+  const secretRelics =
+    options.secretRelics ?? createSecretRelicManager({ storage: options.storage });
 
   // Sync legacy/pre-completed Main Adventure saves silently without emitting a toast.
   if (progression.isGameCompleted?.() && !secretProgression.isUnlocked()) {
@@ -257,6 +264,7 @@ export function initGame(canvas, options = {}) {
   let lastObservedReflectionCount = null;
   let secretUnlockNotificationCount = 0;
   let lastSecretUnlockNotification = null;
+  let lastRelicPulse = null;
   let timeLimitSeconds = getLevelTimeLimitSeconds(initialLevelId, initialAdventure);
   let timeRemainingSeconds = timeLimitSeconds;
   let hasTimedOut = false;
@@ -265,6 +273,8 @@ export function initGame(canvas, options = {}) {
   const stateListeners = new Set();
   const completionListeners = new Set();
   const secretUnlockListeners = new Set();
+  const relicCollectedListeners = new Set();
+  const hiddenEndingListeners = new Set();
   const collisionListeners = new Set();
   const audioListeners = new Set();
   const frameTickListeners = new Set();
@@ -542,6 +552,8 @@ export function initGame(canvas, options = {}) {
       hazardCollision: lastHazardCollision,
       celebration: celebrationState,
       transition: transitionState,
+      collectedRelicIds: secretRelics.getSnapshot().collectedIds,
+      relicPulse: lastRelicPulse,
     };
     return renderEnvironment(
       ctx,
@@ -642,6 +654,82 @@ export function initGame(canvas, options = {}) {
     }
 
     return lastTrace;
+  }
+
+  function getActiveRelic() {
+    const activeLevel = getActiveLevel();
+    if (normalizeAdventure(activeLevel?.adventure ?? state.adventure) !== ADVENTURES.SECRET) {
+      return null;
+    }
+    return activeLevel?.relic ?? null;
+  }
+
+  function collectRelicById(relicId) {
+    if (normalizeAdventure(state.adventure) !== ADVENTURES.SECRET) {
+      return { collected: false, alreadyCollected: false, reason: 'not-secret-adventure' };
+    }
+    if (state.status !== 'playing' && state.status !== 'completed') {
+      return { collected: false, alreadyCollected: false, reason: 'inactive-state' };
+    }
+    const result = secretRelics.collectRelic(relicId);
+    if (!result.collected || !result.newlyCollected) {
+      return {
+        ...result,
+        collected: false,
+        alreadyCollected: Boolean(result.collected && !result.newlyCollected),
+      };
+    }
+
+    lastRelicPulse = {
+      relicId: result.relic.id,
+      chamberId: result.relic.chamberId,
+      collectedAtMs: now(),
+    };
+
+    const endingJustUnlocked = Boolean(result.hiddenEndingNewlyUnlocked);
+    notifyAudioEvent({
+      type: endingJustUnlocked ? 'hiddenEnding' : 'relic',
+      relicId: result.relic.id,
+      chamberId: result.relic.chamberId,
+      hiddenEndingUnlocked: endingJustUnlocked,
+    });
+
+    const payload = {
+      relic: result.relic,
+      progress: result.progress,
+      hiddenEndingUnlocked: result.hiddenEndingUnlocked,
+      hiddenEndingNewlyUnlocked: endingJustUnlocked,
+      hiddenEndingLore: endingJustUnlocked ? secretRelics.getHiddenEndingLore() : null,
+    };
+    for (const listener of [...relicCollectedListeners]) {
+      listener(payload);
+    }
+    if (endingJustUnlocked) {
+      for (const listener of [...hiddenEndingListeners]) {
+        listener(payload);
+      }
+    }
+
+    render(0);
+    notifyStateChange();
+    return {
+      ...result,
+      alreadyCollected: false,
+    };
+  }
+
+  function collectRelicAt(x, y) {
+    if (!isInteractionAllowed() && state.status !== 'completed') {
+      return { collected: false, alreadyCollected: false };
+    }
+    if (normalizeAdventure(state.adventure) !== ADVENTURES.SECRET) {
+      return { collected: false, alreadyCollected: false };
+    }
+    const activeRelic = getActiveRelic();
+    if (!activeRelic || !isPointInRelic(activeRelic, x, y)) {
+      return { collected: false, alreadyCollected: false };
+    }
+    return collectRelicById(activeRelic.id);
   }
 
   function selectReflectorAt(x, y) {
@@ -784,6 +872,7 @@ export function initGame(canvas, options = {}) {
       lastCollisionResetAtMs = null;
     }
     selectedReflectorId = null;
+    lastRelicPulse = null;
     lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
     lastObservedReflectionCount = null;
     syncLevelTimerFor(levelConfig.id, Boolean(resetOptions.preserveTimer), targetAdventure);
@@ -1039,6 +1128,14 @@ export function initGame(canvas, options = {}) {
       input.on('reflector:select', ({ x, y }) => {
         if (!isInteractionAllowed()) return;
         const worldPt = canvasToWorldCoords(scene, x, y);
+        const activeRelic = getActiveRelic();
+        if (
+          activeRelic &&
+          !secretRelics.isRelicCollected(activeRelic.id) &&
+          isPointInRelic(activeRelic, worldPt.x, worldPt.y)
+        ) {
+          return;
+        }
         selectReflectorAt(worldPt.x, worldPt.y);
       }),
       input.on('reflector:rotate', ({ direction }) => {
@@ -1052,12 +1149,23 @@ export function initGame(canvas, options = {}) {
         }
       }),
       input.on('interact', (payload) => {
-        if (!isInteractionAllowed()) return;
+        const canUseMouse =
+          payload?.source === 'mouse' &&
+          (isInteractionAllowed() ||
+            (state.status === 'completed' &&
+              (typeof options.canInteract !== 'function' || Boolean(options.canInteract()))));
         if (payload?.source === 'mouse') {
+          if (!canUseMouse) return;
           const worldPt = canvasToWorldCoords(scene, payload.x, payload.y);
+          const relicResult = collectRelicAt(worldPt.x, worldPt.y);
+          if (relicResult.collected) {
+            return;
+          }
+          if (!isInteractionAllowed()) return;
           toggleEscapementAt(worldPt.x, worldPt.y);
           return;
         }
+        if (!isInteractionAllowed()) return;
         cycleSelectedReflector();
       }),
       input.on('pause', togglePause),
@@ -1123,6 +1231,8 @@ export function initGame(canvas, options = {}) {
     stateListeners.clear();
     completionListeners.clear();
     secretUnlockListeners.clear();
+    relicCollectedListeners.clear();
+    hiddenEndingListeners.clear();
     collisionListeners.clear();
     audioListeners.clear();
     frameTickListeners.clear();
@@ -1180,6 +1290,22 @@ export function initGame(canvas, options = {}) {
     return () => secretUnlockListeners.delete(listener);
   }
 
+  function onRelicCollected(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    relicCollectedListeners.add(listener);
+    return () => relicCollectedListeners.delete(listener);
+  }
+
+  function onHiddenEndingUnlocked(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    hiddenEndingListeners.add(listener);
+    return () => hiddenEndingListeners.delete(listener);
+  }
+
   function onHazardCollision(listener) {
     if (typeof listener !== 'function') {
       return () => {};
@@ -1208,16 +1334,21 @@ export function initGame(canvas, options = {}) {
     secretLevelRegistry,
     progression,
     secretProgression,
+    secretRelics,
     isSecretChambersUnlocked: () => secretProgression.isUnlocked(),
     getSecretUnlockNotification: () =>
       lastSecretUnlockNotification ? { ...lastSecretUnlockNotification } : null,
     getAccessDeniedReason: () => accessDeniedReason,
     getActiveLevel,
+    getActiveRelic,
     getActiveEscapements,
     getUnlockNotice: () => unlockNotice,
     getSelectedReflector,
     getSelectedReflectorId: () => selectedReflectorId,
     getHazardCollision: () => evaluateCollisions(),
+    collectRelicAt,
+    collectRelicById,
+    getRelicProgress: () => secretRelics.getProgress(),
     selectReflectorAt,
     cycleSelectedReflector,
     rotateSelectedReflector,
@@ -1238,6 +1369,8 @@ export function initGame(canvas, options = {}) {
     onStateChange,
     onLevelComplete,
     onSecretUnlocked,
+    onRelicCollected,
+    onHiddenEndingUnlocked,
     onHazardCollision,
     onAudioEvent,
     onFrameTick,
@@ -2040,6 +2173,7 @@ export function bindAchievementsController({
     openAchievements,
     closeAchievements,
     renderAchievementsUi,
+    enqueueToast,
     destroy,
   };
 }
@@ -3050,6 +3184,341 @@ export function bindSecretChambersController({
   };
 }
 
+/**
+ * Connects Secret Chambers Relic Collection screen, discovery notifications,
+ * masked/revealed lore fragments, and the persistent Final Hidden Ending screen.
+ */
+export function bindSecretRelicsController({
+  game,
+  mainMenuOverlayEl = null,
+  secretMenuOverlayEl = null,
+  relicsOverlayEl = null,
+  openMainRelicsBtn = null,
+  openSecretRelicsBtn = null,
+  backFromRelicsBtn = null,
+  viewHiddenEndingBtn = null,
+  summaryEl = null,
+  listEl = null,
+  hiddenEndingOverlayEl = null,
+  hiddenEndingTitleEl = null,
+  hiddenEndingSubtitleEl = null,
+  hiddenEndingStoryEl = null,
+  hiddenEndingFragmentsEl = null,
+  closeHiddenEndingBtn = null,
+  hiddenEndingMainBtn = null,
+  enqueueToast = null,
+  toastEl = null,
+  toastBadgeEl = null,
+  toastTitleEl = null,
+  toastDescEl = null,
+  toastDurationMs = 2600,
+  setTimer = globalThis.setTimeout?.bind(globalThis),
+  clearTimer = globalThis.clearTimeout?.bind(globalThis),
+  onOpenMainMenu = null,
+  onOpenSecretMenu = null,
+  onStateSync = null,
+} = {}) {
+  const relicsManager = game?.secretRelics;
+  if (!game || !relicsManager) {
+    return {
+      openRelics: () => false,
+      closeRelics: () => {},
+      openHiddenEnding: () => false,
+      closeHiddenEnding: () => {},
+      syncRelicsUi: () => {},
+      destroy: () => {},
+    };
+  }
+
+  let destroyed = false;
+  let returnTarget = 'main';
+  let endingReturnTarget = 'relics';
+  let activeToastTimer = null;
+  const localToastQueue = [];
+  const toastKickerEl = toastEl?.querySelector?.('.achievement-toast-kicker') ?? null;
+
+  const escapeHtml = (str) =>
+    String(str ?? '')
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+
+  const showNextLocalToast = () => {
+    if (destroyed || !toastEl) {
+      return;
+    }
+    if (localToastQueue.length === 0) {
+      toastEl.hidden = true;
+      activeToastTimer = null;
+      return;
+    }
+    const next = localToastQueue.shift();
+    if (toastKickerEl) toastKickerEl.textContent = next.kicker ?? 'Relic Discovered';
+    if (toastBadgeEl) toastBadgeEl.textContent = next.badge ?? '✦';
+    if (toastTitleEl) toastTitleEl.textContent = next.title ?? '';
+    if (toastDescEl) toastDescEl.textContent = next.description ?? '';
+    toastEl.hidden = false;
+
+    if (typeof setTimer === 'function') {
+      activeToastTimer = setTimer(() => {
+        activeToastTimer = null;
+        showNextLocalToast();
+      }, toastDurationMs);
+    }
+  };
+
+  const pushToast = (toast) => {
+    if (destroyed || !toast) return;
+    if (typeof enqueueToast === 'function') {
+      enqueueToast(toast);
+      return;
+    }
+    if (!toastEl) return;
+    localToastQueue.push(toast);
+    if (activeToastTimer === null && toastEl.hidden) {
+      showNextLocalToast();
+    }
+  };
+
+  const syncHiddenEndingUi = () => {
+    const lore = relicsManager.getHiddenEndingLore();
+    if (!lore || !lore.unlocked) {
+      if (hiddenEndingStoryEl) hiddenEndingStoryEl.textContent = '';
+      if (hiddenEndingFragmentsEl) hiddenEndingFragmentsEl.innerHTML = '';
+      return;
+    }
+    if (hiddenEndingTitleEl) {
+      hiddenEndingTitleEl.textContent = lore.title;
+    }
+    if (hiddenEndingSubtitleEl) {
+      hiddenEndingSubtitleEl.textContent = lore.subtitle;
+    }
+    if (hiddenEndingStoryEl) {
+      hiddenEndingStoryEl.textContent = lore.story;
+    }
+    if (hiddenEndingFragmentsEl) {
+      hiddenEndingFragmentsEl.innerHTML = lore.fragments
+        .map(
+          (frag) => `
+            <div class="hidden-ending-fragment-item" role="listitem">
+              <strong>Chamber ${frag.chamberId} · ${escapeHtml(frag.name)}:</strong>
+              <span>${escapeHtml(frag.lore)}</span>
+            </div>
+          `
+        )
+        .join('');
+    }
+  };
+
+  const syncRelicsUi = () => {
+    const snapshot = relicsManager.getSnapshot();
+    const progressLabel = `${snapshot.collectedCount}/${snapshot.totalCount}`;
+
+    if (openMainRelicsBtn) {
+      openMainRelicsBtn.textContent = `Relic Collection (${progressLabel})`;
+    }
+    if (openSecretRelicsBtn) {
+      openSecretRelicsBtn.textContent = `Relics (${progressLabel})`;
+    }
+    if (summaryEl) {
+      summaryEl.textContent = `${snapshot.collectedCount} / ${snapshot.totalCount} Relics Discovered`;
+    }
+    if (viewHiddenEndingBtn) {
+      const endingUnlocked = Boolean(snapshot.hiddenEndingUnlocked);
+      viewHiddenEndingBtn.disabled = !endingUnlocked;
+      viewHiddenEndingBtn.setAttribute?.('aria-disabled', String(!endingUnlocked));
+      viewHiddenEndingBtn.textContent = endingUnlocked
+        ? 'Read Final Chronicle'
+        : 'Final Chronicle (Locked)';
+    }
+    if (listEl) {
+      listEl.innerHTML = snapshot.relics
+        .map((item) => {
+          const glyph = item.collected ? escapeHtml(item.symbol ?? '✦') : '✦';
+          const displayName = item.collected
+            ? escapeHtml(item.name)
+            : `Sealed Relic · Chamber ${item.chamberId}`;
+          const stateLabel = item.collected ? 'Collected' : 'Hidden';
+          const loreText = item.collected
+            ? escapeHtml(item.lore)
+            : `Lore fragment remains hidden until discovered within ${escapeHtml(item.chamberName)}.`;
+          return `
+            <article class="relic-card ${item.collected ? 'is-collected' : 'is-locked'}" role="listitem" data-relic-id="${escapeHtml(item.id)}" data-chamber-id="${item.chamberId}">
+              <div class="relic-glyph" aria-hidden="true">${glyph}</div>
+              <div class="relic-meta">
+                <div class="relic-header-row">
+                  <strong class="relic-name">${displayName}</strong>
+                  <span class="relic-chamber-tag">Chamber ${item.chamberId}: ${escapeHtml(item.chamberName)}</span>
+                </div>
+                <span class="relic-state">${stateLabel}</span>
+                <p class="relic-lore">${loreText}</p>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+    syncHiddenEndingUi();
+  };
+
+  const openRelics = ({ source = 'main' } = {}) => {
+    returnTarget = source === 'secret' ? 'secret' : 'main';
+    syncRelicsUi();
+    if (mainMenuOverlayEl) mainMenuOverlayEl.hidden = true;
+    if (secretMenuOverlayEl) secretMenuOverlayEl.hidden = true;
+    if (hiddenEndingOverlayEl) hiddenEndingOverlayEl.hidden = true;
+    if (relicsOverlayEl) relicsOverlayEl.hidden = false;
+    backFromRelicsBtn?.focus?.();
+    onStateSync?.();
+    return true;
+  };
+
+  const closeRelics = ({ returnToCaller = false } = {}) => {
+    if (relicsOverlayEl) {
+      relicsOverlayEl.hidden = true;
+    }
+    if (returnToCaller) {
+      if (returnTarget === 'secret') {
+        if (typeof onOpenSecretMenu === 'function') {
+          onOpenSecretMenu();
+        } else if (secretMenuOverlayEl) {
+          secretMenuOverlayEl.hidden = false;
+        }
+      } else if (typeof onOpenMainMenu === 'function') {
+        onOpenMainMenu();
+      } else if (mainMenuOverlayEl) {
+        mainMenuOverlayEl.hidden = false;
+      }
+    }
+    onStateSync?.();
+  };
+
+  const openHiddenEnding = ({ source = 'relics' } = {}) => {
+    if (!relicsManager.isHiddenEndingUnlocked()) {
+      return false;
+    }
+    endingReturnTarget = source === 'gameplay' ? 'gameplay' : 'relics';
+    syncHiddenEndingUi();
+    if (relicsOverlayEl) relicsOverlayEl.hidden = true;
+    if (mainMenuOverlayEl) mainMenuOverlayEl.hidden = true;
+    if (secretMenuOverlayEl) secretMenuOverlayEl.hidden = true;
+    if (hiddenEndingOverlayEl) hiddenEndingOverlayEl.hidden = false;
+    closeHiddenEndingBtn?.focus?.();
+    onStateSync?.();
+    return true;
+  };
+
+  const closeHiddenEnding = ({ returnToCaller = false } = {}) => {
+    if (hiddenEndingOverlayEl) {
+      hiddenEndingOverlayEl.hidden = true;
+    }
+    if (returnToCaller && endingReturnTarget === 'relics' && relicsOverlayEl) {
+      syncRelicsUi();
+      relicsOverlayEl.hidden = false;
+      viewHiddenEndingBtn?.focus?.();
+    }
+    onStateSync?.();
+  };
+
+  const onOpenMainClick = () => openRelics({ source: 'main' });
+  const onOpenSecretClick = () => openRelics({ source: 'secret' });
+  const onBackRelicsClick = () => closeRelics({ returnToCaller: true });
+  const onViewEndingClick = () => openHiddenEnding({ source: 'relics' });
+  const onCloseEndingClick = () => closeHiddenEnding({ returnToCaller: true });
+  const onEndingMainClick = () => {
+    closeHiddenEnding({ returnToCaller: false });
+    closeRelics({ returnToCaller: false });
+    if (typeof onOpenMainMenu === 'function') {
+      onOpenMainMenu();
+    } else if (mainMenuOverlayEl) {
+      mainMenuOverlayEl.hidden = false;
+    }
+    onStateSync?.();
+  };
+  const onRelicsBackdropClick = (event) => {
+    if (event?.target === relicsOverlayEl) {
+      closeRelics({ returnToCaller: true });
+    }
+  };
+  const onEndingBackdropClick = (event) => {
+    if (event?.target === hiddenEndingOverlayEl) {
+      closeHiddenEnding({ returnToCaller: true });
+    }
+  };
+
+  openMainRelicsBtn?.addEventListener?.('click', onOpenMainClick);
+  openSecretRelicsBtn?.addEventListener?.('click', onOpenSecretClick);
+  backFromRelicsBtn?.addEventListener?.('click', onBackRelicsClick);
+  viewHiddenEndingBtn?.addEventListener?.('click', onViewEndingClick);
+  closeHiddenEndingBtn?.addEventListener?.('click', onCloseEndingClick);
+  hiddenEndingMainBtn?.addEventListener?.('click', onEndingMainClick);
+  relicsOverlayEl?.addEventListener?.('click', onRelicsBackdropClick);
+  hiddenEndingOverlayEl?.addEventListener?.('click', onEndingBackdropClick);
+
+  const unsubRelicChange = relicsManager.onChange(() => syncRelicsUi());
+  const unsubRelicCollect =
+    typeof game.onRelicCollected === 'function'
+      ? game.onRelicCollected((payload) => {
+          syncRelicsUi();
+          if (payload?.relic) {
+            pushToast({
+              id: `relic_${payload.relic.id}`,
+              kicker: 'Secret Relic Discovered',
+              badge: payload.relic.symbol ?? '✦',
+              title: `RELIC DISCOVERED: ${payload.relic.name}`,
+              description: `${payload.progress.collectedCount}/${TOTAL_SECRET_RELICS} Relics · ${payload.relic.lore}`,
+            });
+          }
+        })
+      : () => {};
+  const unsubHiddenEnding =
+    typeof game.onHiddenEndingUnlocked === 'function'
+      ? game.onHiddenEndingUnlocked((payload) => {
+          pushToast({
+            id: 'hidden_ending_unlocked',
+            kicker: 'All 5 Relics Restored',
+            badge: '☄',
+            title: payload?.hiddenEndingLore?.title ?? 'THE CHRONICLE OF THE ASTRAL PENDULUM',
+            description: 'Final Hidden Ending unlocked in the Secret Chambers Archive.',
+          });
+          openHiddenEnding({ source: 'gameplay' });
+        })
+      : () => {};
+
+  syncRelicsUi();
+
+  const destroy = () => {
+    destroyed = true;
+    if (activeToastTimer !== null && typeof clearTimer === 'function') {
+      clearTimer(activeToastTimer);
+    }
+    activeToastTimer = null;
+    localToastQueue.length = 0;
+    openMainRelicsBtn?.removeEventListener?.('click', onOpenMainClick);
+    openSecretRelicsBtn?.removeEventListener?.('click', onOpenSecretClick);
+    backFromRelicsBtn?.removeEventListener?.('click', onBackRelicsClick);
+    viewHiddenEndingBtn?.removeEventListener?.('click', onViewEndingClick);
+    closeHiddenEndingBtn?.removeEventListener?.('click', onCloseEndingClick);
+    hiddenEndingMainBtn?.removeEventListener?.('click', onEndingMainClick);
+    relicsOverlayEl?.removeEventListener?.('click', onRelicsBackdropClick);
+    hiddenEndingOverlayEl?.removeEventListener?.('click', onEndingBackdropClick);
+    unsubRelicChange();
+    unsubRelicCollect();
+    unsubHiddenEnding();
+    closeHiddenEnding({ returnToCaller: false });
+    closeRelics({ returnToCaller: false });
+  };
+
+  return {
+    openRelics,
+    closeRelics,
+    openHiddenEnding,
+    closeHiddenEnding,
+    syncRelicsUi,
+    destroy,
+  };
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -3069,6 +3538,8 @@ function bootstrapBrowserGame() {
   const howToPlayPanelEl = document.getElementById('how-to-play-panel');
   const mainMenuOverlayEl = document.getElementById('main-menu-overlay');
   const secretMenuOverlayEl = document.getElementById('secret-menu-overlay');
+  const relicsOverlayEl = document.getElementById('relics-overlay');
+  const hiddenEndingOverlayEl = document.getElementById('hidden-ending-overlay');
   const achievementsOverlayEl = document.getElementById('achievements-overlay');
   const settingsOverlayEl = document.getElementById('settings-overlay');
   const telemetryPanelEl = document.getElementById('telemetry-panel');
@@ -3105,6 +3576,8 @@ function bootstrapBrowserGame() {
     (startingPageOverlayEl ? startingPageOverlayEl.hidden : true) &&
     (mainMenuOverlayEl ? mainMenuOverlayEl.hidden : true) &&
     (secretMenuOverlayEl ? secretMenuOverlayEl.hidden : true) &&
+    (relicsOverlayEl ? relicsOverlayEl.hidden : true) &&
+    (hiddenEndingOverlayEl ? hiddenEndingOverlayEl.hidden : true) &&
     (achievementsOverlayEl ? achievementsOverlayEl.hidden : true) &&
     (settingsOverlayEl ? settingsOverlayEl.hidden : true) &&
     (resetDialogEl ? resetDialogEl.hidden : true) &&
@@ -3164,6 +3637,18 @@ function bootstrapBrowserGame() {
   const closeTelemetryBtn = document.getElementById('btn-close-telemetry');
   const openAchievementsBtn = document.getElementById('btn-open-achievements');
   const backFromAchievementsBtn = document.getElementById('btn-achievements-back');
+  const openMainRelicsBtn = document.getElementById('btn-open-relics');
+  const openSecretRelicsBtn = document.getElementById('btn-secret-relics');
+  const backFromRelicsBtn = document.getElementById('btn-relics-back');
+  const viewHiddenEndingBtn = document.getElementById('btn-view-hidden-ending');
+  const relicsSummaryEl = document.getElementById('relics-progress-summary');
+  const relicsListEl = document.getElementById('relics-list');
+  const hiddenEndingTitleEl = document.getElementById('hidden-ending-title');
+  const hiddenEndingSubtitleEl = document.getElementById('hidden-ending-subtitle');
+  const hiddenEndingStoryEl = document.getElementById('hidden-ending-story');
+  const hiddenEndingFragmentsEl = document.getElementById('hidden-ending-fragments');
+  const closeHiddenEndingBtn = document.getElementById('btn-hidden-ending-close');
+  const hiddenEndingMainBtn = document.getElementById('btn-hidden-ending-main');
   const achievementsListEl = document.getElementById('achievements-list');
   const achievementsSummaryEl = document.getElementById('achievements-summary');
   const achievementToastEl = document.getElementById('achievement-toast');
@@ -3209,8 +3694,13 @@ function bootstrapBrowserGame() {
       (startingPageOverlayEl ? !startingPageOverlayEl.hidden : false) ||
       (mainMenuOverlayEl ? !mainMenuOverlayEl.hidden : false) ||
       (secretMenuOverlayEl ? !secretMenuOverlayEl.hidden : false) ||
+      (relicsOverlayEl ? !relicsOverlayEl.hidden : false) ||
+      (hiddenEndingOverlayEl ? !hiddenEndingOverlayEl.hidden : false) ||
       (achievementsOverlayEl ? !achievementsOverlayEl.hidden : false),
-    isSecretMenuActive: () => (secretMenuOverlayEl ? !secretMenuOverlayEl.hidden : false),
+    isSecretMenuActive: () =>
+      (secretMenuOverlayEl ? !secretMenuOverlayEl.hidden : false) ||
+      (relicsOverlayEl ? !relicsOverlayEl.hidden : false) ||
+      (hiddenEndingOverlayEl ? !hiddenEndingOverlayEl.hidden : false),
     muteButtons: [audioMuteBtn, startAudioMuteBtn, settingsMuteBtn],
     musicVolumeEl,
     sfxVolumeEl,
@@ -3256,6 +3746,29 @@ function bootstrapBrowserGame() {
     returnToMainBtn: returnToMainAdventureBtn,
     isBlocked: () => transitionController.isTransitioning(),
     onOpenMainMenu: () => openMainMenu(),
+    onStateSync: () => audioController.syncAudioMode(),
+  });
+  const secretRelicsController = bindSecretRelicsController({
+    game,
+    mainMenuOverlayEl,
+    secretMenuOverlayEl,
+    relicsOverlayEl,
+    openMainRelicsBtn,
+    openSecretRelicsBtn,
+    backFromRelicsBtn,
+    viewHiddenEndingBtn,
+    summaryEl: relicsSummaryEl,
+    listEl: relicsListEl,
+    hiddenEndingOverlayEl,
+    hiddenEndingTitleEl,
+    hiddenEndingSubtitleEl,
+    hiddenEndingStoryEl,
+    hiddenEndingFragmentsEl,
+    closeHiddenEndingBtn,
+    hiddenEndingMainBtn,
+    enqueueToast: achievementsController.enqueueToast,
+    onOpenMainMenu: () => openMainMenu(),
+    onOpenSecretMenu: () => secretChambersController.openSecretMenu(),
     onStateSync: () => audioController.syncAudioMode(),
   });
   const timeChallengeController = bindTimeChallengeController({
@@ -3353,6 +3866,8 @@ function bootstrapBrowserGame() {
     },
     onResetComplete: ({ scope }) => {
       timeChallengeController.closeTimeoutOverlay();
+      secretRelicsController.closeHiddenEnding({ returnToCaller: false });
+      secretRelicsController.closeRelics({ returnToCaller: false });
       secretChambersController.closeSecretMenu({ returnToMain: false });
       achievementsController.closeAchievements({ returnToMenu: false });
       floatingPanels.closeSettings();
@@ -3398,6 +3913,8 @@ function bootstrapBrowserGame() {
     closeResetDialog();
     floatingPanels.closeSettings();
     floatingPanels.setTelemetryOpen(false);
+    secretRelicsController.closeHiddenEnding({ returnToCaller: false });
+    secretRelicsController.closeRelics({ returnToCaller: false });
     achievementsController.closeAchievements({ returnToMenu: false });
     if (normalizeAdventure(game.state?.adventure) === ADVENTURES.SECRET) {
       secretChambersController.openSecretMenu();
@@ -3451,6 +3968,16 @@ function bootstrapBrowserGame() {
       if (howToPlayPanelEl && !howToPlayPanelEl.hidden) {
         hideHowToPlay();
       }
+      return;
+    }
+    if (event.key === 'Escape' && hiddenEndingOverlayEl && !hiddenEndingOverlayEl.hidden) {
+      event.stopPropagation?.();
+      secretRelicsController.closeHiddenEnding({ returnToCaller: true });
+      return;
+    }
+    if (event.key === 'Escape' && relicsOverlayEl && !relicsOverlayEl.hidden) {
+      event.stopPropagation?.();
+      secretRelicsController.closeRelics({ returnToCaller: true });
       return;
     }
     if (event.key === 'Escape' && achievementsOverlayEl && !achievementsOverlayEl.hidden) {
@@ -3549,6 +4076,7 @@ function bootstrapBrowserGame() {
     timeChallengeController.destroy();
     resetLevelConfirmController.destroy();
     resetGameConfirmController.destroy();
+    secretRelicsController.destroy();
     secretChambersController.destroy();
     audioController.destroy();
     achievementsController.destroy();
@@ -3569,6 +4097,7 @@ function bootstrapBrowserGame() {
   window.__HOROLOGY_GAME__ = game;
   window.__HOROLOGY_AUDIO__ = audio;
   window.__HOROLOGY_ACHIEVEMENTS__ = achievements;
+  window.__HOROLOGY_RELICS__ = game.secretRelics;
 }
 
 if (typeof document !== 'undefined') {

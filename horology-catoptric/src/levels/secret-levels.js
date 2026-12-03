@@ -6,6 +6,7 @@ import { createEscapementMechanism } from '../mechanisms/escapement.js';
 import { createMasterMechanism } from '../mechanisms/master-mechanism.js';
 import { createReceiver } from '../receivers.js';
 import { DEFAULT_ROTATION_STEP, createReflector } from '../reflectors.js';
+import { getSecretChamberRelicConfig } from '../secret-relics.js';
 import { ADVENTURES } from '../state.js';
 import { createTimerConfig, getLevelTimeLimitSeconds } from '../timer.js';
 
@@ -87,6 +88,7 @@ function createBaseChamberLayout(spec) {
     timer,
     canvas: { width, height },
     chamber: { cx, cy, outerRadius, innerRadius },
+    relic: getSecretChamberRelicConfig(spec.id),
   };
 }
 
