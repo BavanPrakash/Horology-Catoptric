@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState, initGame } from '../game.js';
+import { ADVENTURES, isValidAdventure, normalizeAdventure } from '../src/state.js';
 import { computeGearAngle, createDecorativeGears } from '../src/gears.js';
 import { createScene, renderEnvironment } from '../src/renderer.js';
 
@@ -58,10 +59,11 @@ function createMockCanvas({ width = 0, height = 0, hasContext = true } = {}) {
 }
 
 describe('createInitialState', () => {
-  it('returns the required Phase 1 initial game state', () => {
+  it('returns the required initial game state defaulting to Main Adventure', () => {
     const state = createInitialState();
 
     assert.deepStrictEqual(state, {
+      adventure: 'main',
       currentLevel: 1,
       status: 'playing',
       actions: 0,
@@ -70,6 +72,54 @@ describe('createInitialState', () => {
       hazards: [],
       receivers: [],
     });
+    assert.strictEqual(isValidAdventure(state.adventure), true);
+  });
+
+  it('supports independent Main and Secret adventure states without cross-contamination', () => {
+    const mainState = createInitialState();
+    const secretState = createInitialState({ adventure: ADVENTURES.SECRET });
+
+    assert.strictEqual(mainState.adventure, 'main');
+    assert.strictEqual(secretState.adventure, 'secret');
+    assert.strictEqual(isValidAdventure(secretState.adventure), true);
+    assert.notStrictEqual(mainState, secretState);
+    assert.notStrictEqual(mainState.reflectors, secretState.reflectors);
+    assert.notStrictEqual(mainState.hazards, secretState.hazards);
+    assert.notStrictEqual(mainState.receivers, secretState.receivers);
+
+    // Preserves all standard initial properties for Secret state as well
+    assert.deepStrictEqual(secretState, {
+      adventure: 'secret',
+      currentLevel: 1,
+      status: 'playing',
+      actions: 0,
+      gravityDirection: 0,
+      reflectors: [],
+      hazards: [],
+      receivers: [],
+    });
+
+    // Mutating Secret state does not overwrite or alter Main state
+    secretState.currentLevel = 4;
+    secretState.actions = 12;
+    secretState.reflectors.push({ id: 'secret-mirror-1' });
+
+    assert.strictEqual(mainState.adventure, 'main');
+    assert.strictEqual(mainState.currentLevel, 1);
+    assert.strictEqual(mainState.actions, 0);
+    assert.deepStrictEqual(mainState.reflectors, []);
+  });
+
+  it('normalizes invalid or missing adventure identifiers safely to Main Adventure', () => {
+    assert.strictEqual(normalizeAdventure(undefined), 'main');
+    assert.strictEqual(normalizeAdventure(null), 'main');
+    assert.strictEqual(normalizeAdventure('unknown'), 'main');
+    assert.strictEqual(normalizeAdventure(123), 'main');
+    assert.strictEqual(normalizeAdventure('secret'), 'secret');
+    assert.strictEqual(isValidAdventure('unknown'), false);
+
+    const fallbackState = createInitialState({ adventure: 'invalid-mode' });
+    assert.strictEqual(fallbackState.adventure, 'main');
   });
 
   it('returns fresh state and array instances on every call', () => {
