@@ -2995,7 +2995,11 @@ export function bindSecretChambersController({
     closeSecretMenu({ returnToMain: false });
     const mainHighest = game.progression?.getHighestUnlockedLevel?.() ?? 1;
     game.loadLevel(mainHighest, ADVENTURES.MAIN);
-    onOpenMainMenu?.();
+    if (typeof onOpenMainMenu === 'function') {
+      onOpenMainMenu();
+    } else if (mainMenuOverlayEl) {
+      mainMenuOverlayEl.hidden = false;
+    }
     onStateSync?.();
   };
   const onSecretBackdropClick = (event) => {

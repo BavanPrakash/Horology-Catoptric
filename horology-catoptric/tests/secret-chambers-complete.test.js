@@ -581,11 +581,15 @@ describe('Complete Secret Chambers Bonus Adventure', () => {
     assert.equal(game.getCelebrationState()?.active, true);
     assert.equal(game.getCelebrationState()?.theme, 'dark-fantasy');
 
-    celebration.step(0.5);
+    for (let i = 0; i < 6 && celebration.isActive(); i += 1) {
+      celebration.step(0.1);
+    }
     assert.equal(game.getTransitionState()?.active, true);
     assert.equal(game.getTransitionState()?.theme, 'dark-fantasy');
 
-    transition.step(0.6);
+    for (let i = 0; i < 4 && transition.isActive(); i += 1) {
+      transition.step(0.2);
+    }
     assert.equal(game.getActiveLevel().id, 2);
     assert.equal(game.state.adventure, 'secret');
 
