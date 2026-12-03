@@ -1,3 +1,5 @@
+import { ADVENTURES, normalizeAdventure } from './state.js';
+
 export const LEVEL_TIME_LIMITS_SECONDS = Object.freeze({
   1: 120,
   2: 180,
@@ -6,17 +8,70 @@ export const LEVEL_TIME_LIMITS_SECONDS = Object.freeze({
   5: 360,
 });
 
+export const SECRET_CHAMBER_TIME_LIMITS_SECONDS = Object.freeze({
+  1: 150,
+  2: 180,
+  3: 210,
+  4: 240,
+  5: 270,
+});
+
 export const TIMER_LOW_THRESHOLD_SECONDS = 30;
 export const TIMER_CRITICAL_THRESHOLD_SECONDS = 10;
 
 /**
- * Returns the confirmed countdown duration in seconds for levels 1–5.
+ * Returns the frozen countdown map for the given adventure ('main' | 'secret').
+ *
+ * @param {'main' | 'secret'} [adventure='main']
+ * @returns {Readonly<Record<number, number>>}
+ */
+export function getAdventureTimeLimits(adventure = ADVENTURES.MAIN) {
+  return normalizeAdventure(adventure) === ADVENTURES.SECRET
+    ? SECRET_CHAMBER_TIME_LIMITS_SECONDS
+    : LEVEL_TIME_LIMITS_SECONDS;
+}
+
+/**
+ * Returns the countdown duration in seconds for a level/chamber within the given adventure.
+ * Defaults to Main Adventure so existing callers preserve Levels 1–5 limits.
  *
  * @param {number} levelId
+ * @param {'main' | 'secret'} [adventure='main']
  * @returns {number}
  */
-export function getLevelTimeLimitSeconds(levelId) {
-  return LEVEL_TIME_LIMITS_SECONDS[levelId] ?? LEVEL_TIME_LIMITS_SECONDS[1];
+export function getLevelTimeLimitSeconds(levelId, adventure = ADVENTURES.MAIN) {
+  const limits = getAdventureTimeLimits(adventure);
+  return limits[levelId] ?? limits[1];
+}
+
+/**
+ * Creates a fresh timer configuration object identifying both adventure and chamber.
+ *
+ * @param {{
+ *   adventure?: 'main' | 'secret',
+ *   chamberId?: number,
+ *   timeLimitSeconds?: number,
+ * }} [options]
+ */
+export function createTimerConfig({
+  adventure = ADVENTURES.MAIN,
+  chamberId = 1,
+  timeLimitSeconds,
+} = {}) {
+  const normalizedAdventure = normalizeAdventure(adventure);
+  const resolvedLimit =
+    Number.isFinite(timeLimitSeconds) && timeLimitSeconds > 0
+      ? Math.floor(timeLimitSeconds)
+      : getLevelTimeLimitSeconds(chamberId, normalizedAdventure);
+
+  return {
+    adventure: normalizedAdventure,
+    chamberId,
+    timeLimitSeconds: resolvedLimit,
+    formatted: formatCountdown(resolvedLimit),
+    lowThresholdSeconds: TIMER_LOW_THRESHOLD_SECONDS,
+    criticalThresholdSeconds: TIMER_CRITICAL_THRESHOLD_SECONDS,
+  };
 }
 
 /**
