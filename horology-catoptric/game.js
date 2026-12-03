@@ -23,6 +23,10 @@ import {
 import { createInputManager } from './src/input.js';
 import { createLevelManager } from './src/levels/index.js';
 import {
+  createSecretLevelRegistry,
+  isValidSecretChamberId,
+} from './src/levels/secret-levels.js';
+import {
   findEscapementAtPoint,
   resetEscapements,
   toggleEscapement,
@@ -32,6 +36,10 @@ import {
   resetMasterMechanism,
 } from './src/mechanisms/master-mechanism.js';
 import { TOTAL_LEVELS, createProgressionManager } from './src/progression.js';
+import {
+  TOTAL_SECRET_CHAMBERS,
+  createSecretProgressionManager,
+} from './src/secret-progression.js';
 import { findReflectorAtPoint, rotateReflector } from './src/reflectors.js';
 import {
   canvasToWorldCoords,
@@ -39,9 +47,94 @@ import {
   createScene,
   renderEnvironment,
 } from './src/renderer.js';
-import { createInitialState } from './src/state.js';
+import {
+  ADVENTURES,
+  createInitialState,
+  isValidAdventure,
+  normalizeAdventure,
+} from './src/state.js';
 
 export { createInitialState };
+
+export const SECRET_UNLOCK_NOTIFICATION_TITLE = 'SECRET CHAMBERS UNLOCKED';
+
+/**
+ * Resolves and validates URL/launch adventure & level parameters so locked
+ * Secret Chambers or invalid adventure identifiers can never bypass locks.
+ *
+ * @param {string | URLSearchParams} search
+ * @param {{
+ *   progression?: { isLevelUnlocked?: (id: number) => boolean, isGameCompleted?: () => boolean },
+ *   secretProgression?: { isUnlocked?: () => boolean, isChamberUnlocked?: (id: number) => boolean },
+ * }} [managers]
+ */
+export function resolveLaunchRequest(search = '', managers = {}) {
+  const params =
+    search instanceof URLSearchParams ? search : new URLSearchParams(String(search || ''));
+  const rawAdventure = params.get('adventure') ?? params.get('mode');
+  const hasSecretParam =
+    params.has('chamber') ||
+    params.has('secret') ||
+    (typeof rawAdventure === 'string' && rawAdventure.toLowerCase() === ADVENTURES.SECRET);
+
+  if (rawAdventure !== null && rawAdventure !== '') {
+    const normalizedLower = rawAdventure.toLowerCase();
+    if (!isValidAdventure(normalizedLower)) {
+      return {
+        adventure: ADVENTURES.MAIN,
+        levelId: 1,
+        hasExplicitLevelParam: false,
+        accessDenied: true,
+        reason: 'invalid-adventure',
+        openMenuFallback: true,
+      };
+    }
+  }
+
+  if (hasSecretParam) {
+    const isSecretUnlocked = Boolean(
+      managers.secretProgression?.isUnlocked?.() || managers.progression?.isGameCompleted?.()
+    );
+    if (!isSecretUnlocked) {
+      return {
+        adventure: ADVENTURES.MAIN,
+        levelId: 1,
+        hasExplicitLevelParam: false,
+        accessDenied: true,
+        reason: 'secret-locked',
+        openMenuFallback: true,
+      };
+    }
+
+    const rawChamber = params.get('chamber') ?? params.get('level');
+    const parsedChamber = Number(rawChamber);
+    const requestedChamber =
+      isValidSecretChamberId(parsedChamber) &&
+      (managers.secretProgression?.isChamberUnlocked?.(parsedChamber) ?? parsedChamber === 1)
+        ? parsedChamber
+        : 1;
+
+    return {
+      adventure: ADVENTURES.SECRET,
+      levelId: requestedChamber,
+      hasExplicitLevelParam: true,
+      accessDenied: false,
+      reason: null,
+      openMenuFallback: false,
+    };
+  }
+
+  const parsedLevel = Number(params.get('level'));
+  const requestedLevel = Number.isInteger(parsedLevel) && parsedLevel >= 1 ? parsedLevel : 1;
+  return {
+    adventure: ADVENTURES.MAIN,
+    levelId: requestedLevel,
+    hasExplicitLevelParam: params.has('level'),
+    accessDenied: false,
+    reason: null,
+    openMenuFallback: false,
+  };
+}
 
 /**
  * Initializes the HTML5 Canvas, loads the requested level (default 1),
@@ -69,23 +162,65 @@ export function initGame(canvas, options = {}) {
 
   const state = createInitialState();
   const levelManager = options.levelManager ?? createLevelManager();
+  const secretLevelRegistry = options.secretLevelRegistry ?? createSecretLevelRegistry();
   const progression =
     options.progression ?? createProgressionManager({ storage: options.storage });
+  const secretProgression =
+    options.secretProgression ?? createSecretProgressionManager({ storage: options.storage });
 
-  const requestedLevelId = options.levelId ?? 1;
-  const isSupportedRequest = levelManager.getSupportedLevelIds().includes(requestedLevelId);
-  let unlockNotice = '';
-  let initialLevelId = 1;
-  if (isSupportedRequest && progression.isLevelUnlocked(requestedLevelId)) {
-    initialLevelId = requestedLevelId;
-  } else if (requestedLevelId !== 1) {
-    unlockNotice = isSupportedRequest
-      ? 'Complete the previous level to unlock this level.'
-      : `Requested level ${requestedLevelId} does not exist.`;
+  // Sync legacy/pre-completed Main Adventure saves silently without emitting a toast.
+  if (progression.isGameCompleted?.() && !secretProgression.isUnlocked()) {
+    secretProgression.unlockBonusAdventure();
   }
 
-  levelManager.loadLevel(initialLevelId);
-  state.currentLevel = initialLevelId;
+  const requestedAdventureRaw = options.adventure;
+  const requestedLevelId = options.levelId ?? 1;
+  let unlockNotice = '';
+  let accessDeniedReason = null;
+  let activeSecretLevel = null;
+  let initialAdventure = ADVENTURES.MAIN;
+  let initialLevelId = 1;
+
+  if (requestedAdventureRaw !== undefined && !isValidAdventure(requestedAdventureRaw)) {
+    accessDeniedReason = 'invalid-adventure';
+    unlockNotice = 'Invalid adventure identifier. Returning to Main Adventure.';
+  } else if (requestedAdventureRaw === ADVENTURES.SECRET) {
+    if (!secretProgression.isUnlocked()) {
+      accessDeniedReason = 'secret-locked';
+      unlockNotice = 'Complete all 5 Main Adventure levels to unlock Secret Chambers.';
+    } else {
+      initialAdventure = ADVENTURES.SECRET;
+      if (
+        isValidSecretChamberId(requestedLevelId) &&
+        secretProgression.isChamberUnlocked(requestedLevelId)
+      ) {
+        initialLevelId = requestedLevelId;
+      } else if (requestedLevelId !== 1) {
+        unlockNotice = isValidSecretChamberId(requestedLevelId)
+          ? 'Complete the previous Secret Chamber to unlock this chamber.'
+          : `Requested Secret Chamber ${requestedLevelId} does not exist.`;
+      }
+    }
+  } else {
+    const isSupportedRequest = levelManager.getSupportedLevelIds().includes(requestedLevelId);
+    if (isSupportedRequest && progression.isLevelUnlocked(requestedLevelId)) {
+      initialLevelId = requestedLevelId;
+    } else if (requestedLevelId !== 1) {
+      unlockNotice = isSupportedRequest
+        ? 'Complete the previous level to unlock this level.'
+        : `Requested level ${requestedLevelId} does not exist.`;
+    }
+  }
+
+  if (initialAdventure === ADVENTURES.SECRET) {
+    activeSecretLevel = secretLevelRegistry.getChamberConfig(initialLevelId);
+    state.adventure = ADVENTURES.SECRET;
+    state.currentLevel = initialLevelId;
+  } else {
+    levelManager.loadLevel(initialLevelId);
+    state.adventure = ADVENTURES.MAIN;
+    state.currentLevel = initialLevelId;
+  }
 
   const scene = createScene(canvas.width, canvas.height);
   const enableInput = options.enableInput ?? true;
@@ -114,21 +249,31 @@ export function initGame(canvas, options = {}) {
   let selectedReflectorId = null;
   let lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
   let lastObservedReflectionCount = null;
-  let timeLimitSeconds = getLevelTimeLimitSeconds(initialLevelId);
+  let secretUnlockNotificationCount = 0;
+  let lastSecretUnlockNotification = null;
+  let timeLimitSeconds = getLevelTimeLimitSeconds(initialLevelId, initialAdventure);
   let timeRemainingSeconds = timeLimitSeconds;
   let hasTimedOut = false;
   let lastDisplayedTimerSecond = Math.ceil(timeRemainingSeconds);
   let lastWarningLevel = getTimerWarningLevel(timeRemainingSeconds);
   const stateListeners = new Set();
   const completionListeners = new Set();
+  const secretUnlockListeners = new Set();
   const collisionListeners = new Set();
   const audioListeners = new Set();
   const frameTickListeners = new Set();
   const timeoutListeners = new Set();
 
+  function getActiveLevel() {
+    return state.adventure === ADVENTURES.SECRET
+      ? activeSecretLevel
+      : levelManager.getActiveLevel();
+  }
+
   function getTimerState() {
     const remaining = Math.max(0, timeRemainingSeconds);
     return {
+      adventure: state.adventure,
       timeLimitSeconds,
       remainingSeconds: remaining,
       formatted: formatCountdown(remaining),
@@ -137,8 +282,8 @@ export function initGame(canvas, options = {}) {
     };
   }
 
-  function syncLevelTimerFor(levelId, preserveTimer = false) {
-    const limit = getLevelTimeLimitSeconds(levelId);
+  function syncLevelTimerFor(levelId, preserveTimer = false, adventure = state.adventure) {
+    const limit = getLevelTimeLimitSeconds(levelId, adventure);
     timeLimitSeconds = limit;
     if (!preserveTimer || !Number.isFinite(timeRemainingSeconds)) {
       timeRemainingSeconds = limit;
@@ -164,28 +309,28 @@ export function initGame(canvas, options = {}) {
     if (state.reflectors?.length) {
       return state.reflectors;
     }
-    return levelManager.getActiveLevel()?.reflectors ?? [];
+    return getActiveLevel()?.reflectors ?? [];
   }
 
   function getActiveReceivers() {
     if (state.receivers?.length) {
       return state.receivers;
     }
-    return levelManager.getActiveLevel()?.receivers ?? [];
+    return getActiveLevel()?.receivers ?? [];
   }
 
   function getActiveHazards() {
     if (state.hazards?.length) {
       return state.hazards;
     }
-    return levelManager.getActiveLevel()?.hazards ?? [];
+    return getActiveLevel()?.hazards ?? [];
   }
 
   function getActiveEscapements() {
     if (state.escapements?.length) {
       return state.escapements;
     }
-    return levelManager.getActiveLevel()?.escapements ?? [];
+    return getActiveLevel()?.escapements ?? [];
   }
 
   function getSelectedReflector() {
@@ -202,18 +347,34 @@ export function initGame(canvas, options = {}) {
   function notifyStateChange() {
     const gravity = getGravityState(state);
     for (const listener of [...stateListeners]) {
-      listener(state, gravity, levelManager.getActiveLevel());
+      listener(state, gravity, getActiveLevel());
     }
   }
 
-  function notifyLevelComplete(progressionResult = null) {
+  function notifySecretUnlocked(notificationPayload) {
+    for (const listener of [...secretUnlockListeners]) {
+      listener(notificationPayload);
+    }
+  }
+
+  function notifyLevelComplete(progressionResult = null, secretMeta = {}) {
+    const activeLevel = getActiveLevel();
+    const activeAdventure = normalizeAdventure(activeLevel?.adventure ?? state.adventure);
     const payload = {
-      level: levelManager.getActiveLevel(),
+      adventure: activeAdventure,
+      level: activeLevel,
       state,
       gravity: getGravityState(state),
       trace: lastTrace,
-      progression: progression.getSnapshot(),
+      progression:
+        activeAdventure === ADVENTURES.SECRET
+          ? secretProgression.getSnapshot()
+          : progression.getSnapshot(),
+      mainProgression: progression.getSnapshot(),
+      secretProgression: secretProgression.getSnapshot(),
       progressionResult,
+      secretUnlocked: Boolean(secretMeta.secretUnlocked ?? secretProgression.isUnlocked()),
+      secretNewlyUnlocked: Boolean(secretMeta.secretNewlyUnlocked),
       unlockNotice,
     };
     for (const listener of [...completionListeners]) {
@@ -222,7 +383,7 @@ export function initGame(canvas, options = {}) {
   }
 
   function isLevelSolved(trace) {
-    const activeLevel = levelManager.getActiveLevel();
+    const activeLevel = getActiveLevel();
     if (activeLevel?.masterMechanism && !activeLevel.masterMechanism.activated) {
       return false;
     }
@@ -238,7 +399,8 @@ export function initGame(canvas, options = {}) {
 
   function notifyHazardCollision(collision) {
     const payload = {
-      levelId: levelManager.getActiveLevel()?.id ?? state.currentLevel,
+      adventure: state.adventure,
+      levelId: getActiveLevel()?.id ?? state.currentLevel,
       collision,
     };
     for (const listener of [...collisionListeners]) {
@@ -247,7 +409,7 @@ export function initGame(canvas, options = {}) {
   }
 
   function evaluateCollisions() {
-    const activeLevel = levelManager.getActiveLevel();
+    const activeLevel = getActiveLevel();
     const hazards = getActiveHazards();
     if (!activeLevel?.gravityBody || hazards.length === 0) {
       lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
@@ -290,7 +452,7 @@ export function initGame(canvas, options = {}) {
       return;
     }
 
-    const activeLevel = levelManager.getActiveLevel();
+    const activeLevel = getActiveLevel();
     const hazards = getActiveHazards();
     if (hazards.length > 0) {
       updateMainspringHazards(hazards, dtSeconds);
@@ -384,7 +546,7 @@ export function initGame(canvas, options = {}) {
       scene,
       feedback,
       gravityFeedback,
-      levelManager.getActiveLevel(),
+      getActiveLevel(),
       completionFeedback,
       precomputedOptical
     );
@@ -392,7 +554,7 @@ export function initGame(canvas, options = {}) {
 
   function render(timeSeconds = 0) {
     const nowMs = now();
-    const activeLevel = levelManager.getActiveLevel();
+    const activeLevel = getActiveLevel();
     const optical = computeOpticalTrace(state, scene, activeLevel);
     lastTrace = optical.trace;
 
@@ -408,23 +570,47 @@ export function initGame(canvas, options = {}) {
     }
 
     let completionResult = null;
+    let secretUnlockResult = null;
     if (state.status === 'playing' && !hasCompleted && isLevelSolved(lastTrace)) {
       hasCompleted = true;
       state.status = 'completed';
       completedAtMs = nowMs;
       selectedReflectorId = null;
 
-      const activeId = levelManager.getActiveLevel()?.id ?? state.currentLevel;
-      completionResult = progression.completeLevel(activeId);
-      if (completionResult.newlyUnlockedLevel) {
-        const isSupported = levelManager
-          .getSupportedLevelIds()
-          .includes(completionResult.newlyUnlockedLevel);
-        unlockNotice = isSupported
-          ? `Level ${completionResult.newlyUnlockedLevel} Unlocked!`
-          : `Level ${completionResult.newlyUnlockedLevel} Unlocked (Coming in a future phase)!`;
-      } else if (completionResult.gameCompleted) {
-        unlockNotice = 'All 5 Chambers Completed!';
+      const activeId = activeLevel?.id ?? state.currentLevel;
+      const activeAdventure = normalizeAdventure(activeLevel?.adventure ?? state.adventure);
+
+      if (activeAdventure === ADVENTURES.SECRET) {
+        completionResult = secretProgression.completeChamber(activeId);
+        if (completionResult.newlyUnlockedChamber) {
+          unlockNotice = `Secret Chamber ${completionResult.newlyUnlockedChamber} Unlocked!`;
+        } else if (completionResult.bonusCompleted) {
+          unlockNotice = 'All 5 Secret Chambers Completed!';
+        }
+      } else {
+        completionResult = progression.completeLevel(activeId);
+        if (completionResult.newlyUnlockedLevel) {
+          const isSupported = levelManager
+            .getSupportedLevelIds()
+            .includes(completionResult.newlyUnlockedLevel);
+          unlockNotice = isSupported
+            ? `Level ${completionResult.newlyUnlockedLevel} Unlocked!`
+            : `Level ${completionResult.newlyUnlockedLevel} Unlocked (Coming in a future phase)!`;
+        } else if (completionResult.gameCompleted) {
+          unlockNotice = 'All 5 Chambers Completed!';
+          secretUnlockResult = secretProgression.unlockBonusAdventure();
+          if (secretUnlockResult?.newlyUnlocked) {
+            unlockNotice = SECRET_UNLOCK_NOTIFICATION_TITLE;
+            secretUnlockNotificationCount += 1;
+            lastSecretUnlockNotification = {
+              id: 'secret_chambers_unlocked',
+              title: SECRET_UNLOCK_NOTIFICATION_TITLE,
+              description: 'All 5 Main Chambers completed. Secret Chambers is now unlocked.',
+              unlockedAtLevel: activeId,
+              count: secretUnlockNotificationCount,
+            };
+          }
+        }
       }
     }
 
@@ -439,7 +625,13 @@ export function initGame(canvas, options = {}) {
     lastObservedReflectionCount = currentReflections;
 
     if (completionResult) {
-      notifyLevelComplete(completionResult);
+      notifyLevelComplete(completionResult, {
+        secretUnlocked: secretProgression.isUnlocked(),
+        secretNewlyUnlocked: Boolean(secretUnlockResult?.newlyUnlocked),
+      });
+      if (secretUnlockResult?.newlyUnlocked && lastSecretUnlockNotification) {
+        notifySecretUnlocked(lastSecretUnlockNotification);
+      }
       notifyStateChange();
     }
 
@@ -569,6 +761,8 @@ export function initGame(canvas, options = {}) {
   }
 
   function applyLevelReset(levelConfig, resetOptions = {}) {
+    const targetAdventure = normalizeAdventure(levelConfig.adventure ?? state.adventure);
+    state.adventure = targetAdventure;
     state.currentLevel = levelConfig.id;
     resetGravityState(state);
     resetGravityBody(levelConfig.gravityBody);
@@ -584,13 +778,43 @@ export function initGame(canvas, options = {}) {
     selectedReflectorId = null;
     lastHazardCollision = { collided: false, touching: false, hits: [], firstHit: null };
     lastObservedReflectionCount = null;
-    syncLevelTimerFor(levelConfig.id, Boolean(resetOptions.preserveTimer));
+    syncLevelTimerFor(levelConfig.id, Boolean(resetOptions.preserveTimer), targetAdventure);
     render(0);
     notifyStateChange();
     return levelConfig;
   }
 
-  function loadLevel(levelId = 1) {
+  function loadLevel(levelId = 1, adventure = ADVENTURES.MAIN) {
+    if (!isValidAdventure(adventure)) {
+      accessDeniedReason = 'invalid-adventure';
+      unlockNotice = 'Invalid adventure identifier.';
+      notifyStateChange();
+      return null;
+    }
+
+    if (adventure === ADVENTURES.SECRET) {
+      if (!secretProgression.isUnlocked()) {
+        accessDeniedReason = 'secret-locked';
+        unlockNotice = 'Complete all 5 Main Adventure levels to unlock Secret Chambers.';
+        notifyStateChange();
+        return null;
+      }
+      if (!isValidSecretChamberId(levelId)) {
+        unlockNotice = `Secret Chamber ${levelId} does not exist.`;
+        notifyStateChange();
+        return null;
+      }
+      if (!secretProgression.isChamberUnlocked(levelId)) {
+        unlockNotice = 'Complete the previous Secret Chamber to unlock this chamber.';
+        notifyStateChange();
+        return null;
+      }
+      accessDeniedReason = null;
+      unlockNotice = '';
+      activeSecretLevel = secretLevelRegistry.getChamberConfig(levelId);
+      return applyLevelReset(activeSecretLevel);
+    }
+
     if (!progression.isLevelUnlocked(levelId)) {
       unlockNotice = 'Complete the previous level to unlock this level.';
       notifyStateChange();
@@ -601,13 +825,24 @@ export function initGame(canvas, options = {}) {
       notifyStateChange();
       return null;
     }
+    accessDeniedReason = null;
+    activeSecretLevel = null;
     unlockNotice = '';
     return applyLevelReset(levelManager.loadLevel(levelId));
+  }
+
+  function enterSecretChambers(chamberId = secretProgression.getHighestUnlockedChamber()) {
+    return loadLevel(chamberId, ADVENTURES.SECRET);
   }
 
   function resetLevel(resetOptions = {}) {
     if (!resetOptions.preserveCollisionFlash) {
       unlockNotice = '';
+    }
+    if (state.adventure === ADVENTURES.SECRET) {
+      const targetId = activeSecretLevel?.id ?? state.currentLevel ?? 1;
+      activeSecretLevel = secretLevelRegistry.getChamberConfig(targetId);
+      return applyLevelReset(activeSecretLevel, resetOptions);
     }
     return applyLevelReset(levelManager.resetActiveLevel(), resetOptions);
   }
@@ -618,6 +853,8 @@ export function initGame(canvas, options = {}) {
     }
 
     progression.resetProgress();
+    activeSecretLevel = null;
+    state.adventure = ADVENTURES.MAIN;
     unlockNotice = '';
     applyLevelReset(levelManager.loadLevel(1));
     return { reset: true, cancelled: false };
@@ -644,8 +881,13 @@ export function initGame(canvas, options = {}) {
       };
     }
 
-    const currentId = levelManager.getActiveLevel()?.id ?? state.currentLevel;
-    if (currentId >= TOTAL_LEVELS) {
+    const activeLevel = getActiveLevel();
+    const activeAdventure = normalizeAdventure(activeLevel?.adventure ?? state.adventure);
+    const totalCount =
+      activeAdventure === ADVENTURES.SECRET ? TOTAL_SECRET_CHAMBERS : TOTAL_LEVELS;
+    const currentId = activeLevel?.id ?? state.currentLevel;
+
+    if (currentId >= totalCount) {
       return {
         visible: true,
         showNextButton: false,
@@ -653,7 +895,8 @@ export function initGame(canvas, options = {}) {
         nextLevel: null,
         buttonText: 'NEXT LEVEL',
         nextLabel: '',
-        gameCompletedText: 'GAME COMPLETED',
+        gameCompletedText:
+          activeAdventure === ADVENTURES.SECRET ? 'SECRET CHAMBERS COMPLETED' : 'GAME COMPLETED',
       };
     }
 
@@ -664,7 +907,10 @@ export function initGame(canvas, options = {}) {
       showGameCompleted: false,
       nextLevel: nextId,
       buttonText: 'NEXT LEVEL',
-      nextLabel: `Next: Level ${nextId}`,
+      nextLabel:
+        activeAdventure === ADVENTURES.SECRET
+          ? `Next: Chamber ${nextId}`
+          : `Next: Level ${nextId}`,
       gameCompletedText: '',
     };
   }
@@ -674,13 +920,23 @@ export function initGame(canvas, options = {}) {
       return null;
     }
 
-    const currentId = levelManager.getActiveLevel()?.id ?? state.currentLevel;
-    if (currentId >= TOTAL_LEVELS) {
+    const activeLevel = getActiveLevel();
+    const activeAdventure = normalizeAdventure(activeLevel?.adventure ?? state.adventure);
+    const totalCount =
+      activeAdventure === ADVENTURES.SECRET ? TOTAL_SECRET_CHAMBERS : TOTAL_LEVELS;
+    const currentId = activeLevel?.id ?? state.currentLevel;
+    if (currentId >= totalCount) {
       return null;
     }
 
     const nextId = currentId + 1;
-    if (!progression.isLevelUnlocked(nextId)) {
+    if (activeAdventure === ADVENTURES.SECRET) {
+      if (!secretProgression.isUnlocked() || !secretProgression.isChamberUnlocked(nextId)) {
+        unlockNotice = 'Complete the previous Secret Chamber to unlock this chamber.';
+        notifyStateChange();
+        return null;
+      }
+    } else if (!progression.isLevelUnlocked(nextId)) {
       unlockNotice = 'Complete the previous level to unlock this level.';
       notifyStateChange();
       return null;
@@ -688,7 +944,7 @@ export function initGame(canvas, options = {}) {
 
     isTransitioningLevel = true;
     try {
-      return loadLevel(nextId);
+      return loadLevel(nextId, activeAdventure);
     } finally {
       isTransitioningLevel = false;
     }
@@ -801,6 +1057,7 @@ export function initGame(canvas, options = {}) {
     inputUnsubscribers.length = 0;
     stateListeners.clear();
     completionListeners.clear();
+    secretUnlockListeners.clear();
     collisionListeners.clear();
     audioListeners.clear();
     frameTickListeners.clear();
@@ -850,6 +1107,14 @@ export function initGame(canvas, options = {}) {
     return () => completionListeners.delete(listener);
   }
 
+  function onSecretUnlocked(listener) {
+    if (typeof listener !== 'function') {
+      return () => {};
+    }
+    secretUnlockListeners.add(listener);
+    return () => secretUnlockListeners.delete(listener);
+  }
+
   function onHazardCollision(listener) {
     if (typeof listener !== 'function') {
       return () => {};
@@ -875,8 +1140,14 @@ export function initGame(canvas, options = {}) {
     scene,
     input,
     levelManager,
+    secretLevelRegistry,
     progression,
-    getActiveLevel: () => levelManager.getActiveLevel(),
+    secretProgression,
+    isSecretChambersUnlocked: () => secretProgression.isUnlocked(),
+    getSecretUnlockNotification: () =>
+      lastSecretUnlockNotification ? { ...lastSecretUnlockNotification } : null,
+    getAccessDeniedReason: () => accessDeniedReason,
+    getActiveLevel,
     getActiveEscapements,
     getUnlockNotice: () => unlockNotice,
     getSelectedReflector,
@@ -888,6 +1159,7 @@ export function initGame(canvas, options = {}) {
     toggleEscapementAt,
     togglePause,
     loadLevel,
+    enterSecretChambers,
     resetLevel,
     resetGame,
     requestResetGame,
@@ -900,6 +1172,7 @@ export function initGame(canvas, options = {}) {
     performAction,
     onStateChange,
     onLevelComplete,
+    onSecretUnlocked,
     onHazardCollision,
     onAudioEvent,
     onFrameTick,
@@ -1477,6 +1750,7 @@ export function bindAchievementsController({
   let destroyed = false;
   let activeToastTimer = null;
   const toastQueue = [];
+  const toastKickerEl = toastEl?.querySelector?.('.achievement-toast-kicker') ?? null;
 
   const showNextToast = () => {
     if (destroyed || !toastEl) {
@@ -1489,6 +1763,7 @@ export function bindAchievementsController({
     }
 
     const next = toastQueue.shift();
+    if (toastKickerEl) toastKickerEl.textContent = next.kicker ?? 'Achievement Unlocked';
     if (toastBadgeEl) toastBadgeEl.textContent = next.badge;
     if (toastTitleEl) toastTitleEl.textContent = next.title;
     if (toastDescEl) toastDescEl.textContent = next.description;
@@ -1580,19 +1855,40 @@ export function bindAchievementsController({
     renderAchievementsUi(snap);
   });
   const unsubComplete = game.onLevelComplete((payload) => {
+    const adventure = normalizeAdventure(payload?.adventure ?? payload?.level?.adventure);
+    if (adventure !== ADVENTURES.MAIN) {
+      return;
+    }
     achievements.recordLevelCompletion({
       levelId: payload?.level?.id,
       illuminatedCount: payload?.trace?.illuminatedReceiverIds?.length ?? 0,
-      progressionSnapshot: payload?.progression,
+      progressionSnapshot: payload?.mainProgression ?? payload?.progression,
     });
+    if (payload?.secretNewlyUnlocked) {
+      enqueueToast({
+        id: 'secret_chambers_unlocked',
+        kicker: 'Bonus Adventure',
+        badge: '🗝',
+        title: SECRET_UNLOCK_NOTIFICATION_TITLE,
+        description: 'All 5 Main Chambers completed. Secret Chambers is now unlocked.',
+      });
+    }
   });
   const unsubState = game.onStateChange((state, gravity) => {
-    if (state?.status === 'playing' && isActiveGameplay()) {
+    if (
+      normalizeAdventure(state?.adventure) === ADVENTURES.MAIN &&
+      state?.status === 'playing' &&
+      isActiveGameplay()
+    ) {
       achievements.recordGravityDirection(gravity?.direction);
     }
   });
   const unsubAudioEvt = game.onAudioEvent((ev) => {
-    if (ev?.type === 'gravity' && Number.isInteger(ev.direction)) {
+    if (
+      normalizeAdventure(game.state?.adventure) === ADVENTURES.MAIN &&
+      ev?.type === 'gravity' &&
+      Number.isInteger(ev.direction)
+    ) {
       achievements.recordGravityDirection(ev.direction);
     }
   });
@@ -1846,15 +2142,23 @@ export function bindLevelTransitionController({
 
     let meta;
     if (!isFinalLevel) {
-      if (!game.progression?.isLevelUnlocked?.(nextUi.nextLevel)) {
+      const activeAdventure = normalizeAdventure(game.state?.adventure);
+      const isUnlockedNext =
+        activeAdventure === ADVENTURES.SECRET
+          ? game.secretProgression?.isChamberUnlocked?.(nextUi.nextLevel)
+          : game.progression?.isLevelUnlocked?.(nextUi.nextLevel);
+      if (!isUnlockedNext) {
         return false;
       }
-      meta = game.levelManager?.getLevelMetadata?.(nextUi.nextLevel) ?? {
-        id: nextUi.nextLevel,
-        name: `Chamber ${nextUi.nextLevel}`,
-        difficulty: 'Standard',
-        isFinal: false,
-      };
+      meta =
+        (activeAdventure === ADVENTURES.SECRET
+          ? game.secretLevelRegistry?.getChamberMetadata?.(nextUi.nextLevel)
+          : game.levelManager?.getLevelMetadata?.(nextUi.nextLevel)) ?? {
+          id: nextUi.nextLevel,
+          name: `Chamber ${nextUi.nextLevel}`,
+          difficulty: 'Standard',
+          isFinal: false,
+        };
       if (eyebrowEl) {
         eyebrowEl.textContent = 'CALIBER ENGAGING';
       }
@@ -2152,8 +2456,12 @@ function bootstrapBrowserGame() {
   }
 
   const params = new URLSearchParams(window.location.search);
-  const parsedLevel = Number(params.get('level'));
-  const requestedLevel = Number.isInteger(parsedLevel) && parsedLevel >= 1 ? parsedLevel : 1;
+  const bootstrapMainProgression = createProgressionManager();
+  const bootstrapSecretProgression = createSecretProgressionManager();
+  const launch = resolveLaunchRequest(params, {
+    progression: bootstrapMainProgression,
+    secretProgression: bootstrapSecretProgression,
+  });
 
   const startingPageOverlayEl = document.getElementById('starting-page-overlay');
   const startingPageHomeEl = document.getElementById('starting-page-home');
@@ -2188,7 +2496,10 @@ function bootstrapBrowserGame() {
     (timeoutOverlayEl ? timeoutOverlayEl.hidden : true) &&
     (transitionOverlayEl ? transitionOverlayEl.hidden : true);
   const game = initGame(canvas, {
-    levelId: requestedLevel,
+    adventure: launch.adventure,
+    levelId: launch.levelId,
+    progression: bootstrapMainProgression,
+    secretProgression: bootstrapSecretProgression,
     canPause: isOverlayClosed,
     canInteract: isOverlayClosed,
   });
@@ -2514,7 +2825,18 @@ function bootstrapBrowserGame() {
     }
     game.togglePause();
   };
-  if (!params.has('level')) {
+  if (launch.openMenuFallback) {
+    if (mainMenuOverlayEl) {
+      openMainMenu();
+    } else if (startingPageOverlayEl) {
+      openStartingPage();
+    }
+    if (mainMenuNoticeEl && launch.accessDenied) {
+      mainMenuNoticeEl.textContent =
+        game.getUnlockNotice?.() || 'Complete all 5 Main Adventure levels to unlock Secret Chambers.';
+    }
+    audioController.syncAudioMode();
+  } else if (!launch.hasExplicitLevelParam) {
     if (startingPageOverlayEl) {
       openStartingPage();
     } else if (mainMenuOverlayEl) {
