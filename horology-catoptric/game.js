@@ -58,6 +58,12 @@ export { createInitialState };
 
 export const SECRET_UNLOCK_NOTIFICATION_TITLE = 'SECRET CHAMBERS UNLOCKED';
 
+export const RESET_SCOPES = Object.freeze({
+  MAIN: 'main',
+  SECRET: 'secret',
+  BOTH: 'both',
+});
+
 /**
  * Resolves and validates URL/launch adventure & level parameters so locked
  * Secret Chambers or invalid adventure identifiers can never bypass locks.
@@ -827,6 +833,7 @@ export function initGame(canvas, options = {}) {
     }
     accessDeniedReason = null;
     activeSecretLevel = null;
+    state.adventure = ADVENTURES.MAIN;
     unlockNotice = '';
     return applyLevelReset(levelManager.loadLevel(levelId));
   }
@@ -847,25 +854,109 @@ export function initGame(canvas, options = {}) {
     return applyLevelReset(levelManager.resetActiveLevel(), resetOptions);
   }
 
+  function getAvailableResetChoices() {
+    const unlocked = secretProgression.isUnlocked();
+    if (!unlocked) {
+      return [
+        {
+          scope: RESET_SCOPES.MAIN,
+          label: 'RESET MAIN ADVENTURE',
+          description: 'Resets Main Adventure to Level 1. Secret Chambers remains locked.',
+        },
+        {
+          scope: RESET_SCOPES.BOTH,
+          label: 'RESET BOTH',
+          description:
+            'Resets Main Adventure to Level 1 and resets Secret Chambers progression. Secret Chambers remains locked.',
+        },
+      ];
+    }
+
+    return [
+      {
+        scope: RESET_SCOPES.MAIN,
+        label: 'RESET MAIN ADVENTURE',
+        description:
+          'Resets Main Adventure to Level 1. Preserves Secret Chambers unlock status and progress.',
+      },
+      {
+        scope: RESET_SCOPES.SECRET,
+        label: 'RESET SECRET CHAMBERS',
+        description:
+          'Resets Secret Chambers to Chamber 1. Preserves its unlocked status and Main Adventure progress.',
+      },
+      {
+        scope: RESET_SCOPES.BOTH,
+        label: 'RESET BOTH',
+        description:
+          'Resets both adventures and locks Secret Chambers again until all five Main Adventure levels are completed.',
+      },
+    ];
+  }
+
   function resetGame(resetOptions = {}) {
     if (!resetOptions.confirmed) {
       return { reset: false, cancelled: true };
     }
 
+    const hasExplicitScope = resetOptions.scope !== undefined;
+    const scope = hasExplicitScope ? resetOptions.scope : RESET_SCOPES.MAIN;
+    if (
+      scope !== RESET_SCOPES.MAIN &&
+      scope !== RESET_SCOPES.SECRET &&
+      scope !== RESET_SCOPES.BOTH
+    ) {
+      return { reset: false, cancelled: true };
+    }
+
+    if (scope === RESET_SCOPES.SECRET) {
+      if (!secretProgression.isUnlocked()) {
+        return { reset: false, cancelled: true };
+      }
+      secretProgression.resetChamberProgress();
+      unlockNotice = '';
+      if (state.adventure === ADVENTURES.SECRET) {
+        activeSecretLevel = secretLevelRegistry.getChamberConfig(1);
+        applyLevelReset(activeSecretLevel);
+      } else {
+        render(0);
+        notifyStateChange();
+      }
+      return hasExplicitScope ? { reset: true, cancelled: false, scope } : { reset: true, cancelled: false };
+    }
+
+    if (scope === RESET_SCOPES.BOTH) {
+      progression.resetProgress();
+      secretProgression.resetAll();
+      activeSecretLevel = null;
+      lastSecretUnlockNotification = null;
+      secretUnlockNotificationCount = 0;
+      accessDeniedReason = null;
+      state.adventure = ADVENTURES.MAIN;
+      unlockNotice = '';
+      applyLevelReset(levelManager.loadLevel(1));
+      return hasExplicitScope ? { reset: true, cancelled: false, scope } : { reset: true, cancelled: false };
+    }
+
+    // RESET_SCOPES.MAIN: reset Main Adventure only; preserve Secret Chambers unlock & progress.
     progression.resetProgress();
     activeSecretLevel = null;
+    accessDeniedReason = null;
     state.adventure = ADVENTURES.MAIN;
     unlockNotice = '';
     applyLevelReset(levelManager.loadLevel(1));
-    return { reset: true, cancelled: false };
+    return hasExplicitScope ? { reset: true, cancelled: false, scope } : { reset: true, cancelled: false };
   }
 
   function requestResetGame(confirmFn = options.confirmReset) {
-    const approved = typeof confirmFn === 'function' ? Boolean(confirmFn()) : false;
-    if (!approved) {
-      return { reset: false, cancelled: true };
+    const decision = typeof confirmFn === 'function' ? confirmFn() : false;
+    if (decision === true) {
+      return resetGame({ confirmed: true });
     }
-    return resetGame({ confirmed: true });
+    if (decision && typeof decision === 'object' && decision.confirmed === true) {
+      return resetGame({ confirmed: true, scope: decision.scope });
+    }
+    return { reset: false, cancelled: true };
   }
 
   function getNextLevelUiState() {
@@ -1163,6 +1254,7 @@ export function initGame(canvas, options = {}) {
     resetLevel,
     resetGame,
     requestResetGame,
+    getAvailableResetChoices,
     getNextLevelUiState,
     goToNextLevel,
     update,
@@ -2449,6 +2541,252 @@ export function bindResetLevelConfirmController({
   };
 }
 
+/**
+ * Connects the bottom-right RESET button to a two-step confirmation dialog
+ * supporting independent resets for Main Adventure, Secret Chambers (when unlocked),
+ * or Both adventures while never deleting unlocked achievements.
+ */
+export function bindResetGameController({
+  game,
+  resetGameBtn = null,
+  dialogEl = null,
+  titleEl = null,
+  bodyEl = null,
+  optionsStepEl = null,
+  confirmStepEl = null,
+  summaryEl = null,
+  choiceMainBtn = null,
+  choiceMainDescEl = null,
+  choiceSecretBtn = null,
+  choiceSecretDescEl = null,
+  choiceBothBtn = null,
+  choiceBothDescEl = null,
+  cancelBtn = null,
+  backBtn = null,
+  confirmBtn = null,
+  isBlocked = () => false,
+  onBeforeOpen = null,
+  onBeforeReset = null,
+  onResetComplete = null,
+} = {}) {
+  if (!game) {
+    return {
+      openDialog: () => {},
+      closeDialog: () => {},
+      cancelDialog: () => {},
+      getStep: () => 1,
+      getPendingScope: () => null,
+      destroy: () => {},
+    };
+  }
+
+  let currentStep = 1;
+  let pendingScope = null;
+
+  const getStep2ConfirmationCopy = (scope, unlocked) => {
+    if (scope === RESET_SCOPES.SECRET) {
+      return {
+        title: 'Confirm Reset Secret Chambers?',
+        summary:
+          'Reset Secret Chambers back to Chamber 1 and clear bonus chamber progress? Secret Chambers will remain unlocked, and your Main Adventure progress and achievements remain preserved.',
+      };
+    }
+    if (scope === RESET_SCOPES.BOTH) {
+      return {
+        title: 'Confirm Reset Both Adventures?',
+        summary: unlocked
+          ? 'Reset both Main Adventure and Secret Chambers? Secret Chambers will lock again until all five Main Adventure levels are completed. Your unlocked achievements remain preserved.'
+          : 'Reset all game progression to Level 1? Secret Chambers remains locked. Your unlocked achievements remain preserved.',
+      };
+    }
+    return {
+      title: 'Confirm Reset Main Adventure?',
+      summary: unlocked
+        ? 'Reset Main Adventure back to Level 1 and lock Main Levels 2–5? Your Secret Chambers unlock status, bonus progress, and achievements remain preserved.'
+        : 'Reset Main Adventure back to Level 1 and lock Levels 2–5? Secret Chambers remains locked, and your unlocked achievements remain preserved.',
+    };
+  };
+
+  const syncDialogUi = () => {
+    const unlocked = Boolean(game.isSecretChambersUnlocked?.());
+
+    if (choiceSecretBtn) {
+      choiceSecretBtn.hidden = !unlocked;
+      choiceSecretBtn.disabled = !unlocked;
+      choiceSecretBtn.setAttribute?.('aria-disabled', String(!unlocked));
+    }
+    if (choiceMainDescEl) {
+      choiceMainDescEl.textContent = unlocked
+        ? 'Resets Main Adventure to Level 1. Preserves Secret Chambers unlock status and progress.'
+        : 'Resets Main Adventure to Level 1. Secret Chambers remains locked.';
+    }
+    if (choiceSecretDescEl) {
+      choiceSecretDescEl.textContent =
+        'Resets Secret Chambers to Chamber 1. Preserves its unlocked status and Main Adventure progress.';
+    }
+    if (choiceBothDescEl) {
+      choiceBothDescEl.textContent = unlocked
+        ? 'Resets both adventures and locks Secret Chambers again until all five Main Adventure levels are completed.'
+        : 'Resets all game progression. Secret Chambers remains locked.';
+    }
+
+    if (currentStep === 2 && pendingScope) {
+      const copy = getStep2ConfirmationCopy(pendingScope, unlocked);
+      if (titleEl) titleEl.textContent = copy.title;
+      if (bodyEl) {
+        bodyEl.textContent = 'Review carefully before confirming. Achievements remain preserved.';
+      }
+      if (summaryEl) summaryEl.textContent = copy.summary;
+      if (optionsStepEl) optionsStepEl.hidden = true;
+      if (confirmStepEl) confirmStepEl.hidden = false;
+      return;
+    }
+
+    if (titleEl) titleEl.textContent = 'Reset Game Progress';
+    if (bodyEl) {
+      bodyEl.textContent =
+        'Choose which progression to reset. Your unlocked achievements remain preserved and are never deleted.';
+    }
+    if (summaryEl) summaryEl.textContent = '';
+    if (optionsStepEl) optionsStepEl.hidden = false;
+    if (confirmStepEl) confirmStepEl.hidden = true;
+  };
+
+  const closeDialog = () => {
+    currentStep = 1;
+    pendingScope = null;
+    if (dialogEl) {
+      dialogEl.hidden = true;
+    }
+    syncDialogUi();
+  };
+
+  const openDialog = () => {
+    if (isBlocked()) {
+      return;
+    }
+    onBeforeOpen?.();
+    if (!dialogEl) {
+      const result = game.requestResetGame(() =>
+        typeof globalThis.window?.confirm === 'function' &&
+        globalThis.window.confirm(
+          'Reset Main Adventure progression to Level 1? Unlocked achievements remain preserved.'
+        )
+          ? { confirmed: true, scope: RESET_SCOPES.MAIN }
+          : false
+      );
+      if (result?.reset) {
+        onResetComplete?.(result);
+      }
+      return;
+    }
+    currentStep = 1;
+    pendingScope = null;
+    syncDialogUi();
+    dialogEl.hidden = false;
+    cancelBtn?.focus?.();
+  };
+
+  const selectScope = (scope) => {
+    if (isBlocked()) {
+      return false;
+    }
+    if (scope === RESET_SCOPES.SECRET && !game.isSecretChambersUnlocked?.()) {
+      return false;
+    }
+    if (
+      scope !== RESET_SCOPES.MAIN &&
+      scope !== RESET_SCOPES.SECRET &&
+      scope !== RESET_SCOPES.BOTH
+    ) {
+      return false;
+    }
+    pendingScope = scope;
+    currentStep = 2;
+    syncDialogUi();
+    backBtn?.focus?.();
+    return true;
+  };
+
+  const onResetGameClick = () => openDialog();
+  const onChoiceMainClick = () => selectScope(RESET_SCOPES.MAIN);
+  const onChoiceSecretClick = () => selectScope(RESET_SCOPES.SECRET);
+  const onChoiceBothClick = () => selectScope(RESET_SCOPES.BOTH);
+
+  const onBackClick = () => {
+    currentStep = 1;
+    pendingScope = null;
+    syncDialogUi();
+    cancelBtn?.focus?.();
+  };
+
+  const onConfirmClick = () => {
+    if (isBlocked()) {
+      return;
+    }
+    if (currentStep !== 2 || !pendingScope) {
+      return;
+    }
+    const confirmedScope = pendingScope;
+    if (confirmedScope === RESET_SCOPES.SECRET && !game.isSecretChambersUnlocked?.()) {
+      closeDialog();
+      return;
+    }
+    onBeforeReset?.(confirmedScope);
+    closeDialog();
+    const result = game.requestResetGame(() => ({
+      confirmed: true,
+      scope: confirmedScope,
+    }));
+    if (result?.reset) {
+      onResetComplete?.(result);
+    }
+  };
+
+  const cancelDialog = () => {
+    closeDialog();
+    game.requestResetGame(() => false);
+    resetGameBtn?.focus?.();
+  };
+
+  const onBackdropClick = (event) => {
+    if (event?.target === dialogEl) {
+      cancelDialog();
+    }
+  };
+
+  resetGameBtn?.addEventListener?.('click', onResetGameClick);
+  choiceMainBtn?.addEventListener?.('click', onChoiceMainClick);
+  choiceSecretBtn?.addEventListener?.('click', onChoiceSecretClick);
+  choiceBothBtn?.addEventListener?.('click', onChoiceBothClick);
+  cancelBtn?.addEventListener?.('click', cancelDialog);
+  backBtn?.addEventListener?.('click', onBackClick);
+  confirmBtn?.addEventListener?.('click', onConfirmClick);
+  dialogEl?.addEventListener?.('click', onBackdropClick);
+
+  const destroy = () => {
+    resetGameBtn?.removeEventListener?.('click', onResetGameClick);
+    choiceMainBtn?.removeEventListener?.('click', onChoiceMainClick);
+    choiceSecretBtn?.removeEventListener?.('click', onChoiceSecretClick);
+    choiceBothBtn?.removeEventListener?.('click', onChoiceBothClick);
+    cancelBtn?.removeEventListener?.('click', cancelDialog);
+    backBtn?.removeEventListener?.('click', onBackClick);
+    confirmBtn?.removeEventListener?.('click', onConfirmClick);
+    dialogEl?.removeEventListener?.('click', onBackdropClick);
+    closeDialog();
+  };
+
+  return {
+    openDialog,
+    closeDialog,
+    cancelDialog,
+    selectScope,
+    getStep: () => currentStep,
+    getPendingScope: () => pendingScope,
+    destroy,
+  };
+}
+
 function bootstrapBrowserGame() {
   const canvas = document.getElementById('game-canvas');
   if (!canvas) {
@@ -2471,6 +2809,18 @@ function bootstrapBrowserGame() {
   const settingsOverlayEl = document.getElementById('settings-overlay');
   const telemetryPanelEl = document.getElementById('telemetry-panel');
   const resetDialogEl = document.getElementById('reset-confirm-dialog');
+  const resetDialogTitleEl = document.getElementById('reset-dialog-title');
+  const resetDialogBodyEl = document.getElementById('reset-dialog-body');
+  const resetStepOptionsEl = document.getElementById('reset-step-options');
+  const resetStepConfirmEl = document.getElementById('reset-step-confirm');
+  const resetConfirmSummaryEl = document.getElementById('reset-confirm-summary');
+  const resetChoiceMainBtn = document.getElementById('btn-reset-choice-main');
+  const resetChoiceMainDescEl = document.getElementById('reset-choice-main-desc');
+  const resetChoiceSecretBtn = document.getElementById('btn-reset-choice-secret');
+  const resetChoiceSecretDescEl = document.getElementById('reset-choice-secret-desc');
+  const resetChoiceBothBtn = document.getElementById('btn-reset-choice-both');
+  const resetChoiceBothDescEl = document.getElementById('reset-choice-both-desc');
+  const resetStep2BackBtn = document.getElementById('btn-reset-step2-back');
   const resetLevelDialogEl = document.getElementById('reset-level-confirm-dialog');
   const resetLevelBodyEl = document.getElementById('reset-level-dialog-body');
   const confirmResetLevelBtn = document.getElementById('btn-confirm-reset-level');
@@ -2641,6 +2991,41 @@ function bootstrapBrowserGame() {
       }
     },
   });
+  const resetGameConfirmController = bindResetGameController({
+    game,
+    resetGameBtn,
+    dialogEl: resetDialogEl,
+    titleEl: resetDialogTitleEl,
+    bodyEl: resetDialogBodyEl,
+    optionsStepEl: resetStepOptionsEl,
+    confirmStepEl: resetStepConfirmEl,
+    summaryEl: resetConfirmSummaryEl,
+    choiceMainBtn: resetChoiceMainBtn,
+    choiceMainDescEl: resetChoiceMainDescEl,
+    choiceSecretBtn: resetChoiceSecretBtn,
+    choiceSecretDescEl: resetChoiceSecretDescEl,
+    choiceBothBtn: resetChoiceBothBtn,
+    choiceBothDescEl: resetChoiceBothDescEl,
+    cancelBtn: cancelResetBtn,
+    backBtn: resetStep2BackBtn,
+    confirmBtn: confirmResetBtn,
+    isBlocked: () => transitionController.isTransitioning(),
+    onBeforeOpen: () => {
+      resetLevelConfirmController.closeDialog();
+    },
+    onBeforeReset: () => {
+      transitionController.cancel();
+      resetLevelConfirmController.closeDialog();
+      timeChallengeController.closeTimeoutOverlay();
+    },
+    onResetComplete: () => {
+      if (signalEl) {
+        signalEl.textContent = 'Standby';
+      }
+      timeChallengeController.syncTimeoutOverlay();
+      audioController.syncAudioMode();
+    },
+  });
   const levelBtnHandlers = [...document.querySelectorAll('.hud-level-switch .hud-level-btn[data-level]')].map(
     (btn) => {
       const levelId = Number(btn.dataset.level);
@@ -2675,9 +3060,7 @@ function bootstrapBrowserGame() {
     }
   );
   const closeResetDialog = () => {
-    if (resetDialogEl) {
-      resetDialogEl.hidden = true;
-    }
+    resetGameConfirmController.closeDialog();
   };
   const onStartGameClick = () => {
     const highest = game.progression.getHighestUnlockedLevel();
@@ -2715,43 +3098,6 @@ function bootstrapBrowserGame() {
     closeResetDialog();
     transitionController.startCompletionTransition();
   };
-  const onResetGameClick = () => {
-    if (transitionController.isTransitioning()) {
-      return;
-    }
-    resetLevelConfirmController.closeDialog();
-    if (resetDialogEl) {
-      resetDialogEl.hidden = false;
-      cancelResetBtn?.focus?.();
-      return;
-    }
-    const result = game.requestResetGame(() =>
-      typeof window.confirm === 'function'
-        ? window.confirm('Reset all saved level progression and return to Level 1?')
-        : false
-    );
-    if (result.reset && signalEl) {
-      signalEl.textContent = 'Standby';
-    }
-  };
-  const onConfirmResetClick = () => {
-    transitionController.cancel();
-    resetLevelConfirmController.closeDialog();
-    closeResetDialog();
-    const result = game.requestResetGame(() => true);
-    if (result.reset && signalEl) {
-      signalEl.textContent = 'Standby';
-    }
-  };
-  const onCancelResetClick = () => {
-    closeResetDialog();
-    game.requestResetGame(() => false);
-  };
-  const onResetDialogBackdropClick = (event) => {
-    if (event.target === resetDialogEl) {
-      onCancelResetClick();
-    }
-  };
   const onDialogKeyDown = (event) => {
     if (
       event.key === 'Escape' &&
@@ -2772,7 +3118,7 @@ function bootstrapBrowserGame() {
     }
     if (event.key === 'Escape' && resetDialogEl && !resetDialogEl.hidden) {
       event.stopPropagation?.();
-      onCancelResetClick();
+      resetGameConfirmController.cancelDialog();
       return;
     }
     if (event.key === 'Escape' && startingPageOverlayEl && !startingPageOverlayEl.hidden) {
@@ -2844,7 +3190,6 @@ function bootstrapBrowserGame() {
     }
     audioController.syncAudioMode();
   }
-  resetGameBtn?.addEventListener('click', onResetGameClick);
   nextLevelBtn?.addEventListener('click', onNextLevelClick);
   mainMenuBtn?.addEventListener('click', onMainMenuClick);
   victoryMenuBtn?.addEventListener('click', onMainMenuClick);
@@ -2854,15 +3199,11 @@ function bootstrapBrowserGame() {
   cycleMirrorBtn?.addEventListener('click', onCycleMirrorClick);
   pauseBtn?.addEventListener('click', onPauseBtnClick);
   mainMenuOverlayEl?.addEventListener('click', onMenuBackdropClick);
-  confirmResetBtn?.addEventListener('click', onConfirmResetClick);
-  cancelResetBtn?.addEventListener('click', onCancelResetClick);
-  resetDialogEl?.addEventListener('click', onResetDialogBackdropClick);
   document.addEventListener('keydown', onDialogKeyDown);
 
   game.start();
 
   const cleanup = () => {
-    resetGameBtn?.removeEventListener('click', onResetGameClick);
     nextLevelBtn?.removeEventListener('click', onNextLevelClick);
     mainMenuBtn?.removeEventListener('click', onMainMenuClick);
     victoryMenuBtn?.removeEventListener('click', onMainMenuClick);
@@ -2872,13 +3213,11 @@ function bootstrapBrowserGame() {
     cycleMirrorBtn?.removeEventListener('click', onCycleMirrorClick);
     pauseBtn?.removeEventListener('click', onPauseBtnClick);
     mainMenuOverlayEl?.removeEventListener('click', onMenuBackdropClick);
-    confirmResetBtn?.removeEventListener('click', onConfirmResetClick);
-    cancelResetBtn?.removeEventListener('click', onCancelResetClick);
-    resetDialogEl?.removeEventListener('click', onResetDialogBackdropClick);
     document.removeEventListener('keydown', onDialogKeyDown);
     floatingPanels.destroy();
     transitionController.destroy();
     timeChallengeController.destroy();
+    resetGameConfirmController.destroy();
     resetLevelConfirmController.destroy();
     audioController.destroy();
     achievementsController.destroy();
