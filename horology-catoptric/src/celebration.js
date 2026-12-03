@@ -11,6 +11,16 @@ const CONFETTI_PALETTE = Object.freeze([
   '#d98445', // copper amber
 ]);
 
+const DARK_FANTASY_PALETTE = Object.freeze([
+  '#4de2ff', // arcane cyan
+  '#9d6bff', // astral violet
+  '#c48aff', // crystal amethyst
+  '#e6f7ff', // rune white-blue
+  '#58b8ff', // sapphire glow
+  '#d9488a', // void crimson
+  '#7e72ff', // indigo mist
+]);
+
 /**
  * Lightweight deterministic Canvas particle controller for party-popper confetti bursts
  * and golden sparkles on level completion. Uses bounded arrays and retires expired
@@ -43,6 +53,7 @@ export function createCelebrationController(options = {}) {
 
   let active = false;
   let isFinal = false;
+  let activeTheme = 'steampunk';
   let durationMs = defaultDurationMs;
   let activeHeight = defaultHeight;
   let elapsedMs = 0;
@@ -58,7 +69,10 @@ export function createCelebrationController(options = {}) {
     watchdogId = null;
   }
 
-  function spawnConfettiParticles({ width, height, scene, final }) {
+  function spawnConfettiParticles({ width, height, scene, final, theme = 'steampunk' }) {
+    const palette = theme === 'dark-fantasy' ? DARK_FANTASY_PALETTE : CONFETTI_PALETTE;
+    const sparkPrimary = theme === 'dark-fantasy' ? '#4de2ff' : '#ffd970';
+    const sparkCore = theme === 'dark-fantasy' ? '#e6f7ff' : '#fff4c2';
     const cx = scene?.viewCx ?? scene?.cx ?? width * 0.5;
     const cy = scene?.viewCy ?? scene?.cy ?? height * 0.54;
     const watchRadius = (scene?.innerRadius ?? 220) * (scene?.watchZoom ?? 1);
@@ -92,7 +106,7 @@ export function createCelebrationController(options = {}) {
           spin: (rng() - 0.5) * 11,
           flutterPhase: rng() * Math.PI * 2,
           flutterSpeed: 7 + rng() * 6,
-          color: CONFETTI_PALETTE[Math.floor(rng() * CONFETTI_PALETTE.length)],
+          color: palette[Math.floor(rng() * palette.length)],
           age: 0,
           maxAge: life,
           alpha: 1,
@@ -117,7 +131,7 @@ export function createCelebrationController(options = {}) {
         spin: (rng() - 0.5) * 9,
         flutterPhase: rng() * Math.PI * 2,
         flutterSpeed: 6 + rng() * 5,
-        color: CONFETTI_PALETTE[Math.floor(rng() * CONFETTI_PALETTE.length)],
+        color: palette[Math.floor(rng() * palette.length)],
         age: 0,
         maxAge: life,
         alpha: 1,
@@ -139,7 +153,7 @@ export function createCelebrationController(options = {}) {
         drag: 0.96,
         radius: (final ? 3.4 : 2.6) + rng() * 2.4,
         twinklePhase: rng() * Math.PI * 2,
-        color: i % 3 === 0 ? '#fff4c2' : '#ffd970',
+        color: i % 3 === 0 ? sparkCore : sparkPrimary,
         age: 0,
         maxAge: life,
         alpha: 1,
@@ -170,6 +184,7 @@ export function createCelebrationController(options = {}) {
 
   function start({
     final = false,
+    theme = 'steampunk',
     scene = null,
     width = defaultWidth,
     height = defaultHeight,
@@ -179,13 +194,20 @@ export function createCelebrationController(options = {}) {
       return false;
     }
     isFinal = Boolean(final);
+    activeTheme = theme === 'dark-fantasy' ? 'dark-fantasy' : 'steampunk';
     durationMs = isFinal ? finalDurationMs : defaultDurationMs;
     activeHeight = Number.isFinite(height) && height > 0 ? height : defaultHeight;
     elapsedMs = 0;
     progress = 0;
     active = true;
     onCompleteCb = onComplete;
-    particles = spawnConfettiParticles({ width, height, scene, final: isFinal });
+    particles = spawnConfettiParticles({
+      width,
+      height,
+      scene,
+      final: isFinal,
+      theme: activeTheme,
+    });
 
     clearWatchdog();
     if (typeof setTimer === 'function') {
@@ -271,6 +293,7 @@ export function createCelebrationController(options = {}) {
     return {
       active: true,
       isFinal,
+      theme: activeTheme,
       progress,
       elapsedMs,
       durationMs,

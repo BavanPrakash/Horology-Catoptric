@@ -1,5 +1,6 @@
 import { THEME } from './config.js';
 import { computeGearAngle, createDecorativeGears, drawGear } from './gears.js';
+import { renderSecretEnvironment } from './secret-renderer.js';
 import { getGravityState } from './gravity.js';
 import { createSunSource, traceSunbeam } from './light.js';
 import { getEscapementOccluderSegments } from './mechanisms/escapement.js';
@@ -1774,6 +1775,26 @@ export function renderEnvironment(
   completionFeedback = null,
   precomputedOptical = null
 ) {
+  if (
+    levelConfig?.adventure === 'secret' ||
+    levelConfig?.theme === 'dark-fantasy' ||
+    state?.adventure === 'secret'
+  ) {
+    return renderSecretEnvironment(
+      ctx,
+      width,
+      height,
+      state,
+      timeSeconds,
+      scene,
+      inputFeedback,
+      gravityFeedback,
+      levelConfig,
+      completionFeedback,
+      precomputedOptical
+    );
+  }
+
   drawStaticPocketwatchLayer(ctx, width, height, scene);
 
   const transition = completionFeedback?.transition ?? null;

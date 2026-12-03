@@ -165,6 +165,10 @@ describe('Secret Chambers level registry & independent timer foundation', () => 
 
   it('prevents callers from mutating internal registry data via returned configurations', () => {
     const first = getSecretChamberConfig(1);
+    const initialReflectorCount = first.reflectors.length;
+    const initialReceiverCount = first.receivers.length;
+    const initialObstacleCount = first.obstacles.length;
+    const initialDecoCount = first.decorativeObjects.length;
     const idsCopy = getSecretChamberIds();
 
     first.name = 'Corrupted Chamber';
@@ -176,7 +180,9 @@ describe('Secret Chambers level registry & independent timer foundation', () => 
     first.canvas.width = 1;
     first.chamber.innerRadius = 1;
     first.sunSource.x = -500;
+    first.reflectors[0].angle = 999;
     first.reflectors.push({ id: 'injected' });
+    first.receivers[0].illuminated = true;
     first.receivers.push({ id: 'injected' });
     first.obstacles.push({ id: 'injected' });
     first.decorativeObjects.push({ id: 'injected' });
@@ -192,10 +198,12 @@ describe('Secret Chambers level registry & independent timer foundation', () => 
     assert.equal(fresh.canvas.width, 960);
     assert.notEqual(fresh.chamber.innerRadius, 1);
     assert.notEqual(fresh.sunSource.x, -500);
-    assert.deepStrictEqual(fresh.reflectors, []);
-    assert.deepStrictEqual(fresh.receivers, []);
-    assert.deepStrictEqual(fresh.obstacles, []);
-    assert.deepStrictEqual(fresh.decorativeObjects, []);
+    assert.equal(fresh.reflectors.length, initialReflectorCount);
+    assert.notEqual(fresh.reflectors[0].angle, 999);
+    assert.equal(fresh.receivers.length, initialReceiverCount);
+    assert.equal(fresh.receivers[0].illuminated, false);
+    assert.equal(fresh.obstacles.length, initialObstacleCount);
+    assert.equal(fresh.decorativeObjects.length, initialDecoCount);
     assert.deepStrictEqual(getSecretChamberIds(), [1, 2, 3, 4, 5]);
   });
 });

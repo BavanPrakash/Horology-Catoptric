@@ -139,8 +139,37 @@ body {
 .next-level-btn[hidden],
 .next-level-label[hidden],
 .game-completed-badge[hidden],
-.victory-menu-btn[hidden] {
+.secret-entry-btn[hidden],
+.victory-menu-btn[hidden],
+.main-menu-secret-entry[hidden],
+.secret-menu-overlay[hidden],
+.telemetry-return-btn[hidden] {
   display: none;
+}
+
+.secret-entry-btn {
+  margin-top: 4px;
+  padding: 8px 18px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e6f7ff;
+  background: linear-gradient(180deg, #322f6b 0%, #19183a 100%);
+  border: 1px solid #4de2ff;
+  box-shadow:
+    0 0 18px rgba(77, 226, 255, 0.4),
+    0 3px 0 #0d0c21;
+  cursor: pointer;
+}
+
+.secret-entry-btn:hover {
+  background: linear-gradient(180deg, #433e8c 0%, #23214f 100%);
+  box-shadow:
+    0 0 22px rgba(157, 107, 255, 0.55),
+    0 3px 0 #0d0c21;
 }
 
 .next-level-btn {
@@ -1408,73 +1437,15 @@ body {
   gap: 12px;
 }
 
-.reset-confirm-options {
-  display: flex;
+.reset-confirm-stack {
   flex-direction: column;
   gap: 10px;
 }
 
-.reset-confirm-options[hidden],
+.reset-dialog-btn[hidden],
 .reset-step-confirm[hidden],
-.reset-dialog-btn[hidden] {
+.reset-confirm-actions[hidden] {
   display: none;
-}
-
-.reset-confirm-summary {
-  margin: 0 0 16px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: rgba(13, 12, 15, 0.7);
-  border: 1px solid rgba(200, 155, 60, 0.35);
-  font-size: 0.86rem;
-  line-height: 1.5;
-  color: var(--ivory-text);
-}
-
-.reset-dialog-btn-choice,
-.reset-dialog-btn-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  text-align: center;
-}
-
-.reset-dialog-btn-choice {
-  color: var(--ivory-text);
-  background: linear-gradient(180deg, #3b2d1d 0%, #241b11 100%);
-  border: 1px solid var(--antique-brass);
-  box-shadow: 0 3px 0 #14100d;
-}
-
-.reset-dialog-btn-choice:hover {
-  background: linear-gradient(180deg, #4b3925 0%, #2f2316 100%);
-  box-shadow: 0 0 12px rgba(230, 194, 110, 0.28), 0 3px 0 #14100d;
-}
-
-.reset-dialog-btn-secret {
-  border-color: #6d7ce8;
-  background: linear-gradient(180deg, #22233d 0%, #141427 100%);
-}
-
-.reset-dialog-btn-secret:hover {
-  background: linear-gradient(180deg, #2d2f52 0%, #1a1b34 100%);
-  box-shadow: 0 0 12px rgba(109, 124, 232, 0.35), 0 3px 0 #0d0e1a;
-}
-
-.reset-choice-label {
-  display: block;
-  font-weight: 700;
-}
-
-.reset-choice-desc {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  text-transform: none;
-  opacity: 0.86;
-  line-height: 1.35;
 }
 
 .reset-dialog-btn {
@@ -1488,6 +1459,66 @@ body {
   text-transform: uppercase;
   cursor: pointer;
   transition: transform 90ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.reset-dialog-btn-option,
+.reset-confirm-stack .reset-dialog-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+
+.reset-btn-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.reset-btn-desc {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  line-height: 1.35;
+  opacity: 0.88;
+}
+
+.reset-dialog-btn-option {
+  color: var(--ivory-text);
+  background: linear-gradient(180deg, #3c2f1f 0%, #241c12 100%);
+  border: 1px solid var(--antique-brass);
+  box-shadow: 0 3px 0 #16110b;
+}
+
+.reset-dialog-btn-option:hover {
+  background: linear-gradient(180deg, #4b3b27 0%, #2e2418 100%);
+  box-shadow: 0 0 12px rgba(230, 194, 110, 0.25), 0 3px 0 #16110b;
+}
+
+.reset-dialog-btn-secret {
+  color: #e2e8ff;
+  background: linear-gradient(180deg, #272746 0%, #17172b 100%);
+  border-color: #7c7fd6;
+}
+
+.reset-dialog-btn-secret:hover {
+  background: linear-gradient(180deg, #33335d 0%, #1e1e38 100%);
+  box-shadow: 0 0 12px rgba(124, 127, 214, 0.35), 0 3px 0 #10101f;
+}
+
+.reset-confirm-warning {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(116, 50, 39, 0.22);
+  border: 1px solid rgba(201, 117, 95, 0.45);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--ivory-text);
 }
 
 .reset-dialog-btn-cancel {
@@ -1985,5 +2016,193 @@ body {
   50% {
     transform: scale(1.03);
     box-shadow: 0 0 16px rgba(255, 92, 112, 0.65);
+  }
+}
+
+/* =========================================================
+   Secret Chambers – Mysterious Dark Fantasy UI Identity
+   ========================================================= */
+
+.main-menu-secret-entry {
+  margin: 12px 0 4px;
+}
+
+.secret-menu-entry-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-family: inherit;
+  color: #e6f7ff;
+  background: linear-gradient(135deg, #16182c 0%, #241b40 50%, #131629 100%);
+  border: 1.5px solid #4de2ff;
+  box-shadow:
+    0 0 20px rgba(77, 226, 255, 0.28),
+    inset 0 1px 0 rgba(196, 138, 255, 0.25);
+  cursor: pointer;
+  transition: transform 110ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.secret-menu-entry-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #c48aff;
+  box-shadow:
+    0 0 26px rgba(157, 107, 255, 0.48),
+    inset 0 1px 0 rgba(230, 247, 255, 0.35);
+}
+
+.secret-entry-kicker {
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #4de2ff;
+}
+
+.secret-entry-title {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e6f7ff;
+}
+
+.secret-entry-sub {
+  font-size: 0.76rem;
+  color: #a8b4d6;
+}
+
+.secret-menu-card {
+  background: linear-gradient(180deg, #121423 0%, #090a12 100%);
+  border-color: #7b5cff;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.88),
+    0 0 34px rgba(77, 226, 255, 0.18),
+    inset 0 1px 0 rgba(77, 226, 255, 0.25);
+}
+
+.secret-menu-title {
+  color: #4de2ff;
+  text-shadow: 0 0 16px rgba(77, 226, 255, 0.4);
+}
+
+.secret-ornament .ornament-line {
+  background: linear-gradient(90deg, transparent, #9d6bff, transparent);
+}
+
+.secret-ornament .ornament-diamond {
+  background: #4de2ff;
+  box-shadow: 0 0 10px rgba(77, 226, 255, 0.65);
+}
+
+.secret-level-card {
+  background: linear-gradient(180deg, #171a2d 0%, #0d0f1a 100%);
+  border-color: #3a4063;
+}
+
+.secret-level-card .menu-level-num {
+  color: #4de2ff;
+}
+
+.secret-level-card .menu-level-name {
+  color: #e4ecff;
+}
+
+.secret-level-card .menu-level-meta {
+  color: #97a3c2;
+}
+
+.secret-level-card.is-active {
+  border-color: #4de2ff;
+  box-shadow: 0 0 16px rgba(77, 226, 255, 0.35);
+}
+
+.secret-level-card.is-completed {
+  border-color: #9d6bff;
+}
+
+.secret-start-btn {
+  color: #07080d;
+  background: linear-gradient(180deg, #4de2ff 0%, #7b5cff 100%);
+  border-color: #e6f7ff;
+  box-shadow:
+    0 0 18px rgba(77, 226, 255, 0.45),
+    0 3px 0 #191642;
+}
+
+.telemetry-return-btn {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* Dark Fantasy runtime theme overrides active only while inside Secret Chambers */
+body[data-adventure="secret"] {
+  background-color: #07080d;
+  color: #e4ecff;
+}
+
+body[data-adventure="secret"] .watch-bezel {
+  border-color: #2f3554;
+  background: #0d0f18;
+  box-shadow: 0 0 36px rgba(77, 226, 255, 0.12);
+}
+
+body[data-adventure="secret"] .floating-level-name {
+  color: #4de2ff;
+}
+
+body[data-adventure="secret"] .floating-difficulty-badge {
+  color: #e4ecff;
+  border-color: #7b5cff;
+  background: rgba(22, 25, 38, 0.9);
+}
+
+body[data-adventure="secret"] .floating-status-strip,
+body[data-adventure="secret"] .telemetry-panel,
+body[data-adventure="secret"] .completion-controls {
+  background: rgba(11, 13, 22, 0.94);
+  border-color: #5b6399;
+}
+
+body[data-adventure="secret"] .next-level-btn {
+  color: #07080d;
+  background: linear-gradient(180deg, #4de2ff 0%, #8e6eff 100%);
+  border-color: #e6f7ff;
+  box-shadow: 0 0 16px rgba(77, 226, 255, 0.45), 0 3px 0 #17143b;
+}
+
+body[data-adventure="secret"] .dock-btn:focus-visible,
+body[data-adventure="secret"] button:focus-visible {
+  outline: 2px solid #4de2ff;
+  outline-offset: 2px;
+}
+
+body[data-adventure="secret"] .level-transition-overlay .transition-card {
+  background: linear-gradient(180deg, #131628 0%, #090a13 100%);
+  border-color: #4de2ff;
+  box-shadow: 0 0 40px rgba(123, 92, 255, 0.35);
+}
+
+body[data-adventure="secret"] .transition-eyebrow {
+  color: #c48aff;
+}
+
+body[data-adventure="secret"] .transition-level-num {
+  color: #4de2ff;
+}
+
+body[data-adventure="secret"] .transition-progress-bar {
+  background: linear-gradient(90deg, #4de2ff, #9d6bff);
+}
+
+@media (max-width: 720px) {
+  .secret-menu-entry-btn {
+    padding: 9px 12px;
+  }
+
+  .secret-entry-title {
+    font-size: 0.92rem;
   }
 }

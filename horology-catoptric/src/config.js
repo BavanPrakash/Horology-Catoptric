@@ -18,3 +18,20 @@ export const THEME = Object.freeze({
   ivoryText: '#f3e7c9',
   mutedIvory: '#bcae91',
 });
+
+export const DARK_FANTASY_THEME = Object.freeze({
+  obsidianBg: '#07080d',
+  stoneDeep: '#0d0f18',
+  stoneSlab: '#161926',
+  stoneTrim: '#292e42',
+  stoneShadow: '#05060a',
+  arcaneBlue: '#4de2ff',
+  arcaneViolet: '#9d6bff',
+  crystalAmethyst: '#c48aff',
+  crystalSapphire: '#58b8ff',
+  runeCore: '#e6f7ff',
+  portalGlow: '#7b5cff',
+  voidCrimson: '#d9488a',
+  silverText: '#e4ecff',
+  mutedSilver: '#97a3c2',
+});

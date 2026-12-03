@@ -2,9 +2,22 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { bindResetLevelConfirmController, initGame } from '../game.js';
-import { createAchievementManager } from '../src/achievements.js';
-import { PROGRESSION_STORAGE_KEY } from '../src/progression.js';
+import {
+  RESET_SCOPES,
+  bindResetGameConfirmController,
+  bindResetLevelConfirmController,
+  initGame,
+} from '../game.js';
+import { ACHIEVEMENTS_STORAGE_KEY, createAchievementManager } from '../src/achievements.js';
+import { PROGRESSION_STORAGE_KEY, createProgressionManager } from '../src/progression.js';
+import {
+  SECRET_PROGRESSION_STORAGE_KEY,
+  createSecretProgressionManager,
+} from '../src/secret-progression.js';
+import { getSecretChamberConfig } from '../src/levels/secret-levels.js';
+import { createSunSource } from '../src/light.js';
+import { createReflector } from '../src/reflectors.js';
+import { createReceiver } from '../src/receivers.js';
 
 function createMemoryStorage(initial = {}) {
   const store = new Map(Object.entries(initial));
@@ -330,6 +343,400 @@ describe('RESET GAME functionality (Phase 11+)', () => {
     assert.equal(resetLevelBtn.listenerCount('click'), 0);
     assert.equal(confirmBtn.listenerCount('click'), 0);
     assert.equal(cancelBtn.listenerCount('click'), 0);
+    game.destroy();
+  });
+});
+
+function createInteractiveMockEl(initialHidden = false) {
+  const listeners = new Map();
+  let addCount = 0;
+  return {
+    hidden: initialHidden,
+    disabled: false,
+    focused: false,
+    textContent: '',
+    addEventListener(type, fn) {
+      addCount += 1;
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    focus() {
+      this.focused = true;
+    },
+    click() {
+      if (this.disabled || this.hidden) return;
+      for (const fn of [...(listeners.get('click') ?? [])]) {
+        fn({ target: this });
+      }
+    },
+    dispatchBackdropClick() {
+      for (const fn of [...(listeners.get('click') ?? [])]) {
+        fn({ target: this });
+      }
+    },
+    listenerCount(type) {
+      return listeners.get(type)?.size ?? 0;
+    },
+    get addCount() {
+      return addCount;
+    },
+  };
+}
+
+function createResetDialogDomHarness() {
+  return {
+    resetGameBtn: createInteractiveMockEl(false),
+    dialogEl: createInteractiveMockEl(true),
+    titleEl: { textContent: '' },
+    bodyEl: { textContent: '' },
+    stepSelectEl: createInteractiveMockEl(false),
+    stepConfirmEl: createInteractiveMockEl(true),
+    warningEl: { textContent: '' },
+    resetMainBtn: createInteractiveMockEl(false),
+    resetMainDescEl: { textContent: '' },
+    resetSecretBtn: createInteractiveMockEl(true),
+    resetSecretDescEl: { textContent: '' },
+    resetBothBtn: createInteractiveMockEl(false),
+    resetBothDescEl: { textContent: '' },
+    cancelStep1Btn: createInteractiveMockEl(false),
+    confirmFinalBtn: createInteractiveMockEl(false),
+    backStep2Btn: createInteractiveMockEl(false),
+    cancelStep2Btn: createInteractiveMockEl(false),
+  };
+}
+
+function createSolvableSecretRegistry() {
+  return {
+    getChamberConfig(chamberId) {
+      const base = getSecretChamberConfig(chamberId);
+      return {
+        ...base,
+        sunSource: createSunSource({
+          x: 340,
+          y: 280,
+          direction: { x: 1, y: 0 },
+          maxLength: 900,
+          maxReflections: 6,
+        }),
+        reflectors: [
+          createReflector({
+            id: `reset-secret-${chamberId}-r1`,
+            x: 460,
+            y: 280,
+            angle: Math.PI / 6,
+            length: 60,
+            thickness: 9,
+            reflectivity: 0.96,
+          }),
+        ],
+        receivers: [
+          createReceiver({
+            id: `reset-secret-${chamberId}-rec1`,
+            x: 460,
+            y: 380,
+            radius: 22,
+          }),
+        ],
+      };
+    },
+  };
+}
+
+function createCompletedMainAndPartialSecret(storage) {
+  const main = createProgressionManager({ storage });
+  for (let i = 1; i <= 5; i += 1) main.completeLevel(i);
+  const secret = createSecretProgressionManager({ storage });
+  secret.unlockBonusAdventure();
+  secret.completeChamber(1);
+  secret.completeChamber(2);
+  const ach = createAchievementManager({ storage });
+  ach.unlock('first_steps', { silent: true });
+  ach.unlock('horological_legend', { silent: true });
+  ach.unlock('perfect_journey', { silent: true });
+  return { main, secret, ach };
+}
+
+describe('Separate Adventure Reset System & Two-Step Confirmation', () => {
+  it('1 & 2. verifies two-step HTML structure and locked vs unlocked dialog choices', () => {
+    const rootDir = path.resolve(import.meta.dirname, '..');
+    const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    assert.match(html, /id="btn-confirm-reset"[\s\S]*RESET MAIN ADVENTURE/);
+    assert.match(html, /id="btn-reset-secret"[\s\S]*RESET SECRET CHAMBERS/);
+    assert.match(html, /id="btn-reset-both"[\s\S]*RESET BOTH/);
+    assert.match(html, /id="btn-cancel-reset"[\s\S]*CANCEL/);
+    assert.match(html, /id="btn-confirm-reset-final"[\s\S]*CONFIRM/);
+    assert.match(html, /id="btn-back-reset"[\s\S]*BACK/);
+    assert.match(html, /id="btn-cancel-reset-confirm"[\s\S]*CANCEL/);
+
+    const storage = createMemoryStorage();
+    const { target, canvas } = createHarness();
+    const lockedGame = initGame(canvas, { target, storage });
+    const domLocked = createResetDialogDomHarness();
+    const ctrlLocked = bindResetGameConfirmController({ game: lockedGame, ...domLocked });
+
+    // Before Secret Chambers unlocks: RESET MAIN ADVENTURE, RESET BOTH, CANCEL visible; RESET SECRET CHAMBERS hidden & disabled
+    domLocked.resetGameBtn.click();
+    assert.equal(domLocked.dialogEl.hidden, false);
+    assert.equal(domLocked.stepSelectEl.hidden, false);
+    assert.equal(domLocked.stepConfirmEl.hidden, true);
+    assert.equal(domLocked.resetMainBtn.hidden, false);
+    assert.equal(domLocked.resetBothBtn.hidden, false);
+    assert.equal(domLocked.cancelStep1Btn.hidden, false);
+    assert.equal(domLocked.resetSecretBtn.hidden, true);
+    assert.equal(domLocked.resetSecretBtn.disabled, true);
+    assert.equal(ctrlLocked.selectScope(RESET_SCOPES.SECRET), false);
+    assert.equal(lockedGame.resetGame({ confirmed: true, scope: RESET_SCOPES.SECRET }).reset, false);
+
+    ctrlLocked.destroy();
+    lockedGame.destroy();
+
+    // After Secret Chambers unlocks: all 4 choices are visible & enabled
+    const s2 = createMemoryStorage();
+    createCompletedMainAndPartialSecret(s2);
+    const { target: t2, canvas: c2 } = createHarness();
+    const unlockedGame = initGame(c2, { target: t2, storage: s2 });
+    const domUnlocked = createResetDialogDomHarness();
+    const ctrlUnlocked = bindResetGameConfirmController({ game: unlockedGame, ...domUnlocked });
+
+    domUnlocked.resetGameBtn.click();
+    assert.equal(domUnlocked.dialogEl.hidden, false);
+    assert.equal(domUnlocked.resetMainBtn.hidden, false);
+    assert.equal(domUnlocked.resetSecretBtn.hidden, false);
+    assert.equal(domUnlocked.resetSecretBtn.disabled, false);
+    assert.equal(domUnlocked.resetBothBtn.hidden, false);
+    assert.equal(domUnlocked.cancelStep1Btn.hidden, false);
+
+    ctrlUnlocked.destroy();
+    unlockedGame.destroy();
+  });
+
+  it('3, 6, 7 & 8. RESET MAIN ADVENTURE requires two-step confirm, preserves Secret Chambers & achievements, and supports Back/Cancel cleanly', () => {
+    const storage = createMemoryStorage();
+    const { ach } = createCompletedMainAndPartialSecret(storage);
+    const { target, canvas } = createHarness();
+    const game = initGame(canvas, { target, storage });
+    const dom = createResetDialogDomHarness();
+    let completeCount = 0;
+    const ctrl = bindResetGameConfirmController({
+      game,
+      ...dom,
+      onResetComplete: () => {
+        completeCount += 1;
+      },
+    });
+
+    // Requires explicit confirmation at API level
+    assert.deepStrictEqual(game.resetGame({ scope: RESET_SCOPES.BOTH }), {
+      reset: false,
+      cancelled: true,
+    });
+    assert.equal(game.progression.isGameCompleted(), true);
+    assert.equal(game.secretProgression.isUnlocked(), true);
+
+    // Step 1 click does NOT execute reset yet -> advances to Step 2
+    dom.resetGameBtn.click();
+    dom.resetMainBtn.click();
+    assert.equal(dom.dialogEl.hidden, false);
+    assert.equal(dom.stepSelectEl.hidden, true);
+    assert.equal(dom.stepConfirmEl.hidden, false);
+    assert.match(dom.titleEl.textContent, /Main Adventure/i);
+    assert.match(dom.bodyEl.textContent, /Secret Chambers.*remain preserved/i);
+    assert.match(dom.warningEl.textContent, /Achievements are never deleted/i);
+    assert.equal(game.progression.isGameCompleted(), true);
+    assert.equal(completeCount, 0);
+
+    // BACK returns to Step 1 without changing data
+    dom.backStep2Btn.click();
+    assert.equal(dom.stepSelectEl.hidden, false);
+    assert.equal(dom.stepConfirmEl.hidden, true);
+    assert.equal(game.progression.isGameCompleted(), true);
+
+    // CANCEL from Step 2 closes dialog without changing data
+    dom.resetMainBtn.click();
+    dom.cancelStep2Btn.click();
+    assert.equal(dom.dialogEl.hidden, true);
+    assert.equal(game.progression.isGameCompleted(), true);
+    assert.deepStrictEqual(game.secretProgression.getCompletedChambers(), [1, 2]);
+
+    // Confirm Step 2 for RESET MAIN ADVENTURE -> Main resets to Level 1; Secret Chambers & achievements stay intact
+    dom.resetGameBtn.click();
+    dom.resetMainBtn.click();
+    dom.confirmFinalBtn.click();
+
+    assert.equal(completeCount, 1);
+    assert.equal(dom.dialogEl.hidden, true);
+    assert.equal(game.state.adventure, 'main');
+    assert.equal(game.getActiveLevel().id, 1);
+    assert.equal(game.progression.getHighestUnlockedLevel(), 1);
+    assert.deepStrictEqual(game.progression.getCompletedLevels(), []);
+    assert.equal(game.progression.isGameCompleted(), false);
+
+    // Secret Chambers unlock & [1, 2] progress preserved!
+    assert.equal(game.isSecretChambersUnlocked(), true);
+    assert.deepStrictEqual(game.secretProgression.getCompletedChambers(), [1, 2]);
+    assert.equal(game.secretProgression.getHighestUnlockedChamber(), 3);
+
+    // Achievements preserved in storage & manager!
+    assert.equal(ach.isUnlocked('first_steps'), true);
+    assert.equal(ach.isUnlocked('horological_legend'), true);
+    assert.equal(ach.isUnlocked('perfect_journey'), true);
+    assert.ok(storage.getItem(ACHIEVEMENTS_STORAGE_KEY) !== null);
+    assert.equal(createAchievementManager({ storage }).getUnlockedCount(), 3);
+
+    ctrl.destroy();
+    game.destroy();
+  });
+
+  it('4 & 8. RESET SECRET CHAMBERS resets bonus progress to Chamber 1 while preserving unlocked status, Main progress & achievements', () => {
+    const storage = createMemoryStorage();
+    createCompletedMainAndPartialSecret(storage);
+    const { target, canvas } = createHarness();
+    const game = initGame(canvas, {
+      target,
+      storage,
+      adventure: 'secret',
+      levelId: 3,
+      secretLevelRegistry: createSolvableSecretRegistry(),
+    });
+    assert.equal(game.state.adventure, 'secret');
+    assert.equal(game.state.currentLevel, 3);
+
+    const dom = createResetDialogDomHarness();
+    const ctrl = bindResetGameConfirmController({ game, ...dom });
+
+    dom.resetGameBtn.click();
+    dom.resetSecretBtn.click();
+    assert.equal(dom.stepConfirmEl.hidden, false);
+    assert.match(dom.titleEl.textContent, /Secret Chambers/i);
+    assert.match(dom.bodyEl.textContent, /Chamber 1/i);
+    assert.match(dom.warningEl.textContent, /Achievements are never deleted/i);
+    // Not reset yet prior to Step 2 confirm
+    assert.deepStrictEqual(game.secretProgression.getCompletedChambers(), [1, 2]);
+
+    dom.confirmFinalBtn.click();
+
+    // Secret Chambers reset to Chamber 1, still unlocked
+    assert.equal(game.state.adventure, 'secret');
+    assert.equal(game.getActiveLevel().id, 1);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.isSecretChambersUnlocked(), true);
+    assert.equal(game.secretProgression.getHighestUnlockedChamber(), 1);
+    assert.deepStrictEqual(game.secretProgression.getCompletedChambers(), []);
+    assert.equal(game.secretProgression.isBonusCompleted(), false);
+
+    // Main Adventure progress & achievements completely preserved
+    assert.equal(game.progression.isGameCompleted(), true);
+    assert.deepStrictEqual(game.progression.getCompletedLevels(), [1, 2, 3, 4, 5]);
+    assert.equal(createAchievementManager({ storage }).getUnlockedCount(), 3);
+
+    ctrl.destroy();
+    game.destroy();
+  });
+
+  it('5, 8, 9 & 10. RESET BOTH resets both adventures, relocks Secret Chambers, preserves achievements, closes overlays, and leaks zero listeners/loops', () => {
+    const storage = createMemoryStorage();
+    createCompletedMainAndPartialSecret(storage);
+    const { target, canvas } = createHarness();
+    const game = initGame(canvas, {
+      target,
+      storage,
+      adventure: 'secret',
+      levelId: 2,
+      secretLevelRegistry: createSolvableSecretRegistry(),
+    });
+
+    let rafCalls = 0;
+    game.start(() => {
+      rafCalls += 1;
+      return rafCalls;
+    });
+    const baseRaf = rafCalls;
+    const baseTargetAdd = target.addCount;
+    const baseCanvasAdd = canvas.addCount;
+
+    // Force Secret Chamber 2 into completed state so stale completion overlay state exists
+    const [mirror] = game.getActiveLevel().reflectors;
+    game.selectReflectorAt(mirror.x, mirror.y);
+    for (let i = 0; i < 3; i += 1) game.rotateSelectedReflector(1);
+    assert.equal(game.state.status, 'completed');
+    assert.equal(game.getNextLevelUiState().visible, true);
+
+    const dom = createResetDialogDomHarness();
+    let beforeExecCalled = 0;
+    let afterResetScope = null;
+    const ctrl = bindResetGameConfirmController({
+      game,
+      ...dom,
+      onBeforeExecute: () => {
+        beforeExecCalled += 1;
+      },
+      onResetComplete: ({ scope }) => {
+        afterResetScope = scope;
+      },
+    });
+
+    // Repeated open/back/cancel cycles before confirming
+    dom.resetGameBtn.click();
+    dom.resetBothBtn.click();
+    dom.backStep2Btn.click();
+    dom.cancelStep1Btn.click();
+    assert.equal(beforeExecCalled, 0);
+
+    // Confirm RESET BOTH
+    dom.resetGameBtn.click();
+    dom.resetBothBtn.click();
+    assert.match(dom.titleEl.textContent, /Both Adventures/i);
+    assert.match(dom.warningEl.textContent, /Achievements are never deleted/i);
+    dom.confirmFinalBtn.click();
+
+    assert.equal(beforeExecCalled, 1);
+    assert.equal(afterResetScope, RESET_SCOPES.BOTH);
+
+    // Exited Secret Chambers cleanly into clean Main Level 1 with stale completion cleared
+    assert.equal(game.state.adventure, 'main');
+    assert.equal(game.getActiveLevel().id, 1);
+    assert.equal(game.state.status, 'playing');
+    assert.equal(game.getNextLevelUiState().visible, false);
+
+    // Both progressions reset and Secret Chambers re-locked
+    assert.equal(game.progression.getHighestUnlockedLevel(), 1);
+    assert.deepStrictEqual(game.progression.getCompletedLevels(), []);
+    assert.equal(game.progression.isGameCompleted(), false);
+    assert.equal(game.isSecretChambersUnlocked(), false);
+    assert.deepStrictEqual(game.secretProgression.getSnapshot(), {
+      unlocked: false,
+      highestUnlockedChamber: 1,
+      completedChambers: [],
+      bonusCompleted: false,
+    });
+    assert.equal(storage.getItem(PROGRESSION_STORAGE_KEY), null);
+    assert.equal(storage.getItem(SECRET_PROGRESSION_STORAGE_KEY), null);
+    assert.equal(game.enterSecretChambers(1), null);
+    assert.equal(game.getAccessDeniedReason(), 'secret-locked');
+
+    // Achievements preserved!
+    assert.equal(createAchievementManager({ storage }).getUnlockedCount(), 3);
+
+    // No duplicate rAF loops or target/canvas listeners
+    assert.equal(rafCalls, baseRaf);
+    assert.equal(target.addCount, baseTargetAdd);
+    assert.equal(canvas.addCount, baseCanvasAdd);
+
+    // Clean teardown removes every dialog listener
+    ctrl.destroy();
+    assert.equal(dom.resetGameBtn.listenerCount('click'), 0);
+    assert.equal(dom.resetMainBtn.listenerCount('click'), 0);
+    assert.equal(dom.resetSecretBtn.listenerCount('click'), 0);
+    assert.equal(dom.resetBothBtn.listenerCount('click'), 0);
+    assert.equal(dom.cancelStep1Btn.listenerCount('click'), 0);
+    assert.equal(dom.confirmFinalBtn.listenerCount('click'), 0);
+    assert.equal(dom.backStep2Btn.listenerCount('click'), 0);
+    assert.equal(dom.cancelStep2Btn.listenerCount('click'), 0);
+    assert.equal(dom.dialogEl.listenerCount('click'), 0);
+
     game.destroy();
   });
 });

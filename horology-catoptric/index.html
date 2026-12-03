@@ -61,6 +61,7 @@
             <button type="button" id="btn-next-level" class="next-level-btn">NEXT LEVEL</button>
             <span id="next-level-label" class="next-level-label">Next: Level 2</span>
             <div id="game-completed-badge" class="game-completed-badge" hidden>GAME COMPLETED</div>
+            <button type="button" id="btn-enter-secret-chambers" class="secret-entry-btn" hidden disabled>SECRET CHAMBERS</button>
             <button type="button" id="btn-victory-menu" class="victory-menu-btn" hidden>Main Menu</button>
           </div>
         </div>
@@ -120,7 +121,7 @@
           </div>
         </dl>
 
-        <div class="hud-reserved">
+          <div class="hud-reserved">
           <div class="hud-objective-header">
             <p class="hud-reserved-title">Solar Collector &amp; Objective</p>
             <div class="hud-reserved-slots" aria-hidden="true">
@@ -128,6 +129,7 @@
             </div>
           </div>
           <p id="hud-objective" class="hud-reserved-note">Illuminate the solar collector to complete the chamber.</p>
+          <button type="button" id="btn-return-main-adventure" class="hud-menu-btn telemetry-return-btn" hidden>Return to Main Menu</button>
         </div>
 
         <div class="controls-bar telemetry-shortcuts" aria-label="Keyboard Shortcuts">
@@ -293,11 +295,62 @@
             <span class="menu-level-meta">Final<span class="menu-level-time"> · 06:00</span></span>
           </button>
         </div>
+        <div id="main-menu-secret-entry" class="main-menu-secret-entry" hidden>
+          <button type="button" id="btn-secret-chambers" class="secret-menu-entry-btn" disabled aria-disabled="true">
+            <span class="secret-entry-kicker">Bonus Adventure Unlocked</span>
+            <span class="secret-entry-title">SECRET CHAMBERS</span>
+            <span class="secret-entry-sub">Enter the Dark Fantasy Sanctums (Chambers 1–5)</span>
+          </button>
+        </div>
         <p id="main-menu-notice" class="main-menu-notice">Complete each chamber in order to unlock the next mechanism.</p>
         <div class="main-menu-actions">
           <button type="button" id="btn-back-to-start" class="hud-menu-btn main-menu-back-btn">Title Screen</button>
           <button type="button" id="btn-open-achievements" class="hud-menu-btn main-menu-achievements-btn">Achievements (0/8)</button>
           <button type="button" id="btn-start-game" class="next-level-btn main-menu-start-btn">Start Chamber 1</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="secret-menu-overlay" class="main-menu-overlay secret-menu-overlay" role="dialog" aria-modal="true" aria-labelledby="secret-menu-title" hidden>
+      <div class="main-menu-card secret-menu-card">
+        <div class="header-ornament secret-ornament" aria-hidden="true">
+          <span class="ornament-line"></span>
+          <span class="ornament-diamond"></span>
+          <span class="ornament-line"></span>
+        </div>
+        <h2 id="secret-menu-title" class="main-menu-title secret-menu-title">SECRET CHAMBERS</h2>
+        <p id="secret-menu-subtitle" class="main-menu-subtitle">Descend through five forbidden stone sanctums. Align arcane crystals, seal void rifts, and awaken ancient doorways before time expires.</p>
+        <div id="secret-menu-levels" class="main-menu-levels secret-menu-levels" role="group" aria-label="Select Secret Chamber">
+          <button type="button" class="menu-level-card secret-level-card" data-secret-chamber="1">
+            <span class="menu-level-num">Chamber 1</span>
+            <span class="menu-level-name">The Forgotten Sanctuary</span>
+            <span class="menu-level-meta">Initiate<span class="menu-level-time"> · 02:30</span></span>
+          </button>
+          <button type="button" class="menu-level-card secret-level-card" data-secret-chamber="2">
+            <span class="menu-level-num">Chamber 2</span>
+            <span class="menu-level-name">The Crystal Abyss</span>
+            <span class="menu-level-meta">Adept<span class="menu-level-time"> · 03:00</span></span>
+          </button>
+          <button type="button" class="menu-level-card secret-level-card" data-secret-chamber="3">
+            <span class="menu-level-num">Chamber 3</span>
+            <span class="menu-level-name">The Forgotten Oracle</span>
+            <span class="menu-level-meta">Arcane<span class="menu-level-time"> · 03:30</span></span>
+          </button>
+          <button type="button" class="menu-level-card secret-level-card" data-secret-chamber="4">
+            <span class="menu-level-num">Chamber 4</span>
+            <span class="menu-level-name">The Void Chamber</span>
+            <span class="menu-level-meta">Master<span class="menu-level-time"> · 04:00</span></span>
+          </button>
+          <button type="button" class="menu-level-card secret-level-card" data-secret-chamber="5">
+            <span class="menu-level-num">Chamber 5</span>
+            <span class="menu-level-name">The Eternal Sanctum</span>
+            <span class="menu-level-meta">Grandmaster<span class="menu-level-time"> · 04:30</span></span>
+          </button>
+        </div>
+        <p id="secret-menu-notice" class="main-menu-notice secret-menu-notice">Complete each Secret Chamber in order to unseal the next sanctum.</p>
+        <div class="main-menu-actions">
+          <button type="button" id="btn-secret-back-main" class="hud-menu-btn main-menu-back-btn">Return to Main Menu</button>
+          <button type="button" id="btn-secret-start" class="next-level-btn secret-start-btn main-menu-start-btn">Enter Chamber 1</button>
         </div>
       </div>
     </div>
@@ -346,29 +399,30 @@
     <div id="reset-confirm-dialog" class="reset-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="reset-dialog-title" hidden>
       <div class="reset-confirm-card">
         <h2 id="reset-dialog-title" class="reset-confirm-title">Reset Game Progress</h2>
-        <p id="reset-dialog-body" class="reset-confirm-body">Choose what progression to reset. Your unlocked achievements remain preserved and are never deleted.</p>
+        <p id="reset-dialog-body" class="reset-confirm-body">Choose which adventure progression to reset. Your unlocked achievements remain preserved.</p>
 
-        <div id="reset-step-options" class="reset-confirm-options">
-          <button type="button" id="btn-reset-choice-main" data-reset-scope="main" class="reset-dialog-btn reset-dialog-btn-choice">
-            <span class="reset-choice-label">Reset Main Adventure</span>
-            <span id="reset-choice-main-desc" class="reset-choice-desc">Resets Main Adventure to Level 1. Secret Chambers remains locked.</span>
+        <div id="reset-step-select" class="reset-confirm-actions reset-confirm-stack">
+          <button type="button" id="btn-confirm-reset" class="reset-dialog-btn reset-dialog-btn-option">
+            <span class="reset-btn-label">RESET MAIN ADVENTURE</span>
+            <span id="reset-main-desc" class="reset-btn-desc">Resets Main Adventure to Level 1. Secret Chambers remains locked.</span>
           </button>
-          <button type="button" id="btn-reset-choice-secret" data-reset-scope="secret" class="reset-dialog-btn reset-dialog-btn-choice reset-dialog-btn-secret" hidden disabled>
-            <span class="reset-choice-label">Reset Secret Chambers</span>
-            <span id="reset-choice-secret-desc" class="reset-choice-desc">Resets Secret Chambers to Chamber 1 while preserving unlock status and Main progress.</span>
+          <button type="button" id="btn-reset-secret" class="reset-dialog-btn reset-dialog-btn-option reset-dialog-btn-secret" hidden disabled>
+            <span class="reset-btn-label">RESET SECRET CHAMBERS</span>
+            <span id="reset-secret-desc" class="reset-btn-desc">Resets Secret Chambers to Chamber 1. Preserves unlocked status and Main Adventure progress.</span>
           </button>
-          <button type="button" id="btn-reset-choice-both" data-reset-scope="both" class="reset-dialog-btn reset-dialog-btn-confirm reset-dialog-btn-stack">
-            <span class="reset-choice-label">Reset Both</span>
-            <span id="reset-choice-both-desc" class="reset-choice-desc">Resets all game progression. Secret Chambers remains locked.</span>
+          <button type="button" id="btn-reset-both" class="reset-dialog-btn reset-dialog-btn-confirm">
+            <span class="reset-btn-label">RESET BOTH</span>
+            <span id="reset-both-desc" class="reset-btn-desc">Resets Main Adventure to Level 1 and clears Secret Chambers progression. Secret Chambers remains locked.</span>
           </button>
-          <button type="button" id="btn-cancel-reset" class="reset-dialog-btn reset-dialog-btn-cancel reset-dialog-btn-stack">Cancel</button>
+          <button type="button" id="btn-cancel-reset" class="reset-dialog-btn reset-dialog-btn-cancel">CANCEL</button>
         </div>
 
         <div id="reset-step-confirm" class="reset-step-confirm" hidden>
-          <p id="reset-confirm-summary" class="reset-confirm-summary"></p>
+          <p id="reset-confirm-warning" class="reset-confirm-warning">Your unlocked achievements remain preserved.</p>
           <div class="reset-confirm-actions">
-            <button type="button" id="btn-reset-step2-back" class="reset-dialog-btn reset-dialog-btn-cancel">Back</button>
-            <button type="button" id="btn-confirm-reset" class="reset-dialog-btn reset-dialog-btn-confirm">Confirm</button>
+            <button type="button" id="btn-back-reset" class="reset-dialog-btn reset-dialog-btn-cancel">BACK</button>
+            <button type="button" id="btn-cancel-reset-confirm" class="reset-dialog-btn reset-dialog-btn-cancel">CANCEL</button>
+            <button type="button" id="btn-confirm-reset-final" class="reset-dialog-btn reset-dialog-btn-confirm">CONFIRM</button>
           </div>
         </div>
       </div>

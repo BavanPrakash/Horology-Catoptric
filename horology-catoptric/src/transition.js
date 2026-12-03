@@ -19,6 +19,7 @@ export function createLevelTransitionController(options = {}) {
   const clearTimer = options.clearTimer ?? globalThis.clearTimeout?.bind(globalThis);
 
   let active = false;
+  let activeTheme = 'steampunk';
   let elapsedMs = 0;
   let progress = 0;
   let completedSwap = false;
@@ -60,6 +61,7 @@ export function createLevelTransitionController(options = {}) {
 
   function start({
     nextLevel = null,
+    theme = 'steampunk',
     onComplete = null,
     onError = null,
   } = {}) {
@@ -67,6 +69,7 @@ export function createLevelTransitionController(options = {}) {
       return false;
     }
     active = true;
+    activeTheme = theme === 'dark-fantasy' ? 'dark-fantasy' : 'steampunk';
     elapsedMs = 0;
     progress = 0;
     completedSwap = false;
@@ -146,6 +149,7 @@ export function createLevelTransitionController(options = {}) {
 
     return {
       active: true,
+      theme: activeTheme,
       phase,
       progress,
       elapsedMs,

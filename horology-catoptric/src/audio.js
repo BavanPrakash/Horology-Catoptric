@@ -20,6 +20,8 @@ const SFX_COOLDOWN_MS = Object.freeze({
 
 const MENU_MOTIF = [392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0, 523.25];
 const GAMEPLAY_MOTIF = [293.66, 349.23, 440.0, 523.25, 440.0, 392.0, 349.23, 329.63];
+const SECRET_MENU_MOTIF = [220.0, 261.63, 329.63, 392.0, 329.63, 293.66, 261.63, 246.94];
+const SECRET_GAMEPLAY_MOTIF = [196.0, 233.08, 293.66, 349.23, 392.0, 349.23, 293.66, 261.63];
 
 function clampUnit(value, fallback) {
   const num = Number(value);
@@ -305,6 +307,38 @@ export function createAudioManager(options = {}) {
         peakGain: 0.02,
         attack: 0.002,
       });
+    } else if (activeMusicMode === 'secret-menu' || activeMusicMode === 'secret-gameplay') {
+      const motif =
+        activeMusicMode === 'secret-menu' ? SECRET_MENU_MOTIF : SECRET_GAMEPLAY_MOTIF;
+      const note = motif[musicStep % motif.length];
+      playTone({
+        destination: musicGain,
+        type: 'sine',
+        frequency: note,
+        duration: 0.56,
+        peakGain: 0.068,
+        attack: 0.04,
+      });
+      if (musicStep % 4 === 0) {
+        playTone({
+          destination: musicGain,
+          type: 'triangle',
+          frequency: activeMusicMode === 'secret-menu' ? 110.0 : 98.0,
+          duration: 1.4,
+          peakGain: 0.052,
+          attack: 0.08,
+        });
+      }
+      if (musicStep % 2 === 1) {
+        playTone({
+          destination: musicGain,
+          type: 'sine',
+          frequency: note * 2,
+          duration: 0.28,
+          peakGain: 0.022,
+          attack: 0.02,
+        });
+      }
     }
 
     musicStep = (musicStep + 1) % 64;
@@ -368,7 +402,13 @@ export function createAudioManager(options = {}) {
     if (destroyed) {
       return;
     }
-    if (mode !== 'none' && mode !== 'menu' && mode !== 'gameplay') {
+    if (
+      mode !== 'none' &&
+      mode !== 'menu' &&
+      mode !== 'gameplay' &&
+      mode !== 'secret-menu' &&
+      mode !== 'secret-gameplay'
+    ) {
       return;
     }
     desiredMusicMode = mode;
