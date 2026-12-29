@@ -68,6 +68,10 @@ export class PlayerRenderer {
     const r = player.radius;
 
     ctx.save();
+    // Subtle shimmer flicker while invulnerable after a mainspring hazard hit
+    if ((player.invulnerableTimer ?? 0) > 0) {
+      ctx.globalAlpha = Math.sin(time * 28) > 0 ? 0.55 : 1;
+    }
 
     // 1. Trailing golden spark motes behind the automaton
     if (player.trail.length > 0) {

@@ -1,0 +1,236 @@
+/**
+ * Antique horological renderer for moving mainspring hazards:
+ * - Sweeping tension blades with coiling inner spiral springs & dashed warning arcs
+ * - Sliding escapement pistons with compressing zig-zag brass coils & ruby glow lamps
+ */
+import { getSweeperSegment } from '@/mechanics/HazardSystem.js';
+import { createBrassGradient } from './ProceduralTextures.js';
+
+export class HazardRenderer {
+  /**
+   * Draw all moving mainspring hazards in a chamber.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {Array<object>} hazards
+   * @param {number} time
+   */
+  drawHazards(ctx, hazards, time) {
+    if (!hazards || hazards.length === 0) return;
+
+    for (const h of hazards) {
+      if (h.active === false) continue;
+      if (h.type === 'sweeper') {
+        this._drawSweeper(ctx, h, time);
+      } else if (h.type === 'piston') {
+        this._drawPiston(ctx, h, time);
+      }
+    }
+  }
+
+  _drawSweeper(ctx, h, time) {
+    const { x, y, length = 110, startAngle = -Math.PI * 0.75, endAngle = -Math.PI * 0.25 } = h;
+    const seg = getSweeperSegment(h);
+    const speedGlow = 0.35 + (h.speedFactor ?? 0.5) * 0.65;
+
+    ctx.save();
+
+    // 1. Fair dashed sweep warning arc showing exact danger path
+    if (!h.continuous) {
+      const a0 = Math.min(startAngle, endAngle);
+      const a1 = Math.max(startAngle, endAngle);
+      ctx.save();
+      ctx.strokeStyle = `rgba(232, 108, 62, ${0.18 + 0.14 * speedGlow})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 8]);
+      ctx.beginPath();
+      ctx.arc(x, y, length, a0, a1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Soft translucent sweep cone tint
+      ctx.fillStyle = `rgba(210, 74, 38, ${0.045 + 0.03 * speedGlow})`;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.arc(x, y, length, a0, a1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Contact shadow beneath sweeping blade
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.lineWidth = (h.bladeWidth ?? 12) + 4;
+    ctx.beginPath();
+    ctx.moveTo(seg.p1.x + 3, seg.p1.y + 5);
+    ctx.lineTo(seg.p2.x + 3, seg.p2.y + 5);
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Blued-steel mainspring arm with incandescent danger edge
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(seg.angle);
+
+    // Tapered metallic blade silhouette
+    const halfW = (h.bladeWidth ?? 12) * 0.5;
+    ctx.fillStyle = '#2c2530';
+    ctx.strokeStyle = `rgba(255, 130, 68, ${0.55 + 0.45 * speedGlow})`;
+    ctx.lineWidth = 1.8;
+    ctx.shadowColor = 'rgba(255, 96, 42, 0.65)';
+    ctx.shadowBlur = 10 * speedGlow;
+    ctx.beginPath();
+    ctx.moveTo(14, -halfW * 1.15);
+    ctx.lineTo(length, -halfW * 0.6);
+    ctx.arc(length, 0, halfW * 0.65, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(14, halfW * 1.15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing copper-amber tension vein running down the blade
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = `rgba(255, 208, 122, ${0.5 + 0.5 * speedGlow})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(length - 8, 0);
+    ctx.stroke();
+
+    // Weighted tip jewel cap
+    ctx.beginPath();
+    ctx.arc(length - 2, 0, halfW * 0.85, 0, Math.PI * 2);
+    ctx.fillStyle = createBrassGradient(ctx, length - 2, 0, halfW * 0.85);
+    ctx.fill();
+    ctx.strokeStyle = '#ff884d';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.restore();
+
+    // 4. Coiled tension mainspring anchor pivot
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.fillStyle = '#1b1109';
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = '#c9933b';
+    ctx.stroke();
+
+    // Dynamic inner spiral spring tightening/uncoiling with arm angle
+    ctx.beginPath();
+    const twist = (h.phase ?? 0.5) * 0.55;
+    for (let i = 0; i <= 52; i += 1) {
+      const u = i / 52;
+      const theta = u * Math.PI * 2 * 3.1 + seg.angle * 0.5 + twist;
+      const r = 5 + u * 15;
+      const sx = Math.cos(theta) * r;
+      const sy = Math.sin(theta) * r;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.strokeStyle = `rgba(255, 198, 92, ${0.65 + 0.25 * Math.sin(time * 6)})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Central brass hub cap
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fillStyle = createBrassGradient(ctx, 0, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#fae19e';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  _drawPiston(ctx, h, time) {
+    const p1 = h.p1 ?? { x: 0, y: 0 };
+    const p2 = h.p2 ?? { x: 0, y: 0 };
+    const cx = h.currentX ?? p1.x;
+    const cy = h.currentY ?? p1.y;
+    const radius = h.radius ?? 18;
+    const speedGlow = 0.35 + (h.speedFactor ?? 0.5) * 0.65;
+
+    ctx.save();
+
+    // 1. Fair recessed track rail showing complete piston stroke path
+    ctx.strokeStyle = 'rgba(232, 108, 62, 0.28)';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 2. Dynamic compressing/stretching zig-zag brass mainspring coil
+    const dx = cx - p1.x;
+    const dy = cy - p1.y;
+    const len = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+    if (len > 10) {
+      ctx.save();
+      ctx.translate(p1.x, p1.y);
+      ctx.rotate(angle);
+      const coils = 8;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let i = 1; i < coils; i += 1) {
+        const sx = (i / coils) * len;
+        const sy = i % 2 === 0 ? -9 : 9;
+        ctx.lineTo(sx, sy);
+      }
+      ctx.lineTo(len, 0);
+      ctx.strokeStyle = '#d9a44a';
+      ctx.lineWidth = 2.6;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Anchor socket at p1
+    ctx.beginPath();
+    ctx.arc(p1.x, p1.y, 12, 0, Math.PI * 2);
+    ctx.fillStyle = createBrassGradient(ctx, p1.x, p1.y, 12);
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#3a2208';
+    ctx.stroke();
+
+    // 4. Moving piston head with glowing ruby hazard lamp
+    ctx.beginPath();
+    ctx.arc(cx + 2, cy + 4, radius + 1, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = createBrassGradient(ctx, cx, cy, radius);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(255, 134, 72, ${0.65 + 0.35 * speedGlow})`;
+    ctx.shadowColor = 'rgba(255, 92, 42, 0.65)';
+    ctx.shadowBlur = 12 * speedGlow;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Inner incandescent ruby warning core
+    const pulse = 0.78 + Math.sin(time * 7) * 0.22;
+    const lamp = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, radius * 0.56);
+    lamp.addColorStop(0, '#fff0da');
+    lamp.addColorStop(0.45, `rgba(255, 98, 52, ${pulse})`);
+    lamp.addColorStop(1, '#581108');
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 0.56, 0, Math.PI * 2);
+    ctx.fillStyle = lamp;
+    ctx.fill();
+
+    ctx.restore();
+  }
+}

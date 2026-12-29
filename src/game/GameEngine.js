@@ -15,6 +15,12 @@ import {
   updatePressurePlates,
   updateWeights,
 } from '@/mechanics/GravitySystem.js';
+import {
+  applyHazardHit,
+  checkHazardCollisions,
+  HAZARD_CONFIG,
+  updateHazards,
+} from '@/mechanics/HazardSystem.js';
 import { instantiateLevel, updateGates, updateReceivers } from '@/mechanics/Mechanism.js';
 import { getGateSegment, RayTracer } from '@/optics/RayTracer.js';
 
@@ -72,6 +78,9 @@ export class GameEngine {
     this.draggingMirrorId = null;
     this.dragOffset = 0;
     this.dragStartAngle = 0;
+    this.hitstopTimer = 0;
+    this.shakeTimer = 0;
+    this.hazardHits = 0;
 
     this._bindEvents();
   }
@@ -110,6 +119,9 @@ export class GameEngine {
     this.moves = 0;
     this.time = 0;
     this.elapsedTime = 0;
+    this.hitstopTimer = 0;
+    this.shakeTimer = 0;
+    this.hazardHits = 0;
     this.hoveredMirrorId = null;
     this.selectedMirrorId = showTitle
       ? null
@@ -216,7 +228,17 @@ export class GameEngine {
     if (!this.level) return;
     if (this.stateMachine.current === GAME_STATES.PAUSED) return;
 
+    this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      return;
+    }
+
     this.time += dt;
+
+    // Animate moving mainspring hazards even on ambient preview frames
+    updateHazards(this.level.hazards, this.time);
 
     if (this.stateMachine.current === GAME_STATES.PLAYING) {
       this.elapsedTime += dt;
@@ -226,6 +248,24 @@ export class GameEngine {
         const precisionMode = this.keysDown.has('shift');
         updatePlayer(this.player, moveInput, precisionMode, dt, this.level);
         this.jumpQueued = false;
+
+        // Check fair moving mainspring hazard collisions
+        const hit = checkHazardCollisions(this.player, this.level.hazards);
+        if (hit) {
+          this.hazardHits += 1;
+          this.hitstopTimer = HAZARD_CONFIG.HITSTOP_DURATION;
+          this.shakeTimer = HAZARD_CONFIG.SHAKE_DURATION;
+          const { rewound } = applyHazardHit(this.player, hit.normal, this.level.spawn);
+          this.eventBus.emit('hazard:hit', {
+            hazardId: hit.hazard.id,
+            integrity: this.player.integrity,
+            rewound,
+          });
+          this.eventBus.emit('audio:springhit');
+          if (rewound) {
+            this.eventBus.emit('hazard:rewind', { spawn: { ...this.level.spawn } });
+          }
+        }
       }
 
       // Build active walls (permanent bulkheads + closed shutters) for weight physics
@@ -527,6 +567,7 @@ export class GameEngine {
       objectives: this.objectives,
       beams: this.beams,
       time: this.time,
+      shakeIntensity: this.shakeTimer / HAZARD_CONFIG.SHAKE_DURATION,
       hoveredMirrorId: this.hoveredMirrorId,
       selectedMirrorId: this.selectedMirrorId,
       state: this.stateMachine.current,
@@ -534,6 +575,7 @@ export class GameEngine {
   }
 
   getHudSnapshot() {
+    const hazardsActive = Boolean(this.level?.hazards?.length > 0);
     return {
       levelId: this.level?.id ?? null,
       levelIndex: this.currentLevelIndex,
@@ -545,6 +587,10 @@ export class GameEngine {
       state: this.stateMachine.current,
       gravityActive: hasGravity(this.level),
       gravityDirection: this.level?.gravity ? Math.sign(this.level.gravity.y) : 0,
+      hazardsActive,
+      integrity: this.player?.integrity ?? HAZARD_CONFIG.MAX_INTEGRITY,
+      maxIntegrity: this.player?.maxIntegrity ?? HAZARD_CONFIG.MAX_INTEGRITY,
+      hazardHits: this.hazardHits,
       litCount: this.level ? this.level.receivers.filter((r) => r.lit).length : 0,
       receiverCount: this.level?.receivers.length ?? 0,
       objectives: this.objectives.map((o) => ({

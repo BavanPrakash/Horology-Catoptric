@@ -1,5 +1,6 @@
 import { AtmosphericLayer } from './AtmosphericLayer.js';
 import { ChamberRenderer } from './ChamberRenderer.js';
+import { HazardRenderer } from './HazardRenderer.js';
 import { MechanicalRenderer } from './MechanicalRenderer.js';
 import { OpticsRenderer } from './OpticsRenderer.js';
 import { PlayerRenderer } from './PlayerRenderer.js';
@@ -7,24 +8,13 @@ import { ProceduralTextures } from './ProceduralTextures.js';
 
 /**
  * Layered HTML5 Canvas compositor for Horology Catoptric.
- *
- * Render order:
- *  1. Cached guilloché watch-case backdrop & corner brass filigree
- *  2. Distant skeleton gears, breathing mainspring, oscillating balance wheel, sunshafts
- *  3. Chamber floor architecture, drafting plates, conduits, ambient pinions & starting alcove
- *  4. Interactive interlocking brass gear train
- *  5. Structural riveted bulkheads / walls, plates, weights, gates & boundary feedback glow
- *  6. Solar receiver sub-dials & optional splitters / optical filters
- *  7. Volumetric multi-pass golden sunbeams & starburst contact flares
- *  8. Interaction tether, sun-lantern emitters & gimballed brass catoptric mirrors
- *  9. Playable glowing clockwork automaton (player) & diegetic Q/E prompt
- * 10. Foreground golden dust motes, bokeh orbs, sepia patina grain & optical vignette
  */
 export class Renderer {
   constructor() {
     this.textures = new ProceduralTextures();
     this.atmosphere = new AtmosphericLayer();
     this.chamber = new ChamberRenderer();
+    this.hazards = new HazardRenderer();
     this.mechanics = new MechanicalRenderer();
     this.optics = new OpticsRenderer();
     this.playerRenderer = new PlayerRenderer();
@@ -35,7 +25,25 @@ export class Renderer {
    * @param {object} frameState
    */
   render(ctx, frameState) {
-    const { level, beams, time, hoveredMirrorId, selectedMirrorId, player, objectives } = frameState;
+    const {
+      level,
+      beams,
+      time,
+      shakeIntensity = 0,
+      hoveredMirrorId,
+      selectedMirrorId,
+      player,
+      objectives,
+    } = frameState;
+
+    ctx.save();
+    if (shakeIntensity > 0.01) {
+      const mag = shakeIntensity * 6.5;
+      ctx.translate(
+        Math.sin(time * 95) * mag,
+        Math.cos(time * 112) * mag
+      );
+    }
 
     // 1 & 2. Atmospheric antique mechanical world
     this.atmosphere.drawBackground(ctx, time, this.textures);
@@ -113,6 +121,9 @@ export class Renderer {
         );
       }
 
+      // 8. Moving mainspring clockwork hazards
+      this.hazards.drawHazards(ctx, level.hazards, time);
+
       // 9. Playable glowing brass automaton & subtle diegetic interaction prompt
       if (player) {
         this.playerRenderer.drawPlayer(ctx, player, time);
@@ -120,8 +131,16 @@ export class Renderer {
       }
     }
 
-    // 9. Foreground dust, bokeh, patina grain & warm vignette
+    // 10. Foreground dust, bokeh, patina grain & warm vignette
     const dustIntensity = level?.receivers?.some((r) => r.lit) ? 1.25 : 1;
     this.atmosphere.drawForeground(ctx, time, this.textures, dustIntensity);
+
+    // Subtle warm crimson-gold impact flash when struck by a mainspring hazard
+    if (shakeIntensity > 0.05) {
+      ctx.fillStyle = `rgba(210, 68, 36, ${shakeIntensity * 0.22})`;
+      ctx.fillRect(0, 0, 1280, 720);
+    }
+
+    ctx.restore();
   }
 }

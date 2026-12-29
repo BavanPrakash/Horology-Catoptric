@@ -87,6 +87,19 @@ export function validateLevel(level) {
       errors.push(`weight "${weight.id}" must have a positive radius.`);
     }
   }
+  for (const hazard of level.hazards ?? []) {
+    checkUniqueId(hazard, 'hazard');
+    if (hazard.type !== 'sweeper' && hazard.type !== 'piston') {
+      errors.push(`hazard "${hazard.id}" must have type "sweeper" or "piston".`);
+    }
+    if (hazard.type === 'sweeper') {
+      checkBounds(hazard.x, hazard.y, `hazard "${hazard.id}"`);
+    }
+    if (hazard.type === 'piston') {
+      checkBounds(hazard.p1.x, hazard.p1.y, `hazard "${hazard.id}" p1`);
+      checkBounds(hazard.p2.x, hazard.p2.y, `hazard "${hazard.id}" p2`);
+    }
+  }
   for (const g of level.gears ?? []) {
     checkUniqueId(g, 'gear');
     if (typeof g.teeth !== 'number' || g.teeth < 6) {

@@ -45,7 +45,7 @@ describe('Level I playtest, objective validation & chamber progression', () => {
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
   });
 
-  it('advances cleanly from Chamber I to Chamber II on Enter, and reaches VICTORY after Chamber IV', () => {
+  it('advances cleanly from Chamber I to Chamber II on Enter, and reaches VICTORY after final chamber', () => {
     const engine = new GameEngine({ levels: LEVELS });
     const onVictory = vi.fn();
     engine.eventBus.on('game:victory', onVictory);
@@ -65,15 +65,13 @@ describe('Level I playtest, objective validation & chamber progression', () => {
     expect(engine.stateMachine.current).toBe(GAME_STATES.PLAYING);
     expect(engine.moves).toBe(0);
 
-    // Jump to final chamber (Level IV) and complete -> triggers VICTORY state
+    // Jump to final chamber (Chamber V: Mainspring Vault) and complete -> triggers VICTORY state
     engine.loadLevelByIndex(LEVELS.length - 1);
     expect(engine.hasNextLevel()).toBe(false);
     for (const m of engine.level.mirrors) {
       if (m.solutionAngle !== undefined) engine.setMirrorAngle(m.id, m.solutionAngle);
     }
-    engine.level.weights[0].x = engine.level.pressurePlates[0].x;
-    engine.level.weights[0].y = 458;
-    for (let i = 0; i < 110; i += 1) engine.update(1 / 60);
+    for (let i = 0; i < 100; i += 1) engine.update(1 / 60);
 
     expect(engine.stateMachine.current).toBe(GAME_STATES.VICTORY);
     expect(onVictory).toHaveBeenCalledTimes(1);

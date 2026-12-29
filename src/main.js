@@ -26,6 +26,7 @@ function bootstrap() {
   const hudObjectivesList = document.getElementById('hud-objectives-list');
   const hudTitle = document.getElementById('hud-level-title');
   const hudStatus = document.getElementById('hud-status');
+  const hudIntegrity = document.getElementById('hud-integrity');
   const hudGravity = document.getElementById('hud-gravity');
   const hudTimer = document.getElementById('hud-timer');
   const hudMoves = document.getElementById('hud-moves');
@@ -128,6 +129,7 @@ function bootstrap() {
   input.attach();
 
   eventBus.on('audio:tick', () => audio.playTick());
+  eventBus.on('audio:springhit', () => audio.playSpringHit());
 
   eventBus.on('level:loaded', (snapshot) => {
     if (hudTitle) hudTitle.textContent = snapshot.title;
@@ -160,6 +162,14 @@ function bootstrap() {
     if (hudGravity) {
       hudGravity.classList.toggle('is-hidden', !snapshot.gravityActive);
       hudGravity.textContent = snapshot.gravityDirection < 0 ? 'Grav ↑' : 'Grav ↓';
+    }
+    if (hudIntegrity) {
+      hudIntegrity.classList.toggle('is-hidden', !snapshot.hazardsActive);
+      if (snapshot.hazardsActive) {
+        const filled = '✦'.repeat(Math.max(0, snapshot.integrity));
+        const empty = '✧'.repeat(Math.max(0, snapshot.maxIntegrity - snapshot.integrity));
+        hudIntegrity.textContent = filled + empty;
+      }
     }
     if (hudStatus) {
       const solved =

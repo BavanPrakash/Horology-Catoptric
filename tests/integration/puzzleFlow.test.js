@@ -5,6 +5,7 @@ import { level01Chronometer } from '@/levels/level01_chronometer.js';
 import { level02Bifurcation } from '@/levels/level02_bifurcation.js';
 import { level03Shutter } from '@/levels/level03_shutter.js';
 import { level04Pendulum } from '@/levels/level04_pendulum.js';
+import { level05Mainspring } from '@/levels/level05_mainspring.js';
 
 function alignSolutions(engine, levelDef) {
   for (const el of [...(levelDef.mirrors ?? []), ...(levelDef.splitters ?? [])]) {
@@ -97,6 +98,25 @@ describe('Integration: optical puzzle solutions across all levels', () => {
 
     expect(engine.level.pressurePlates[0].pressed).toBe(true);
     expect(engine.level.gates[0].isOpen).toBe(true);
+    expect(engine.level.receivers[0].charge).toBe(1);
+    expect(engine.level.gears[0].angularVelocity).toBeGreaterThan(0);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level V: Mainspring Vault while animating moving sweeper & piston hazards', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level05Mainspring);
+
+    expect(engine.level.hazards).toHaveLength(2);
+    alignSolutions(engine, level05Mainspring);
+
+    for (let i = 0; i < 80; i += 1) engine.update(1 / 60);
+
+    // Hazards actively animate without blocking the safe alcove or solved beam path
+    expect(engine.level.hazards[0].currentAngle).not.toBe(
+      level05Mainspring.hazards[0].startAngle
+    );
+    expect(engine.level.hitElementIds).toContain('reflector-v-fixed');
     expect(engine.level.receivers[0].charge).toBe(1);
     expect(engine.level.gears[0].angularVelocity).toBeGreaterThan(0);
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);

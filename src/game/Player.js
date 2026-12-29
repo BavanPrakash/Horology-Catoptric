@@ -34,6 +34,9 @@ export function createPlayer(x = 240, y = 510) {
     jumpBufferTimer: 0,
     bobPhase: 0,
     bumpFlash: 0,
+    invulnerableTimer: 0,
+    integrity: 3,
+    maxIntegrity: 3,
     boundaryHit: false,
     obstacleHit: false,
     nearestMirrorId: null,
@@ -73,6 +76,7 @@ function approachVelocity(current, target, dt) {
  */
 export function updatePlayer(player, moveInput, precisionMode, dt, world) {
   player.precisionMode = Boolean(precisionMode);
+  player.invulnerableTimer = Math.max(0, (player.invulnerableTimer ?? 0) - dt);
   const gravityActive = hasGravity(world);
 
   const speedCap =

@@ -114,6 +114,16 @@ export function instantiateLevel(levelDef) {
       vy: 0,
       grounded: false,
     })),
+    hazards: (levelDef.hazards ?? []).map((h) => ({
+      ...h,
+      p1: h.p1 ? { ...h.p1 } : undefined,
+      p2: h.p2 ? { ...h.p2 } : undefined,
+      currentAngle: h.startAngle ?? 0,
+      currentX: h.p1?.x ?? 0,
+      currentY: h.p1?.y ?? 0,
+      phase: 0,
+      speedFactor: 0,
+    })),
     receivers: levelDef.receivers.map((r) => ({
       ...r,
       charge: 0,
