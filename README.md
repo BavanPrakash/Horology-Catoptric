@@ -31,7 +31,7 @@ npm run check
 - **Rotate Optics:** Drag any brass mirror/splitter directly, scroll wheel, or press **`Q` / `E`** (rotates nearest mirror in reach, or selected optic).
 - **Cycle Selected Optic:** `Tab` · **Pause:** `Esc` / `P` · **Reset Chamber:** `R`.
 
-## Eight-Chamber Campaign
+## Ten-Chamber Campaign
 
 | Chamber | Title | Core Mechanics |
 | --- | --- | --- |
@@ -44,6 +44,7 @@ npm run check
 | VII | **The Grand Catoptric** | Light-blocking sweeping mainspring braked by a solar latch dial + crystal splitter |
 | VIII | **The Slipping Mainspring** | 3-stage finale combining slipping tension surges, stabilizer brake dial, shutter gate & coupled mirrors |
 | IX | **The Cathedral Array** | Dual-color reflection lattice, counter-geared (`-1`) coupled mirrors, optical relay repeaters & twin escapement towers |
+| X | **The Broken Escapement** | 4-stage grand restoration: shutter gate, ruby dial braking mainspring & pivoting broken mirror into golden→sapphire relay heart |
 
 ## Scripts
 

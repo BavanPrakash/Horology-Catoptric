@@ -10,6 +10,7 @@ import { level06Polarity } from '@/levels/level06_polarity.js';
 import { level07GrandChronometer } from '@/levels/level07_grand_chronometer.js';
 import { level08SlippingMainspring } from '@/levels/level08_slipping_mainspring.js';
 import { level09CathedralArray } from '@/levels/level09_cathedral_array.js';
+import { level10BrokenEscapement } from '@/levels/level10_broken_escapement.js';
 
 function alignSolutions(engine, levelDef) {
   for (const el of [...(levelDef.mirrors ?? []), ...(levelDef.splitters ?? [])]) {
@@ -205,6 +206,40 @@ describe('Integration: optical puzzle solutions across all levels', () => {
     expect(engine.level.receivers[1].charge).toBe(1);
     expect(engine.level.gears[0].angularVelocity).toBeGreaterThan(0);
     expect(engine.level.gears[2].angularVelocity).toBeGreaterThan(0);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level X: Broken Escapement across all 4 restoration stages', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level10BrokenEscapement);
+
+    expect(engine.objectives).toHaveLength(4);
+    expect(engine.level.mirrors.find((m) => m.id === 'mirror-esc-broken').angle).toBeCloseTo(-0.12);
+
+    // Stage I: place counterweight onto anchor plate to open shutter gate
+    engine.level.weights[0].x = engine.level.pressurePlates[0].x;
+    engine.level.weights[0].y = 528;
+
+    // Stage II: split golden beam through ruby filter into pivot dial
+    alignSolutions(engine, level10BrokenEscapement);
+
+    // Step 4.5s so gate opens, ruby dial charges, blade brakes, broken mirror pivots to 45°,
+    // relay fires sapphire beam, and 3-gear escapement heart awakens!
+    for (let i = 0; i < 270; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.gates[0].isOpen).toBe(true);
+    expect(engine.level.mainspring.stabilized).toBe(true);
+    expect(engine.level.hazards[0].braked).toBe(true);
+    expect(engine.level.mirrors.find((m) => m.id === 'mirror-esc-broken').angle).toBeCloseTo(
+      Math.PI / 4,
+      1
+    );
+    expect(engine.level.relays[0].lit).toBe(true);
+    expect(engine.level.receivers[1].charge).toBe(1);
+    expect(engine.level.gears[1].angularVelocity).toBeGreaterThan(0);
+    expect(engine.level.gears[2].angularVelocity).toBeLessThan(0);
+    expect(engine.level.gears[3].angularVelocity).toBeGreaterThan(0);
+    expect(engine.objectives.every((o) => o.done)).toBe(true);
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
   });
 });
