@@ -1,4 +1,5 @@
 import './styles/theme.css';
+import './styles/global.css';
 import './styles/main.css';
 
 import { AudioManager } from '@/core/AudioManager.js';

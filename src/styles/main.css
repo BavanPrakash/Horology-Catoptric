@@ -1,28 +1,15 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+/**
+ * Horology Catoptric — Stage, HUD, Menus & Overlay Components
+ * Consumes design tokens defined in theme.css and base rules from global.css.
+ */
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 30%, #2f1e10 0%, #140c06 54%, #070402 100%);
-  color: var(--parchment);
-  font-family: var(--font-body);
-  -webkit-font-smoothing: antialiased;
-}
-
+/* ── Main Viewport Shell & Antique Pocket-Watch Case ───────────────── */
 .horology-shell {
   display: grid;
   place-items: center;
   width: 100%;
   height: 100%;
-  padding: 18px 16px 14px;
+  padding: var(--space-4) var(--space-4) var(--space-3);
 }
 
 .watch-stage {
@@ -34,21 +21,20 @@ body {
   max-height: calc(100vh - 28px);
 }
 
-/* Ornamental antique pocket-watch crown & pendant bow */
 .watch-crown {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   margin-bottom: -3px;
-  z-index: 2;
+  z-index: var(--z-crown);
   pointer-events: none;
 }
 
 .crown-bow {
   width: 44px;
   height: 18px;
-  border: 3px solid #c9933b;
+  border: 3px solid var(--brass-warm);
   border-bottom: none;
   border-radius: 26px 26px 0 0;
   box-shadow:
@@ -59,9 +45,9 @@ body {
 .crown-neck {
   width: 56px;
   height: 9px;
-  border-radius: 4px 4px 2px 2px;
-  background: linear-gradient(90deg, #5d3b0f 0%, #e8be66 28%, #fff1be 50%, #c9933b 74%, #4f310b 100%);
-  border: 1px solid #fae19e;
+  border-radius: var(--radius-xs) var(--radius-xs) 2px 2px;
+  background: var(--gradient-crown);
+  border: 1px solid var(--brass-gleam);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
 }
 
@@ -70,15 +56,11 @@ body {
   width: 100%;
   aspect-ratio: 16 / 9;
   max-height: calc(100vh - 54px);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: var(--obsidian);
-  border: 2.5px solid #c9933b;
-  box-shadow:
-    0 32px 90px rgba(0, 0, 0, 0.78),
-    0 0 0 1px rgba(250, 225, 158, 0.3),
-    inset 0 0 0 1px rgba(250, 225, 158, 0.22),
-    0 0 50px rgba(230, 141, 33, 0.14);
+  border: 2.5px solid var(--brass-warm);
+  box-shadow: var(--shadow-case);
 }
 
 #game-canvas {
@@ -89,7 +71,7 @@ body {
   touch-action: none;
 }
 
-/* HUD Bars */
+/* ── Top & Bottom HUD Bars ─────────────────────────────────────────── */
 .hud-bar {
   position: absolute;
   left: 0;
@@ -97,10 +79,10 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 22px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
   pointer-events: none;
-  transition: opacity 420ms ease, transform 420ms ease;
+  transition: opacity var(--duration-slow) ease, transform var(--duration-slow) ease;
 }
 
 .hud-bar.is-concealed {
@@ -110,7 +92,7 @@ body {
 
 .hud-top {
   top: 0;
-  background: linear-gradient(180deg, rgba(12, 7, 4, 0.84) 0%, rgba(12, 7, 4, 0) 100%);
+  background: linear-gradient(180deg, var(--bg-hud-fade) 0%, rgba(12, 7, 4, 0) 100%);
 }
 
 .hud-top.is-concealed {
@@ -120,7 +102,7 @@ body {
 .hud-bottom {
   bottom: 0;
   justify-content: center;
-  background: linear-gradient(0deg, rgba(12, 7, 4, 0.84) 0%, rgba(12, 7, 4, 0) 100%);
+  background: linear-gradient(0deg, var(--bg-hud-fade) 0%, rgba(12, 7, 4, 0) 100%);
 }
 
 .hud-bottom.is-concealed {
@@ -135,27 +117,26 @@ body {
 
 .hud-eyebrow {
   font-family: var(--font-display);
-  font-size: 0.68rem;
-  letter-spacing: 0.24em;
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wider);
   text-transform: uppercase;
   color: var(--brass-bright);
   opacity: 0.92;
 }
 
 .hud-title {
-  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(0.95rem, 1.5vw, 1.25rem);
+  font-size: clamp(0.95rem, 1.5vw, var(--text-lg));
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--ivory);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.88);
+  color: var(--text-ivory);
+  text-shadow: var(--shadow-text);
 }
 
 .hud-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   pointer-events: auto;
 }
 
@@ -164,55 +145,47 @@ body {
 }
 
 .hud-badge {
-  padding: 4px 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(232, 190, 102, 0.45);
+  padding: var(--space-1) 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-brass);
   background: rgba(24, 15, 8, 0.82);
   font-family: var(--font-display);
-  font-size: 0.68rem;
-  letter-spacing: 0.14em;
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--brass-gleam);
-}
-
-.hud-badge.is-hidden {
-  display: none;
 }
 
 .hud-badge.is-solved {
   border-color: var(--sunbeam-gold);
   background: rgba(230, 141, 33, 0.3);
   box-shadow: var(--shadow-glow-gold);
-  color: var(--ivory);
-}
-
-.hud-metric {
-  font-family: var(--font-display);
-  font-size: 0.74rem;
-  letter-spacing: 0.08em;
-  color: var(--parchment);
-  opacity: 0.92;
-}
-
-.tabular {
-  font-variant-numeric: tabular-nums;
+  color: var(--text-ivory);
 }
 
 .hud-sparks {
   letter-spacing: 0.16em;
-  color: #ffe28c;
+  color: var(--spark-gold);
   text-shadow: 0 0 8px rgba(255, 203, 87, 0.55);
 }
 
-.brass-btn-icon {
-  min-width: 30px;
-  height: 28px;
-  padding: 0 8px;
-  font-size: 0.85rem;
-  display: inline-grid;
-  place-items: center;
+.hud-metric {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-primary);
+  opacity: 0.92;
 }
 
+.hud-hint {
+  font-size: clamp(0.88rem, 1.35vw, var(--text-md));
+  font-style: italic;
+  color: var(--text-secondary);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92);
+  text-align: center;
+}
+
+/* ── Compact Chamber Selector Pills (I–XV) ─────────────────────────── */
 .level-pills {
   display: flex;
   flex-wrap: wrap;
@@ -232,72 +205,85 @@ body {
   color: rgba(243, 228, 195, 0.78);
   font-family: var(--font-display);
   font-size: 0.64rem;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-tight);
   cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  transition:
+    border-color var(--duration-fast) ease,
+    background var(--duration-fast) ease,
+    color var(--duration-fast) ease;
 }
 
 .level-pill:hover {
   border-color: var(--brass-gleam);
-  color: var(--ivory);
+  color: var(--text-ivory);
 }
 
 .level-pill.is-cleared {
   border-color: rgba(250, 224, 152, 0.72);
-  color: #fae19e;
+  color: var(--brass-gleam);
   box-shadow: inset 0 0 8px rgba(255, 203, 87, 0.25);
 }
 
 .level-pill.is-active {
-  border-color: #fff0be;
-  background: linear-gradient(180deg, rgba(218, 160, 56, 0.9) 0%, rgba(132, 86, 18, 0.92) 100%);
-  color: #160c04;
+  border-color: var(--brass-highlight);
+  background: var(--gradient-brass-active);
+  color: var(--text-on-gold);
   font-weight: 700;
 }
 
-.overlay-actions {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-}
-
-.victory-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(120px, 1fr));
-  gap: 10px;
-  margin: 0 0 20px;
-}
-
-.victory-stats.is-hidden,
-.brass-btn.is-hidden {
-  display: none;
-}
-
-.stat-box {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(232, 190, 102, 0.3);
-  background: rgba(16, 10, 5, 0.65);
-}
-
-.stat-label {
+/* ── Antique Brass Buttons ─────────────────────────────────────────── */
+.brass-btn {
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--brass-mid);
+  background: var(--gradient-brass-btn);
+  color: var(--text-ivory);
   font-family: var(--font-display);
-  font-size: 0.6rem;
-  letter-spacing: 0.18em;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--brass-bright);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) ease,
+    transform 120ms ease,
+    box-shadow var(--duration-fast) ease;
 }
 
-.stat-value {
-  font-family: var(--font-display);
-  font-size: 0.92rem;
-  color: var(--ivory);
+.brass-btn:hover {
+  border-color: var(--brass-gleam);
+  box-shadow: var(--shadow-glow-gold-strong);
 }
 
-/* Compact antique brass objectives ribbon — never obstructs chamber optics */
+.brass-btn:active {
+  transform: translateY(1px);
+}
+
+.brass-btn-icon {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  font-size: 0.85rem;
+  display: inline-grid;
+  place-items: center;
+}
+
+.brass-btn-primary {
+  padding: 10px var(--space-6);
+  font-size: 0.82rem;
+  background: var(--gradient-brass-primary);
+  color: var(--text-on-gold);
+  font-weight: 700;
+  border-color: var(--brass-highlight);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), var(--shadow-glow-gold);
+}
+
+.brass-btn-lg {
+  padding: 13px 34px;
+  font-size: 0.88rem;
+  letter-spacing: 0.16em;
+}
+
+/* ── Centered Objectives Ribbon ────────────────────────────────────── */
 .objectives-plaque {
   position: absolute;
   top: 58px;
@@ -305,16 +291,16 @@ body {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   max-width: min(92%, 720px);
-  padding: 6px 16px;
-  border-radius: 999px;
+  padding: 6px var(--space-4);
+  border-radius: var(--radius-pill);
   border: 1px solid rgba(232, 190, 102, 0.36);
-  background: rgba(18, 11, 5, 0.78);
+  background: var(--bg-panel);
   backdrop-filter: blur(2px);
   pointer-events: none;
   white-space: nowrap;
-  transition: opacity 420ms ease, transform 420ms ease;
+  transition: opacity var(--duration-slow) ease, transform var(--duration-slow) ease;
 }
 
 .objectives-plaque.is-concealed {
@@ -323,9 +309,8 @@ body {
 }
 
 .objectives-heading {
-  margin: 0;
   font-family: var(--font-display);
-  font-size: 0.62rem;
+  font-size: var(--text-2xs);
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--brass-bright);
@@ -333,9 +318,6 @@ body {
 }
 
 .objectives-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -345,9 +327,9 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.9rem;
-  line-height: 1.2;
-  color: rgba(243, 228, 195, 0.45);
+  font-size: var(--text-base);
+  line-height: var(--leading-tight);
+  color: var(--text-faint);
 }
 
 .objective-item::before {
@@ -358,7 +340,7 @@ body {
 }
 
 .objective-item.is-active {
-  color: var(--ivory);
+  color: var(--text-ivory);
   font-weight: 600;
 }
 
@@ -369,95 +351,37 @@ body {
 }
 
 .objective-item.is-done {
-  color: #f4d37d;
+  color: var(--brass-gleam);
 }
 
 .objective-item.is-done::before {
   content: '✓';
-  color: #f4d37d;
+  color: var(--brass-gleam);
 }
 
 .objective-item:not(.is-active) .objective-label {
   display: none;
 }
 
-/* Antique Brass Buttons */
-.brass-btn {
-  padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--brass-mid);
-  background: linear-gradient(180deg, rgba(68, 44, 18, 0.96) 0%, rgba(34, 20, 9, 0.96) 100%);
-  color: var(--ivory);
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    border-color 160ms ease,
-    transform 120ms ease,
-    box-shadow 180ms ease;
-}
-
-.brass-btn:hover {
-  border-color: var(--brass-gleam);
-  box-shadow: 0 0 22px rgba(255, 203, 87, 0.4);
-}
-
-.brass-btn:active {
-  transform: translateY(1px);
-}
-
-.brass-btn:focus-visible {
-  outline: 2px solid var(--sunbeam-gold);
-  outline-offset: 2px;
-}
-
-.brass-btn-primary {
-  padding: 10px 24px;
-  font-size: 0.82rem;
-  background: linear-gradient(180deg, #f0c260 0%, #c68829 52%, #865712 100%);
-  color: #160c04;
-  font-weight: 700;
-  border-color: #fff0be;
-  box-shadow:
-    0 6px 24px rgba(0, 0, 0, 0.55),
-    0 0 24px rgba(255, 203, 87, 0.28);
-}
-
-.brass-btn-lg {
-  padding: 13px 34px;
-  font-size: 0.88rem;
-  letter-spacing: 0.16em;
-}
-
-.hud-hint {
-  margin: 0;
-  font-size: clamp(0.88rem, 1.35vw, 1.05rem);
-  font-style: italic;
-  color: rgba(243, 228, 195, 0.9);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92);
-  text-align: center;
-}
-
-/* Main Game Title Overlay — floats over live golden pocket-watch canvas */
+/* ── Main Title Screen Overlay ─────────────────────────────────────── */
 .title-overlay {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: var(--space-6);
   background: radial-gradient(
     circle at 50% 48%,
     rgba(24, 14, 6, 0.42) 0%,
     rgba(10, 6, 3, 0.68) 100%
   );
   backdrop-filter: blur(1.5px);
-  z-index: 8;
+  z-index: var(--z-title);
   transition: opacity 520ms ease, visibility 520ms ease;
 }
 
 .title-overlay.is-hidden {
+  display: grid;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -468,15 +392,11 @@ body {
   flex-direction: column;
   align-items: center;
   max-width: 600px;
-  padding: 36px 46px 30px;
+  padding: var(--space-9) var(--space-12) var(--space-8);
   text-align: center;
-  border-radius: 16px;
-  border: 1.5px solid rgba(242, 200, 108, 0.58);
-  background: radial-gradient(
-    circle at 50% 0%,
-    rgba(56, 36, 16, 0.86) 0%,
-    rgba(18, 11, 5, 0.88) 100%
-  );
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border-brass-strong);
+  background: var(--gradient-panel-soft);
   box-shadow:
     0 28px 72px rgba(0, 0, 0, 0.72),
     inset 0 0 0 1px rgba(255, 236, 178, 0.16),
@@ -486,11 +406,308 @@ body {
 .crest-emblem {
   width: 72px;
   height: 72px;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-3);
   filter: drop-shadow(0 0 14px rgba(255, 203, 87, 0.45));
   animation: emblem-breathe 4.5s ease-in-out infinite;
 }
 
+.title-eyebrow {
+  margin-bottom: 6px;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  letter-spacing: var(--tracking-crest);
+  text-transform: uppercase;
+  color: var(--brass-bright);
+}
+
+.title-heading {
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-ivory);
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.85), 0 0 28px rgba(255, 203, 87, 0.32);
+}
+
+.title-shimmer {
+  background: var(--gradient-shimmer);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gold-shimmer 7s ease-in-out infinite;
+}
+
+.title-divider {
+  width: 150px;
+  height: 1px;
+  margin: var(--space-4) 0 var(--space-3);
+  background: var(--gradient-divider-gold);
+}
+
+.title-tagline {
+  margin-bottom: var(--space-5);
+  max-width: 440px;
+  font-size: clamp(1.02rem, 1.6vw, 1.2rem);
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.title-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 320px;
+  margin-bottom: var(--space-5);
+}
+
+.progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(18, 11, 5, 0.85);
+  border: 1px solid rgba(232, 190, 102, 0.35);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--brass-mid) 0%, #ffdf80 65%, #fff5cc 100%);
+  transition: width 500ms var(--ease-brass);
+}
+
+.progress-label {
+  font-family: var(--font-display);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(250, 224, 152, 0.82);
+}
+
+.title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.title-footnote {
+  margin-top: var(--space-3);
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: rgba(232, 190, 102, 0.72);
+}
+
+/* ── Chamber Entry Banner ──────────────────────────────────────────── */
+.chamber-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) 38px;
+  border-radius: var(--radius-md);
+  border-top: 1px solid rgba(250, 224, 152, 0.6);
+  border-bottom: 1px solid rgba(250, 224, 152, 0.6);
+  background: linear-gradient(
+    90deg,
+    rgba(15, 9, 4, 0) 0%,
+    rgba(24, 14, 6, 0.88) 20%,
+    rgba(24, 14, 6, 0.88) 80%,
+    rgba(15, 9, 4, 0) 100%
+  );
+  pointer-events: none;
+  z-index: var(--z-banner);
+  animation: banner-glide 2.2s ease forwards;
+}
+
+.banner-eyebrow {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-crest);
+  text-transform: uppercase;
+  color: var(--sunbeam-gold);
+}
+
+.banner-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.8vw, 2.1rem);
+  letter-spacing: var(--tracking-normal);
+  color: var(--text-ivory);
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9);
+}
+
+/* ── Dialog Overlays (Pause, Complete, Victory & Chamber Gallery) ──── */
+.overlay-card {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  min-width: min(86%, 410px);
+  padding: var(--space-8) var(--space-9);
+  border-radius: 14px;
+  border: 1.5px solid var(--brass-bright);
+  background: var(--gradient-panel);
+  box-shadow: var(--shadow-dialog);
+  text-align: center;
+  z-index: var(--z-dialog);
+  animation: overlay-enter var(--duration-base) var(--ease-brass);
+}
+
+.overlay-eyebrow {
+  margin-bottom: 6px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--sunbeam-gold);
+}
+
+.overlay-title {
+  margin-bottom: 10px;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  color: var(--text-ivory);
+}
+
+.overlay-copy {
+  margin-bottom: var(--space-5);
+  font-size: 1.1rem;
+  color: var(--text-primary);
+}
+
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+/* Victory Stats Grid */
+.victory-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: var(--space-5);
+}
+
+.stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-deep);
+}
+
+.stat-label {
+  font-family: var(--font-display);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--brass-bright);
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  color: var(--text-ivory);
+}
+
+/* Chamber Select Gallery Modal */
+.overlay-chapters {
+  width: min(92%, 860px);
+  max-height: 82%;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: var(--space-6) var(--space-7);
+}
+
+.chapters-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+}
+
+.chapters-header .overlay-title {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.chapters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+.chapter-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 10px var(--space-3);
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-heavy);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) ease,
+    transform 120ms ease,
+    box-shadow var(--duration-fast) ease;
+}
+
+.chapter-card:hover {
+  border-color: var(--brass-gleam);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 203, 87, 0.2);
+}
+
+.chapter-card.is-cleared {
+  border-color: var(--border-brass-strong);
+  background: linear-gradient(180deg, rgba(64, 42, 18, 0.88) 0%, rgba(28, 17, 7, 0.9) 100%);
+}
+
+.chapter-card.is-current {
+  box-shadow: 0 0 0 1.5px var(--sunbeam-gold), 0 0 18px rgba(255, 203, 87, 0.28);
+}
+
+.chapter-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  color: var(--brass-gleam);
+}
+
+.chapter-name {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  line-height: var(--leading-tight);
+  color: var(--text-ivory);
+}
+
+.chapter-meta {
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+/* ── Keyframe Animations ───────────────────────────────────────────── */
 @keyframes emblem-breathe {
   0%,
   100% {
@@ -503,45 +720,6 @@ body {
   }
 }
 
-.title-eyebrow {
-  margin: 0 0 6px;
-  font-family: var(--font-display);
-  font-size: 0.7rem;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: var(--brass-bright);
-}
-
-.title-heading {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.9rem, 4.1vw, 3.05rem);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ivory);
-  text-shadow:
-    0 4px 20px rgba(0, 0, 0, 0.85),
-    0 0 28px rgba(255, 203, 87, 0.32);
-}
-
-.title-shimmer {
-  background: linear-gradient(
-    110deg,
-    #fff4d4 0%,
-    #fff4d4 35%,
-    #ffcf5c 48%,
-    #ffffff 52%,
-    #e8be66 64%,
-    #fff4d4 100%
-  );
-  background-size: 260% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: gold-shimmer 7s ease-in-out infinite;
-}
-
 @keyframes gold-shimmer {
   0%,
   100% {
@@ -550,70 +728,6 @@ body {
   50% {
     background-position: 100% 50%;
   }
-}
-
-.title-progress {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  max-width: 320px;
-  margin: 0 0 20px;
-}
-
-.progress-track {
-  width: 100%;
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(18, 11, 5, 0.85);
-  border: 1px solid rgba(232, 190, 102, 0.35);
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #b8822e 0%, #ffdf80 65%, #fff5cc 100%);
-  transition: width 500ms ease;
-}
-
-.progress-label {
-  font-family: var(--font-display);
-  font-size: 0.62rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgba(250, 224, 152, 0.82);
-}
-
-/* Chamber Entry Banner */
-.chamber-banner {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 16px 38px;
-  border-radius: 10px;
-  border-top: 1px solid rgba(250, 224, 152, 0.6);
-  border-bottom: 1px solid rgba(250, 224, 152, 0.6);
-  background: linear-gradient(
-    90deg,
-    rgba(15, 9, 4, 0) 0%,
-    rgba(24, 14, 6, 0.88) 20%,
-    rgba(24, 14, 6, 0.88) 80%,
-    rgba(15, 9, 4, 0) 100%
-  );
-  pointer-events: none;
-  z-index: 6;
-  animation: banner-glide 2.2s ease forwards;
-}
-
-.chamber-banner.is-hidden {
-  display: none;
 }
 
 @keyframes banner-glide {
@@ -635,149 +749,6 @@ body {
   }
 }
 
-.banner-eyebrow {
-  font-family: var(--font-display);
-  font-size: 0.68rem;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: var(--sunbeam-gold);
-}
-
-.banner-title {
-  font-family: var(--font-display);
-  font-size: clamp(1.35rem, 2.8vw, 2.1rem);
-  letter-spacing: 0.08em;
-  color: var(--ivory);
-  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9);
-}
-
-/* Chamber Select Gallery Modal */
-.overlay-chapters {
-  width: min(92%, 860px);
-  max-height: 82%;
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  padding: 24px 28px;
-}
-
-.chapters-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.chapters-header .overlay-title {
-  margin: 0;
-  font-size: 1.4rem;
-}
-
-.chapters-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.chapter-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: 9px;
-  border: 1px solid rgba(232, 190, 102, 0.28);
-  background: rgba(24, 15, 7, 0.85);
-  color: var(--parchment);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
-}
-
-.chapter-card:hover {
-  border-color: var(--brass-gleam);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 203, 87, 0.2);
-}
-
-.chapter-card.is-cleared {
-  border-color: rgba(250, 224, 152, 0.62);
-  background: linear-gradient(180deg, rgba(64, 42, 18, 0.88) 0%, rgba(28, 17, 7, 0.9) 100%);
-}
-
-.chapter-card.is-current {
-  box-shadow: 0 0 0 1.5px var(--sunbeam-gold), 0 0 18px rgba(255, 203, 87, 0.28);
-}
-
-.chapter-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-family: var(--font-display);
-  font-size: 0.8rem;
-  color: var(--brass-gleam);
-}
-
-.chapter-name {
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  line-height: 1.25;
-  color: var(--ivory);
-}
-
-.chapter-meta {
-  font-size: 0.74rem;
-  font-style: italic;
-  color: rgba(243, 228, 195, 0.68);
-}
-
-.title-divider {
-  width: 150px;
-  height: 1px;
-  margin: 16px 0 14px;
-  background: linear-gradient(90deg, rgba(250, 225, 158, 0) 0%, #fae19e 50%, rgba(250, 225, 158, 0) 100%);
-}
-
-.title-tagline {
-  margin: 0 0 24px;
-  max-width: 440px;
-  font-size: clamp(1.02rem, 1.6vw, 1.2rem);
-  font-style: italic;
-  line-height: 1.45;
-  color: rgba(243, 228, 195, 0.92);
-}
-
-.title-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.title-footnote {
-  margin: 14px 0 0;
-  font-family: var(--font-display);
-  font-size: 0.64rem;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: rgba(232, 190, 102, 0.72);
-}
-
-/* Completion Dialog */
-.overlay-card {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  min-width: min(86%, 410px);
-  padding: 30px 36px;
-  border-radius: 14px;
-  border: 1.5px solid var(--brass-bright);
-  background: radial-gradient(circle at 50% 0%, rgba(56, 38, 18, 0.96) 0%, rgba(20, 12, 6, 0.97) 100%);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8), 0 0 40px rgba(255, 203, 87, 0.24);
-  text-align: center;
-  z-index: 10;
-  animation: overlay-enter 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
 @keyframes overlay-enter {
   from {
     opacity: 0;
@@ -789,28 +760,26 @@ body {
   }
 }
 
-.overlay-card.is-hidden {
-  display: none;
-}
+/* ── Responsive Refinements ────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .horology-shell {
+    padding: var(--space-2);
+  }
 
-.overlay-eyebrow {
-  margin: 0 0 6px;
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--sunbeam-gold);
-}
+  .hud-bar {
+    padding: var(--space-2) var(--space-3);
+  }
 
-.overlay-title {
-  margin: 0 0 10px;
-  font-family: var(--font-display);
-  font-size: 1.65rem;
-  color: var(--ivory);
-}
+  .level-pills {
+    max-width: 240px;
+  }
 
-.overlay-copy {
-  margin: 0 0 20px;
-  font-size: 1.1rem;
-  color: var(--parchment);
+  .title-crest {
+    padding: var(--space-6) var(--space-6) var(--space-5);
+  }
+
+  .objectives-plaque {
+    top: 52px;
+    padding: var(--space-1) var(--space-3);
+  }
 }
