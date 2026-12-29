@@ -11,6 +11,8 @@ import { level07GrandChronometer } from '@/levels/level07_grand_chronometer.js';
 import { level08SlippingMainspring } from '@/levels/level08_slipping_mainspring.js';
 import { level09CathedralArray } from '@/levels/level09_cathedral_array.js';
 import { level10BrokenEscapement } from '@/levels/level10_broken_escapement.js';
+import { level11PlumbBob } from '@/levels/level11_plumb_bob.js';
+import { level12ZenithDial } from '@/levels/level12_zenith_dial.js';
 
 function alignSolutions(engine, levelDef) {
   for (const el of [...(levelDef.mirrors ?? []), ...(levelDef.splitters ?? [])]) {
@@ -240,6 +242,45 @@ describe('Integration: optical puzzle solutions across all levels', () => {
     expect(engine.level.gears[2].angularVelocity).toBeLessThan(0);
     expect(engine.level.gears[3].angularVelocity).toBeGreaterThan(0);
     expect(engine.objectives.every((o) => o.done)).toBe(true);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level XI: Plumb-Bob Pendulum via gravity inversion lifting weight & swinging mirror', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level11PlumbBob);
+
+    alignSolutions(engine, level11PlumbBob);
+    engine.toggleGravity(); // flip gravity UP!
+
+    for (let i = 0; i < 160; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.gravity.y).toBeLessThan(0);
+    expect(engine.level.pressurePlates[0].pressed).toBe(true);
+    expect(engine.level.gates[0].isOpen).toBe(true);
+    expect(engine.level.mirrors[0].angle).toBeCloseTo(Math.PI / 4, 1);
+    expect(engine.level.receivers[0].charge).toBe(1);
+    expect(engine.level.receivers[1].charge).toBe(1);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level XII: Zenith Dial uniting all 12-hour watch systems', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level12ZenithDial);
+
+    alignSolutions(engine, level12ZenithDial);
+    engine.toggleGravity(); // flip gravity UP -> ceiling plate & plumb-bob mirror align!
+
+    for (let i = 0; i < 240; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.pressurePlates[0].pressed).toBe(true);
+    expect(engine.level.gates[0].isOpen).toBe(true);
+    expect(engine.level.mainspring.stabilized).toBe(true);
+    expect(engine.level.hazards[0].braked).toBe(true);
+    expect(engine.level.relays[0].lit).toBe(true);
+    expect(engine.level.receivers[1].charge).toBe(1);
+    expect(engine.level.gears[1].angularVelocity).toBeGreaterThan(0);
+    expect(engine.level.gears[2].angularVelocity).toBeLessThan(0);
+    expect(engine.level.gears[3].angularVelocity).toBeGreaterThan(0);
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
   });
 });

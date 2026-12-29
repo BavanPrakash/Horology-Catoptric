@@ -8,6 +8,8 @@ import { level07GrandChronometer } from './level07_grand_chronometer.js';
 import { level08SlippingMainspring } from './level08_slipping_mainspring.js';
 import { level09CathedralArray } from './level09_cathedral_array.js';
 import { level10BrokenEscapement } from './level10_broken_escapement.js';
+import { level11PlumbBob } from './level11_plumb_bob.js';
+import { level12ZenithDial } from './level12_zenith_dial.js';
 
 export const LEVELS = [
   level01Chronometer,
@@ -20,6 +22,8 @@ export const LEVELS = [
   level08SlippingMainspring,
   level09CathedralArray,
   level10BrokenEscapement,
+  level11PlumbBob,
+  level12ZenithDial,
 ];
 
 /**

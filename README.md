@@ -31,7 +31,7 @@ npm run check
 - **Rotate Optics:** Drag any brass mirror/splitter directly, scroll wheel, or press **`Q` / `E`** (rotates nearest mirror in reach, or selected optic).
 - **Cycle Selected Optic:** `Tab` · **Pause:** `Esc` / `P` · **Reset Chamber:** `R`.
 
-## Ten-Chamber Campaign
+## Twelve-Chamber Campaign (I–XII)
 
 | Chamber | Title | Core Mechanics |
 | --- | --- | --- |
@@ -45,6 +45,8 @@ npm run check
 | VIII | **The Slipping Mainspring** | 3-stage finale combining slipping tension surges, stabilizer brake dial, shutter gate & coupled mirrors |
 | IX | **The Cathedral Array** | Dual-color reflection lattice, counter-geared (`-1`) coupled mirrors, optical relay repeaters & twin escapement towers |
 | X | **The Broken Escapement** | 4-stage grand restoration: shutter gate, ruby dial braking mainspring & pivoting broken mirror into golden→sapphire relay heart |
+| XI | **The Plumb-Bob Pendulum** | Gravity-responsive plumb-bob mirror & ceiling counterweight drop unlocking dual solar dials |
+| XII | **The Zenith Dial** | 12-hour finale uniting gravity inversion, ceiling counterweight, ruby brake, plumb-bob mirror, sapphire relay & 3-gear Zenith crown |
 
 ## Scripts
 

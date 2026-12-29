@@ -334,7 +334,8 @@ export class GameEngine {
       this.level.mirrors,
       this.level.receivers,
       this.level.pressurePlates,
-      dt
+      dt,
+      this.level.gravity
     );
 
     // Power interlocking gear trains attached to illuminated solar receivers

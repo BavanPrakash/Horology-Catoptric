@@ -331,18 +331,24 @@ export class OpticsRenderer {
       ctx.fill();
     }
 
-    // Center gimbal pivot pin
+    // Center gimbal pivot pin (sapphire plumb-bob emblem for gravity-driven mirrors)
     ctx.beginPath();
     ctx.arc(mirror.x, mirror.y, 7.5, 0, Math.PI * 2);
     ctx.fillStyle = createBrassGradient(ctx, mirror.x, mirror.y, 7.5);
     ctx.fill();
     ctx.lineWidth = 1.2;
-    ctx.strokeStyle = '#2d1905';
+    ctx.strokeStyle = mirror.gravityMirror ? '#9be0ff' : '#2d1905';
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(mirror.x, mirror.y, 2.6, 0, Math.PI * 2);
-    ctx.fillStyle = isFixed ? '#9b7c46' : selected ? '#ffffff' : '#ffcf66';
+    ctx.fillStyle = mirror.gravityMirror
+      ? '#69c8ff'
+      : isFixed
+        ? '#9b7c46'
+        : selected
+          ? '#ffffff'
+          : '#ffcf66';
     ctx.fill();
 
     ctx.restore();

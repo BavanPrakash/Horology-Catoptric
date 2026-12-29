@@ -74,18 +74,27 @@ export function updateGates(gates, receivers, dt, pressurePlates = []) {
 }
 
 /**
- * Smoothly pivot remote mechanical mirrors linked to a charged receiver or pressure plate.
+ * Smoothly pivot remote mechanical mirrors linked to a charged receiver,
+ * pressure plate, or vertical gravity polarity (plumb-bob gravity mirrors).
  * @param {Array<object>} mirrors
  * @param {Array<object>} receivers
  * @param {Array<object>} pressurePlates
  * @param {number} dt
+ * @param {object | null} [gravity]
  */
-export function updatePivotingMirrors(mirrors, receivers, pressurePlates, dt) {
+export function updatePivotingMirrors(mirrors, receivers, pressurePlates, dt, gravity = null) {
   if (!mirrors || mirrors.length === 0) return;
   const receiverById = new Map((receivers ?? []).map((r) => [r.id, r]));
   const plateById = new Map((pressurePlates ?? []).map((p) => [p.id, p]));
 
   for (const m of mirrors) {
+    if (m.gravityMirror && gravity) {
+      const target = gravity.y < 0 ? (m.invertedAngle ?? m.angle) : (m.normalAngle ?? m.angle);
+      const speed = m.pivotSpeed ?? 5.2;
+      m.angle += (target - m.angle) * Math.min(1, dt * speed);
+      continue;
+    }
+
     if (!m.pivotBy || m.activeAngle === undefined || m.restAngle === undefined) continue;
     const r = receiverById.get(m.pivotBy);
     const p = plateById.get(m.pivotBy);

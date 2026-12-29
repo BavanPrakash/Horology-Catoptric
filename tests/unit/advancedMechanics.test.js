@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createPlayer } from '@/game/Player.js';
 import { updateGravityPads } from '@/mechanics/GravitySystem.js';
 import { updateHazards } from '@/mechanics/HazardSystem.js';
+import { updatePivotingMirrors } from '@/mechanics/Mechanism.js';
 import { RayTracer } from '@/optics/RayTracer.js';
 
 describe('Advanced mechanics: polarity pads, hazard brakes & beam occlusion', () => {
@@ -60,5 +61,28 @@ describe('Advanced mechanics: polarity pads, hazard brakes & beam occlusion', ()
     expect(hazards[0].braked).toBe(true);
     const cleared = tracer.trace(scene);
     expect(cleared.receiverHits['r-target']).toBeGreaterThan(0.9);
+  });
+
+  it('swings gravity-responsive plumb-bob mirrors cleanly when gravity polarity flips', () => {
+    const mirrors = [
+      {
+        id: 'm-plumb',
+        gravityMirror: true,
+        angle: -0.2,
+        normalAngle: -0.2,
+        invertedAngle: Math.PI / 4,
+        pivotSpeed: 10,
+      },
+    ];
+
+    for (let i = 0; i < 45; i += 1) {
+      updatePivotingMirrors(mirrors, [], [], 1 / 60, { x: 0, y: -980 });
+    }
+    expect(mirrors[0].angle).toBeCloseTo(Math.PI / 4, 2);
+
+    for (let i = 0; i < 45; i += 1) {
+      updatePivotingMirrors(mirrors, [], [], 1 / 60, { x: 0, y: 980 });
+    }
+    expect(mirrors[0].angle).toBeCloseTo(-0.2, 2);
   });
 });

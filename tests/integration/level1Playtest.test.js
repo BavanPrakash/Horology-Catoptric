@@ -65,15 +65,14 @@ describe('Level I playtest, objective validation & chamber progression', () => {
     expect(engine.stateMachine.current).toBe(GAME_STATES.PLAYING);
     expect(engine.moves).toBe(0);
 
-    // Jump to final chamber (Chamber X: Broken Escapement) and complete -> triggers VICTORY state
+    // Jump to final chamber (Chamber XII: Zenith Dial) and complete -> triggers VICTORY state
     engine.loadLevelByIndex(LEVELS.length - 1);
     expect(engine.hasNextLevel()).toBe(false);
-    engine.level.weights[0].x = engine.level.pressurePlates[0].x;
-    engine.level.weights[0].y = 528;
     for (const el of [...(engine.level.mirrors ?? []), ...(engine.level.splitters ?? [])]) {
       if (el.solutionAngle !== undefined) engine.setMirrorAngle(el.id, el.solutionAngle);
     }
-    for (let i = 0; i < 270; i += 1) engine.update(1 / 60);
+    engine.toggleGravity();
+    for (let i = 0; i < 240; i += 1) engine.update(1 / 60);
 
     expect(engine.stateMachine.current).toBe(GAME_STATES.VICTORY);
     expect(onVictory).toHaveBeenCalledTimes(1);
