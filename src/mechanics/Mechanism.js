@@ -114,6 +114,11 @@ export function instantiateLevel(levelDef) {
       vy: 0,
       grounded: false,
     })),
+    gravityPads: (levelDef.gravityPads ?? []).map((p) => ({
+      ...p,
+      cooldown: 0,
+      pulse: 0,
+    })),
     hazards: (levelDef.hazards ?? []).map((h) => ({
       ...h,
       p1: h.p1 ? { ...h.p1 } : undefined,
@@ -123,6 +128,7 @@ export function instantiateLevel(levelDef) {
       currentY: h.p1?.y ?? 0,
       phase: 0,
       speedFactor: 0,
+      braked: false,
     })),
     receivers: levelDef.receivers.map((r) => ({
       ...r,

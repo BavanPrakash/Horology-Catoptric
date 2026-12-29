@@ -354,4 +354,50 @@ export class MechanicalRenderer {
 
     ctx.restore();
   }
+
+  /**
+   * Draw a glowing antique pendulum polarity inversion pad.
+   */
+  drawGravityPad(ctx, pad, time) {
+    const r = pad.radius ?? 26;
+    const pulse = 0.72 + Math.sin(time * 3.8) * 0.28 + (pad.pulse ?? 0) * 0.6;
+
+    ctx.save();
+    ctx.translate(pad.x, pad.y);
+
+    // Radiant sapphire-gold polarity aura
+    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, r + 16);
+    glow.addColorStop(0, `rgba(105, 200, 255, ${0.28 * pulse})`);
+    glow.addColorStop(0.6, `rgba(232, 190, 102, ${0.1 * pulse})`);
+    glow.addColorStop(1, 'rgba(105, 200, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Outer brass ring
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(18, 28, 38, 0.72)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#9be0ff';
+    ctx.stroke();
+
+    // Up/Down polarity chevrons
+    ctx.strokeStyle = '#e6f7ff';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-7, -3);
+    ctx.lineTo(0, -11);
+    ctx.lineTo(7, -3);
+    ctx.moveTo(-7, 3);
+    ctx.lineTo(0, 11);
+    ctx.lineTo(7, 3);
+    ctx.stroke();
+
+    ctx.restore();
+  }
 }

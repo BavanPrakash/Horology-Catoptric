@@ -65,13 +65,13 @@ describe('Level I playtest, objective validation & chamber progression', () => {
     expect(engine.stateMachine.current).toBe(GAME_STATES.PLAYING);
     expect(engine.moves).toBe(0);
 
-    // Jump to final chamber (Chamber V: Mainspring Vault) and complete -> triggers VICTORY state
+    // Jump to final chamber (Chamber VII: Grand Catoptric) and complete -> triggers VICTORY state
     engine.loadLevelByIndex(LEVELS.length - 1);
     expect(engine.hasNextLevel()).toBe(false);
-    for (const m of engine.level.mirrors) {
-      if (m.solutionAngle !== undefined) engine.setMirrorAngle(m.id, m.solutionAngle);
+    for (const el of [...(engine.level.mirrors ?? []), ...(engine.level.splitters ?? [])]) {
+      if (el.solutionAngle !== undefined) engine.setMirrorAngle(el.id, el.solutionAngle);
     }
-    for (let i = 0; i < 100; i += 1) engine.update(1 / 60);
+    for (let i = 0; i < 180; i += 1) engine.update(1 / 60);
 
     expect(engine.stateMachine.current).toBe(GAME_STATES.VICTORY);
     expect(onVictory).toHaveBeenCalledTimes(1);

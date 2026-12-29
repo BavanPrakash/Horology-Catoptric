@@ -99,6 +99,17 @@ export function validateLevel(level) {
       checkBounds(hazard.p1.x, hazard.p1.y, `hazard "${hazard.id}" p1`);
       checkBounds(hazard.p2.x, hazard.p2.y, `hazard "${hazard.id}" p2`);
     }
+    if (hazard.brakedBy) {
+      const hasR = (level.receivers ?? []).some((r) => r.id === hazard.brakedBy);
+      const hasP = (level.pressurePlates ?? []).some((p) => p.id === hazard.brakedBy);
+      if (!hasR && !hasP) {
+        errors.push(`hazard "${hazard.id}" references unknown brake trigger "${hazard.brakedBy}".`);
+      }
+    }
+  }
+  for (const pad of level.gravityPads ?? []) {
+    checkUniqueId(pad, 'gravityPad');
+    checkBounds(pad.x, pad.y, `gravityPad "${pad.id}"`);
   }
   for (const g of level.gears ?? []) {
     checkUniqueId(g, 'gear');

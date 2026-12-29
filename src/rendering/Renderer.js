@@ -67,11 +67,31 @@ export class Renderer {
       for (const plate of level.pressurePlates ?? []) {
         this.mechanics.drawPressurePlate(ctx, plate, time);
       }
+      for (const pad of level.gravityPads ?? []) {
+        this.mechanics.drawGravityPad(ctx, pad, time);
+      }
       for (const weight of level.weights ?? []) {
         this.mechanics.drawWeight(ctx, weight);
       }
       for (const gate of level.gates ?? []) {
         this.mechanics.drawGate(ctx, gate, time);
+      }
+      // Draw subtle mechanical coupling cables between linked mirrors
+      const allOptics = [...(level.mirrors ?? []), ...(level.splitters ?? [])];
+      for (const opt of allOptics) {
+        if (!opt.coupledTo) continue;
+        const target = allOptics.find((item) => item.id === opt.coupledTo);
+        if (!target) continue;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(232, 190, 102, 0.34)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.moveTo(opt.x, opt.y);
+        ctx.lineTo(target.x, target.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
       }
       if (player) {
         this.playerRenderer.drawBoundaryGlow(ctx, player, level.bounds);

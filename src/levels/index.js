@@ -3,6 +3,8 @@ import { level02Bifurcation } from './level02_bifurcation.js';
 import { level03Shutter } from './level03_shutter.js';
 import { level04Pendulum } from './level04_pendulum.js';
 import { level05Mainspring } from './level05_mainspring.js';
+import { level06Polarity } from './level06_polarity.js';
+import { level07GrandChronometer } from './level07_grand_chronometer.js';
 
 export const LEVELS = [
   level01Chronometer,
@@ -10,6 +12,8 @@ export const LEVELS = [
   level03Shutter,
   level04Pendulum,
   level05Mainspring,
+  level06Polarity,
+  level07GrandChronometer,
 ];
 
 /**

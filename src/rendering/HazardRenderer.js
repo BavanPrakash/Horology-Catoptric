@@ -72,13 +72,15 @@ export class HazardRenderer {
     ctx.translate(x, y);
     ctx.rotate(seg.angle);
 
-    // Tapered metallic blade silhouette
+    // Tapered metallic blade silhouette (cools to burnished golden brass when braked!)
     const halfW = (h.bladeWidth ?? 12) * 0.5;
-    ctx.fillStyle = '#2c2530';
-    ctx.strokeStyle = `rgba(255, 130, 68, ${0.55 + 0.45 * speedGlow})`;
+    ctx.fillStyle = h.braked ? '#5a4318' : '#2c2530';
+    ctx.strokeStyle = h.braked
+      ? 'rgba(250, 224, 152, 0.85)'
+      : `rgba(255, 130, 68, ${0.55 + 0.45 * speedGlow})`;
     ctx.lineWidth = 1.8;
-    ctx.shadowColor = 'rgba(255, 96, 42, 0.65)';
-    ctx.shadowBlur = 10 * speedGlow;
+    ctx.shadowColor = h.braked ? 'rgba(255, 206, 92, 0.65)' : 'rgba(255, 96, 42, 0.65)';
+    ctx.shadowBlur = h.braked ? 12 : 10 * speedGlow;
     ctx.beginPath();
     ctx.moveTo(14, -halfW * 1.15);
     ctx.lineTo(length, -halfW * 0.6);

@@ -12,6 +12,7 @@ import { solveGearTrain, stepGears } from '@/mechanics/GearSystem.js';
 import {
   hasGravity,
   invertGravity,
+  updateGravityPads,
   updatePressurePlates,
   updateWeights,
 } from '@/mechanics/GravitySystem.js';
@@ -238,7 +239,10 @@ export class GameEngine {
     this.time += dt;
 
     // Animate moving mainspring hazards even on ambient preview frames
-    updateHazards(this.level.hazards, this.time);
+    updateHazards(this.level.hazards, this.time, {
+      receivers: this.level.receivers,
+      pressurePlates: this.level.pressurePlates,
+    });
 
     if (this.stateMachine.current === GAME_STATES.PLAYING) {
       this.elapsedTime += dt;
@@ -248,6 +252,11 @@ export class GameEngine {
         const precisionMode = this.keysDown.has('shift');
         updatePlayer(this.player, moveInput, precisionMode, dt, this.level);
         this.jumpQueued = false;
+
+        if (updateGravityPads(this.level.gravityPads, this.player, this.level, dt)) {
+          this.eventBus.emit('gravity:inverted', { ...this.level.gravity });
+          this.eventBus.emit('audio:tick');
+        }
 
         // Check fair moving mainspring hazard collisions
         const hit = checkHazardCollisions(this.player, this.level.hazards);
@@ -366,7 +375,9 @@ export class GameEngine {
     if (!this.level) return false;
     const el = this._getRotatableOptics().find((item) => item.id === elementId);
     if (!el) return false;
+    const prev = el.angle;
     el.angle = normalizeAngle(angle);
+    this._applyCoupledRotation(el, normalizeAngle(el.angle - prev));
     this.interactedOptics.add(elementId);
     this._retrace();
     return true;
@@ -382,6 +393,7 @@ export class GameEngine {
     const el = this._getRotatableOptics().find((item) => item.id === elementId);
     if (!el) return false;
     el.angle = normalizeAngle(el.angle + delta);
+    this._applyCoupledRotation(el, delta);
     this.interactedOptics.add(elementId);
     this.moves += 1;
     this._retrace();
@@ -391,6 +403,19 @@ export class GameEngine {
       moves: this.moves,
     });
     return true;
+  }
+
+  /**
+   * Propagate angular rotation from a coupled driver optic to its mechanical follower.
+   */
+  _applyCoupledRotation(sourceEl, delta) {
+    if (!sourceEl?.coupledTo || !delta || !this.level) return;
+    const follower = [...(this.level.mirrors ?? []), ...(this.level.splitters ?? [])].find(
+      (item) => item.id === sourceEl.coupledTo
+    );
+    if (!follower) return;
+    const ratio = sourceEl.couplingRatio ?? 1;
+    follower.angle = normalizeAngle(follower.angle + delta * ratio);
   }
 
   /**
@@ -428,7 +453,9 @@ export class GameEngine {
         const pointerAngle = Math.atan2(pos.y - el.y, pos.x - el.x);
         const targetAngle = this._applyDetentSnap(pointerAngle - this.dragOffset);
         if (Math.abs(normalizeAngle(targetAngle - el.angle)) > 0.005) {
+          const delta = normalizeAngle(targetAngle - el.angle);
           el.angle = targetAngle;
+          this._applyCoupledRotation(el, delta);
           this.interactedOptics.add(el.id);
           this._retrace();
         }

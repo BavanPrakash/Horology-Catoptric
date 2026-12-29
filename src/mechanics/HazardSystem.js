@@ -54,21 +54,53 @@ export function getSweeperSegment(hazard) {
 }
 
 /**
- * Advance all moving mainspring hazards deterministically by `dt`.
+ * Advance all moving mainspring hazards deterministically.
+ * Supports solar/plate-driven braking (`brakedBy`) which smoothly parks a hazard
+ * at its safe `parkAngle` / retracted position so optical beams & players can pass.
+ *
  * @param {Array<object>} hazards
  * @param {number} time Elapsed chamber animation time
+ * @param {object} [context] Optional receiver/plate lookup for braking
+ * @param {Array<object>} [context.receivers]
+ * @param {Array<object>} [context.pressurePlates]
  */
-export function updateHazards(hazards, time) {
+export function updateHazards(hazards, time, context = {}) {
   if (!hazards || hazards.length === 0) return;
 
+  const receiverById = new Map((context.receivers ?? []).map((r) => [r.id, r]));
+  const plateById = new Map((context.pressurePlates ?? []).map((p) => [p.id, p]));
+
   for (const h of hazards) {
+    let braked = false;
+    if (h.brakedBy) {
+      const r = receiverById.get(h.brakedBy);
+      const p = plateById.get(h.brakedBy);
+      if (r) braked = (r.charge ?? 0) >= (h.brakeThreshold ?? 0.55);
+      else if (p) braked = Boolean(p.pressed);
+    }
+    h.braked = braked;
+
     const period = h.period ?? 3.4;
     const phaseOffset = h.phaseOffset ?? 0;
     const { t, speedFactor } = harmonicPhase(time, period, phaseOffset);
 
+    if (braked) {
+      h.speedFactor = 0;
+      h.telegraph = 0;
+      if (h.type === 'sweeper') {
+        const park = h.parkAngle ?? h.endAngle ?? -Math.PI * 0.14;
+        const curr = h.currentAngle ?? park;
+        h.currentAngle = curr + (park - curr) * 0.16;
+      } else if (h.type === 'piston') {
+        const p1 = h.p1 ?? { x: 0, y: 0 };
+        h.currentX = (h.currentX ?? p1.x) + (p1.x - (h.currentX ?? p1.x)) * 0.16;
+        h.currentY = (h.currentY ?? p1.y) + (p1.y - (h.currentY ?? p1.y)) * 0.16;
+      }
+      continue;
+    }
+
     h.phase = t;
     h.speedFactor = speedFactor;
-    // Slight telegraph highlight when leaving dwell apex into fast stroke
     h.telegraph = speedFactor > 0.28 && speedFactor < 0.72 ? 1 : 0;
 
     if (h.type === 'sweeper') {
@@ -99,7 +131,7 @@ export function checkHazardCollisions(player, hazards) {
   const playerR = player.radius * HAZARD_CONFIG.HITBOX_SCALE;
 
   for (const h of hazards) {
-    if (h.active === false) continue;
+    if (h.active === false || h.braked) continue;
 
     if (h.type === 'sweeper') {
       const seg = getSweeperSegment(h);

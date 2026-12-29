@@ -6,6 +6,8 @@ import { level02Bifurcation } from '@/levels/level02_bifurcation.js';
 import { level03Shutter } from '@/levels/level03_shutter.js';
 import { level04Pendulum } from '@/levels/level04_pendulum.js';
 import { level05Mainspring } from '@/levels/level05_mainspring.js';
+import { level06Polarity } from '@/levels/level06_polarity.js';
+import { level07GrandChronometer } from '@/levels/level07_grand_chronometer.js';
 
 function alignSolutions(engine, levelDef) {
   for (const el of [...(levelDef.mirrors ?? []), ...(levelDef.splitters ?? [])]) {
@@ -119,6 +121,42 @@ describe('Integration: optical puzzle solutions across all levels', () => {
     expect(engine.level.hitElementIds).toContain('reflector-v-fixed');
     expect(engine.level.receivers[0].charge).toBe(1);
     expect(engine.level.gears[0].angularVelocity).toBeGreaterThan(0);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level VI: Inverted Escapement via counterweight, sapphire filter & coupled mirrors', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level06Polarity);
+
+    // Move counterweight onto center plate to open shutter gate
+    engine.level.weights[0].x = engine.level.pressurePlates[0].x;
+    engine.level.weights[0].y = 448;
+
+    // Rotating ONLY mirror-vi-a automatically turns coupled follower mirror-vi-b!
+    engine.setMirrorAngle('mirror-vi-a', Math.PI / 4);
+    const follower = engine.level.mirrors.find((m) => m.id === 'mirror-vi-b');
+    expect(follower.angle).toBeCloseTo(Math.PI / 4);
+
+    for (let i = 0; i < 100; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.gates[0].isOpen).toBe(true);
+    expect(engine.level.receivers[0].charge).toBe(1);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level VII: Grand Catoptric — solar brake parks light-blocking mainspring, unlocking finale', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level07GrandChronometer);
+
+    alignSolutions(engine, level07GrandChronometer);
+
+    // Run simulation so lower brake dial charges, locks sweeper safely, and grand dial completes!
+    for (let i = 0; i < 180; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.receivers[0].charge).toBe(1);
+    expect(engine.level.hazards[0].braked).toBe(true);
+    expect(engine.level.receivers[1].charge).toBe(1);
+    expect(engine.level.gears[1].angularVelocity).toBeGreaterThan(0);
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
   });
 });

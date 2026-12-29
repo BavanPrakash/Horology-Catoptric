@@ -4,6 +4,7 @@ import {
   intersectRaySegment,
   segmentEndpoints,
 } from '@/math/geometry.js';
+import { getSweeperSegment } from '@/mechanics/HazardSystem.js';
 import { add, dot, fromAngle, normalize, reflect, scale } from '@/math/vec2.js';
 import { createBeamSegment } from './LightBeam.js';
 
@@ -224,6 +225,23 @@ export class RayTracer {
       const seg = getGateSegment(gate);
       if (!seg.enabled) continue;
       consider(intersectRaySegment(origin, dir, seg.p1, seg.p2), 'gate', gate);
+    }
+
+    // Moving mainspring hazards with `blocksLight: true` occlude beams as they sweep
+    for (const hazard of scene.hazards ?? []) {
+      if (!hazard.blocksLight || hazard.active === false) continue;
+      if (hazard.type === 'sweeper') {
+        const seg = getSweeperSegment(hazard);
+        consider(intersectRaySegment(origin, dir, seg.p1, seg.p2), 'wall', hazard);
+      } else if (hazard.type === 'piston') {
+        const cx = hazard.currentX ?? hazard.p1?.x ?? 0;
+        const cy = hazard.currentY ?? hazard.p1?.y ?? 0;
+        consider(
+          intersectRayCircle(origin, dir, { x: cx, y: cy }, hazard.radius ?? 18),
+          'wall',
+          hazard
+        );
+      }
     }
 
     for (const receiver of scene.receivers ?? []) {

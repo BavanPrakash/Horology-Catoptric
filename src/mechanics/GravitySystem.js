@@ -164,3 +164,38 @@ export function updatePressurePlates(plates, player, weights, dt) {
 
   return newlyPressed;
 }
+
+/**
+ * Evaluate glowing gravity-inversion floor/ceiling pads.
+ * Stepping onto an active pad smoothly flips vertical gravity with a cooldown
+ * so players never bounce uncontrollably inside the same pad.
+ *
+ * @param {Array<object>} pads
+ * @param {object | null} player
+ * @param {object} world
+ * @param {number} dt
+ * @returns {boolean} True when gravity inverted this tick
+ */
+export function updateGravityPads(pads, player, world, dt) {
+  if (!pads || pads.length === 0 || !player || !hasGravity(world)) return false;
+
+  let flipped = false;
+  for (const pad of pads) {
+    pad.cooldown = Math.max(0, (pad.cooldown ?? 0) - dt);
+    const radius = pad.radius ?? 28;
+    const dist = Math.hypot(player.x - pad.x, player.y - pad.y);
+
+    if (dist <= radius + player.radius * 0.65 && pad.cooldown <= 0 && !flipped) {
+      invertGravity(world);
+      pad.cooldown = pad.resetCooldown ?? 0.65;
+      pad.pulse = 1;
+      // Nudge velocity gently toward the new gravity pull
+      player.vy = Math.sign(world.gravity.y) * 90;
+      flipped = true;
+    } else {
+      pad.pulse = Math.max(0, (pad.pulse ?? 0) - dt * 2.2);
+    }
+  }
+
+  return flipped;
+}
