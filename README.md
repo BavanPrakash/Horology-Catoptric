@@ -23,45 +23,26 @@ npm run test:coverage
 npm run check
 ```
 
-## Controls (Starter Puzzle: I. The Chronometer Gate)
+## Controls
 
-- **Drag** any brass mirror directly to rotate it.
-- **Click** a mirror to select it, then use **Q / E** or **Left / Right Arrow** (hold **Shift** for fine precision) or **Mouse Wheel** to rotate.
-- **Tab** cycles the selected mirror.
-- **R** resets the current puzzle.
+- **Move:** `WASD` or `Arrow Keys` (hold **`Shift`** for precision focus slow-walk & analog mirror alignment).
+- **Jump (Gravity Chambers IV, VI–VIII):** `Space` / `W` / `Up Arrow`.
+- **Invert Gravity (Gravity Chambers):** `G` (or step onto glowing polarity runes).
+- **Rotate Optics:** Drag any brass mirror/splitter directly, scroll wheel, or press **`Q` / `E`** (rotates nearest mirror in reach, or selected optic).
+- **Cycle Selected Optic:** `Tab` · **Pause:** `Esc` / `P` · **Reset Chamber:** `R`.
 
-## Project Structure
+## Eight-Chamber Campaign
 
-```text
-Horology Catoptric/
-├── index.html                  # Watch-case viewport shell & HUD overlay
-├── package.json                # Scripts & devDependencies
-├── vite.config.js              # Dev server, @ alias & production build
-├── vitest.config.js            # Unit/integration testing & v8 coverage
-├── eslint.config.js            # ESLint flat config (src + tests + configs)
-├── jsconfig.json               # Editor path mapping & IntelliSense
-├── public/
-│   ├── favicon.svg             # Pocket-watch SVG favicon
-│   └── assets/                 # Future sprites, audio & self-hosted fonts
-├── docs/
-│   └── ARCHITECTURE.md         # Layer overview & authoring guide
-├── src/
-│   ├── main.js                 # Bootstrap, DOM wiring & loop lifecycle
-│   ├── styles/
-│   │   ├── theme.css           # Antique brass & sunbeam design tokens
-│   │   └── main.css            # Stage framing, HUD & modal styles
-│   ├── core/                   # EventBus, StateMachine, GameLoop, Input, Audio, Save, Assets
-│   ├── math/                   # Immutable 2D vector & ray intersection geometry
-│   ├── optics/                 # Catoptric ray tracer & beam segment models
-│   ├── mechanics/              # Interlocking gear train solver & solar receivers
-│   ├── levels/                 # Level schema validator, registry & starter level
-│   ├── rendering/              # DPR CanvasManager, procedural brass textures & Renderer
-│   └── game/                   # Headless GameEngine orchestrator
-└── tests/
-    ├── setup.js                # Shared Vitest setup
-    ├── unit/                   # Math, ray tracer, gear train, loop, bus & schema tests
-    └── integration/            # End-to-end headless puzzle solution verification
-```
+| Chamber | Title | Core Mechanics |
+| --- | --- | --- |
+| I | **The Chronometer Gate** | Guided onboarding, starting alcove, golden sunbeam reflection, energy conduits & 3-gear train |
+| II | **The Twin Escapements** | Crystal beam splitter, fixed brass reflector & dual solar dials |
+| III | **The Golden Shutter** | Two-stage optical latch retracting a sliding brass shutter gate |
+| IV | **The Pendulum Well** | Gravity platforming, coyote-time jumps, brass counterweight & pressure-plate shutter |
+| V | **The Mainspring Vault** | Sweeping tension blade, compressing escapement piston, hitstop, i-frames & Chronometer Sparks |
+| VI | **The Inverted Escapement** | Polarity inversion pad, sapphire optical filter, counterweight gate & coupled dual mirrors |
+| VII | **The Grand Catoptric** | Light-blocking sweeping mainspring braked by a solar latch dial + crystal splitter |
+| VIII | **The Slipping Mainspring** | 3-stage finale combining slipping tension surges, stabilizer brake dial, shutter gate & coupled mirrors |
 
 ## Scripts
 

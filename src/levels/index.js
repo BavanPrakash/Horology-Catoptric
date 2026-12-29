@@ -5,6 +5,7 @@ import { level04Pendulum } from './level04_pendulum.js';
 import { level05Mainspring } from './level05_mainspring.js';
 import { level06Polarity } from './level06_polarity.js';
 import { level07GrandChronometer } from './level07_grand_chronometer.js';
+import { level08SlippingMainspring } from './level08_slipping_mainspring.js';
 
 export const LEVELS = [
   level01Chronometer,
@@ -14,6 +15,7 @@ export const LEVELS = [
   level05Mainspring,
   level06Polarity,
   level07GrandChronometer,
+  level08SlippingMainspring,
 ];
 
 /**

@@ -22,6 +22,7 @@ import {
   HAZARD_CONFIG,
   updateHazards,
 } from '@/mechanics/HazardSystem.js';
+import { updateMainspring } from '@/mechanics/MainspringTension.js';
 import { instantiateLevel, updateGates, updateReceivers } from '@/mechanics/Mechanism.js';
 import { getGateSegment, RayTracer } from '@/optics/RayTracer.js';
 
@@ -82,6 +83,7 @@ export class GameEngine {
     this.hitstopTimer = 0;
     this.shakeTimer = 0;
     this.hazardHits = 0;
+    this.hazardClock = 0;
 
     this._bindEvents();
   }
@@ -123,6 +125,7 @@ export class GameEngine {
     this.hitstopTimer = 0;
     this.shakeTimer = 0;
     this.hazardHits = 0;
+    this.hazardClock = 0;
     this.hoveredMirrorId = null;
     this.selectedMirrorId = showTitle
       ? null
@@ -238,8 +241,27 @@ export class GameEngine {
 
     this.time += dt;
 
+    // Advance slipping mainspring tension (surges hazard clock cleanly during slip)
+    let hazardSpeed = 1;
+    if (this.stateMachine.current === GAME_STATES.PLAYING && this.level.mainspring) {
+      const slipState = updateMainspring(
+        this.level.mainspring,
+        this.level.receivers,
+        dt
+      );
+      hazardSpeed = slipState.speedMultiplier;
+      if (slipState.slipped) {
+        this.shakeTimer = Math.max(this.shakeTimer, HAZARD_CONFIG.SHAKE_DURATION * 0.7);
+        this.eventBus.emit('mainspring:slip', {
+          slipCount: this.level.mainspring.slipCount,
+        });
+        this.eventBus.emit('audio:springhit');
+      }
+    }
+    this.hazardClock += dt * hazardSpeed;
+
     // Animate moving mainspring hazards even on ambient preview frames
-    updateHazards(this.level.hazards, this.time, {
+    updateHazards(this.level.hazards, this.hazardClock, {
       receivers: this.level.receivers,
       pressurePlates: this.level.pressurePlates,
     });
@@ -615,6 +637,14 @@ export class GameEngine {
       gravityActive: hasGravity(this.level),
       gravityDirection: this.level?.gravity ? Math.sign(this.level.gravity.y) : 0,
       hazardsActive,
+      mainspring: this.level?.mainspring
+        ? {
+            tension: this.level.mainspring.tension,
+            slipping: this.level.mainspring.slipping,
+            stabilized: this.level.mainspring.stabilized,
+            slipCount: this.level.mainspring.slipCount,
+          }
+        : null,
       integrity: this.player?.integrity ?? HAZARD_CONFIG.MAX_INTEGRITY,
       maxIntegrity: this.player?.maxIntegrity ?? HAZARD_CONFIG.MAX_INTEGRITY,
       hazardHits: this.hazardHits,

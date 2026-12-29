@@ -8,6 +8,7 @@ import { level04Pendulum } from '@/levels/level04_pendulum.js';
 import { level05Mainspring } from '@/levels/level05_mainspring.js';
 import { level06Polarity } from '@/levels/level06_polarity.js';
 import { level07GrandChronometer } from '@/levels/level07_grand_chronometer.js';
+import { level08SlippingMainspring } from '@/levels/level08_slipping_mainspring.js';
 
 function alignSolutions(engine, levelDef) {
   for (const el of [...(levelDef.mirrors ?? []), ...(levelDef.splitters ?? [])]) {
@@ -157,6 +158,32 @@ describe('Integration: optical puzzle solutions across all levels', () => {
     expect(engine.level.hazards[0].braked).toBe(true);
     expect(engine.level.receivers[1].charge).toBe(1);
     expect(engine.level.gears[1].angularVelocity).toBeGreaterThan(0);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level VIII: Slipping Mainspring across all 3 staged objectives', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level08SlippingMainspring);
+
+    expect(engine.level.mainspring).not.toBeNull();
+    expect(engine.objectives).toHaveLength(3);
+
+    // Stage I: place counterweight onto anchor plate to open shutter gate
+    engine.level.weights[0].x = engine.level.pressurePlates[0].x;
+    engine.level.weights[0].y = 528;
+
+    // Stage II & III: align splitter, brake mirror, and coupled vault mirrors
+    alignSolutions(engine, level08SlippingMainspring);
+    const follower = engine.level.mirrors.find((m) => m.id === 'mirror-slip-b');
+    expect(follower.angle).toBeCloseTo(Math.PI / 4);
+
+    for (let i = 0; i < 200; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.gates[0].isOpen).toBe(true);
+    expect(engine.level.mainspring.stabilized).toBe(true);
+    expect(engine.level.hazards[0].braked).toBe(true);
+    expect(engine.objectives.every((o) => o.done)).toBe(true);
+    expect(engine.level.receivers[1].charge).toBe(1);
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
   });
 });

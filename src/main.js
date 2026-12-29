@@ -53,7 +53,7 @@ function bootstrap() {
     return `${mins}:${String(rem).padStart(2, '0')}`;
   };
 
-  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 
   const eventBus = new EventBus();
   const canvasManager = new CanvasManager(canvas);
@@ -64,13 +64,15 @@ function bootstrap() {
 
   const renderLevelPills = () => {
     if (!hudLevelPills) return;
+    const savedState = saveManager.load();
     hudLevelPills.innerHTML = '';
     LEVELS.forEach((lvl, idx) => {
+      const cleared = Boolean(savedState.completedLevels[lvl.id]);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `level-pill${idx === engine.currentLevelIndex ? ' is-active' : ''}`;
+      btn.className = `level-pill${cleared ? ' is-cleared' : ''}${idx === engine.currentLevelIndex ? ' is-active' : ''}`;
       btn.textContent = numerals[idx] ?? String(idx + 1);
-      btn.title = lvl.title;
+      btn.title = cleared ? `${lvl.title} (Cleared)` : lvl.title;
       btn.addEventListener('click', () => {
         engine.loadLevelByIndex(idx);
         audio.playTick();
@@ -188,6 +190,8 @@ function bootstrap() {
   eventBus.on('level:complete', ({ levelId, title, moves, elapsedTime, hasNextLevel }) => {
     audio.playChime();
     saveManager.recordCompletion(levelId, moves, elapsedTime);
+    renderLevelPills();
+    const clearedCount = Object.keys(saveManager.load().completedLevels).length;
     const eyebrow = overlayComplete?.querySelector('.overlay-eyebrow');
     const heading = overlayComplete?.querySelector('.overlay-title');
     if (eyebrow) {
@@ -200,7 +204,8 @@ function bootstrap() {
       btnNextLevel.textContent = hasNextLevel ? 'Next Chamber' : 'Play Again';
     }
     if (overlaySummary) {
-      overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'} · ${formatTime(elapsedTime)}.`;
+      const suffix = hasNextLevel ? '' : ` · ${clearedCount}/${LEVELS.length} chambers cleared`;
+      overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'} · ${formatTime(elapsedTime)}${suffix}.`;
     }
     if (overlayComplete) overlayComplete.classList.remove('is-hidden');
   });

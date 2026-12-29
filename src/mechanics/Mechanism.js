@@ -1,5 +1,6 @@
 import { DEFAULT_WORLD_BOUNDS } from '@/math/collision.js';
 import { clamp } from '@/math/vec2.js';
+import { createMainspringState } from './MainspringTension.js';
 
 /**
  * Update charge level on solar receivers based on incident beam intensity.
@@ -87,6 +88,7 @@ export function instantiateLevel(levelDef) {
     gravity: levelDef.gravity ? { ...levelDef.gravity } : null,
     environment: levelDef.environment ?? null,
     objectives: levelDef.objectives ?? null,
+    mainspring: createMainspringState(levelDef.mainspring),
     emitters: levelDef.emitters.map((e) => ({ ...e })),
     mirrors: levelDef.mirrors.map((m) => ({ ...m })),
     splitters: (levelDef.splitters ?? []).map((s) => ({ ...s })),

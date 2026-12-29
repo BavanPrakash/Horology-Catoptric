@@ -26,6 +26,67 @@ export class HazardRenderer {
     }
   }
 
+  /**
+   * Draw a compact coiled brass slipping-mainspring tension gauge in the bottom-right corner.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {object | null} spring
+   * @param {number} time
+   */
+  drawMainspringGauge(ctx, spring, time) {
+    if (!spring) return;
+    const x = 1196;
+    const y = 602;
+    const r = 34;
+    const t = Math.max(0, Math.min(1, spring.tension ?? 0));
+    const danger = spring.slipping || t > 0.78;
+    const calm = Boolean(spring.stabilized);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Outer recessed brass bezel
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(18, 11, 5, 0.82)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = danger ? '#ff7c4d' : calm ? '#9be0ff' : '#c9933b';
+    ctx.stroke();
+
+    // Animated spiral mainspring coil tightening with tension
+    ctx.beginPath();
+    const turns = 2.4 + t * 2.2;
+    for (let i = 0; i <= 56; i += 1) {
+      const u = i / 56;
+      const theta = u * Math.PI * 2 * turns + time * (spring.slipping ? -7 : 0.6);
+      const rad = 5 + u * (r - 11) * (1 - t * 0.2);
+      const sx = Math.cos(theta) * rad;
+      const sy = Math.sin(theta) * rad;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.strokeStyle = danger ? '#ff9666' : calm ? '#8bdcff' : '#f2ca6b';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Outer tension arc progress meter
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * t);
+    ctx.strokeStyle = danger ? '#ff6438' : calm ? '#69c8ff' : '#ffcb57';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Compact label beneath bezel
+    ctx.fillStyle = danger ? '#ffc2a8' : calm ? '#c8eeff' : 'rgba(250, 224, 152, 0.78)';
+    ctx.font = '600 8.5px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(spring.slipping ? 'SLIP!' : calm ? 'CALMED' : 'TENSION', 0, r + 10);
+
+    ctx.restore();
+  }
+
   _drawSweeper(ctx, h, time) {
     const { x, y, length = 110, startAngle = -Math.PI * 0.75, endAngle = -Math.PI * 0.25 } = h;
     const seg = getSweeperSegment(h);
