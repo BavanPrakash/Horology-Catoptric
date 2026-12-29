@@ -83,45 +83,77 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
     PLAYER_CONFIG.MAX_SPEED * (player.precisionMode ? PLAYER_CONFIG.PRECISION_MULTIPLIER : 1);
 
   if (gravityActive) {
-    const gy = world.gravity.y;
-    const gravSign = gy >= 0 ? 1 : -1;
+    const gx = world.gravity.x ?? 0;
+    const gy = world.gravity.y ?? 0;
+    const horizontalGravity = Math.abs(gx) > Math.abs(gy);
 
-    // Crisp horizontal movement
-    const targetVx = moveInput.x * speedCap;
-    player.vx = approachVelocity(player.vx, targetVx, dt);
-    if (Math.abs(player.vx) < 0.5 && targetVx === 0) player.vx = 0;
+    if (horizontalGravity) {
+      const gravSignX = gx >= 0 ? 1 : -1;
+      const targetVy = moveInput.y * speedCap;
+      player.vy = approachVelocity(player.vy, targetVy, dt);
+      if (Math.abs(player.vy) < 0.5 && targetVy === 0) player.vy = 0;
 
-    // Coyote time & jump buffering
-    if (player.grounded) {
-      player.coyoteTimer = GRAVITY_CONFIG.COYOTE_TIME;
+      player.vx = Math.max(
+        -GRAVITY_CONFIG.MAX_FALL_SPEED,
+        Math.min(GRAVITY_CONFIG.MAX_FALL_SPEED, player.vx + gx * dt)
+      );
+
+      if (player.grounded) {
+        player.coyoteTimer = GRAVITY_CONFIG.COYOTE_TIME;
+      } else {
+        player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+      }
+      if (moveInput.jumpPressed) {
+        player.jumpBufferTimer = GRAVITY_CONFIG.JUMP_BUFFER;
+      } else {
+        player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+      }
+      if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
+        player.vx = -gravSignX * GRAVITY_CONFIG.JUMP_SPEED;
+        player.grounded = false;
+        player.coyoteTimer = 0;
+        player.jumpBufferTimer = 0;
+      }
     } else {
-      player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
-    }
+      const gravSign = gy >= 0 ? 1 : -1;
 
-    if (moveInput.jumpPressed) {
-      player.jumpBufferTimer = GRAVITY_CONFIG.JUMP_BUFFER;
-    } else {
-      player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
-    }
+      // Crisp horizontal movement
+      const targetVx = moveInput.x * speedCap;
+      player.vx = approachVelocity(player.vx, targetVx, dt);
+      if (Math.abs(player.vx) < 0.5 && targetVx === 0) player.vx = 0;
 
-    // Execute jump opposing gravity direction
-    if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
-      player.vy = -gravSign * GRAVITY_CONFIG.JUMP_SPEED;
-      player.grounded = false;
-      player.coyoteTimer = 0;
-      player.jumpBufferTimer = 0;
-    }
+      // Coyote time & jump buffering
+      if (player.grounded) {
+        player.coyoteTimer = GRAVITY_CONFIG.COYOTE_TIME;
+      } else {
+        player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+      }
 
-    // Variable jump height cut when jump key released while rising
-    if (!moveInput.jumpHeld && player.vy * gravSign < -180) {
-      player.vy *= 0.88;
-    }
+      if (moveInput.jumpPressed) {
+        player.jumpBufferTimer = GRAVITY_CONFIG.JUMP_BUFFER;
+      } else {
+        player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+      }
 
-    // Apply gravity acceleration & clamp terminal velocity
-    player.vy = Math.max(
-      -GRAVITY_CONFIG.MAX_FALL_SPEED,
-      Math.min(GRAVITY_CONFIG.MAX_FALL_SPEED, player.vy + gy * dt)
-    );
+      // Execute jump opposing gravity direction
+      if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
+        player.vy = -gravSign * GRAVITY_CONFIG.JUMP_SPEED;
+        player.grounded = false;
+        player.coyoteTimer = 0;
+        player.jumpBufferTimer = 0;
+      }
+
+      // Variable jump height cut when jump key released while rising
+      if (!moveInput.jumpHeld && player.vy * gravSign < -180) {
+        player.vy *= 0.88;
+      }
+
+      // Apply gravity acceleration & clamp terminal velocity
+      player.vy = Math.max(
+        -GRAVITY_CONFIG.MAX_FALL_SPEED,
+        Math.min(GRAVITY_CONFIG.MAX_FALL_SPEED, player.vy + gy * dt)
+      );
+    }
   } else {
     // Top-down smooth 8-directional movement
     const hasInput = moveInput.x !== 0 || moveInput.y !== 0;
@@ -140,7 +172,7 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
   const nextX = player.x + player.vx * dt;
   const nextY = player.y + player.vy * dt;
 
-  // Build solid circular collision proxies from machinery in the level
+  // Build solid circular collision proxies without creating merged intermediate arrays
   const circles = [];
   for (const e of world.emitters ?? []) {
     circles.push({ x: e.x, y: e.y, radius: 32 });
@@ -148,12 +180,15 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
   for (const r of world.receivers ?? []) {
     circles.push({ x: r.x, y: r.y, radius: r.radius + 10 });
   }
-  for (const m of [...(world.mirrors ?? []), ...(world.splitters ?? [])]) {
+  for (const m of world.mirrors ?? []) {
     circles.push({ x: m.x, y: m.y, radius: 13 });
+  }
+  for (const s of world.splitters ?? []) {
+    circles.push({ x: s.x, y: s.y, radius: 13 });
   }
 
   // Combine permanent walls with currently closed sliding gates
-  const activeWalls = [...(world.walls ?? [])];
+  const activeWalls = (world.walls ?? []).slice();
   for (const gate of world.gates ?? []) {
     const seg = getGateSegment(gate);
     if (seg.enabled) {
@@ -182,12 +217,20 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
   }
 
   if (gravityActive) {
-    const gravSign = world.gravity.y >= 0 ? 1 : -1;
-    // Detect grounding cleanly across floors, ledges, and ceilings (when inverted)
-    player.grounded =
-      (col.collided && col.normal.y * gravSign < -0.55) ||
-      (gravSign > 0 && Math.abs(col.y - ((world.bounds ?? DEFAULT_WORLD_BOUNDS).maxY - player.radius)) < 0.8) ||
-      (gravSign < 0 && Math.abs(col.y - ((world.bounds ?? DEFAULT_WORLD_BOUNDS).minY + player.radius)) < 0.8);
+    const bounds = world.bounds ?? DEFAULT_WORLD_BOUNDS;
+    if (Math.abs(world.gravity.x ?? 0) > Math.abs(world.gravity.y ?? 0)) {
+      const gravSignX = world.gravity.x >= 0 ? 1 : -1;
+      player.grounded =
+        (col.collided && col.normal.x * gravSignX < -0.55) ||
+        (gravSignX > 0 && Math.abs(col.x - (bounds.maxX - player.radius)) < 0.8) ||
+        (gravSignX < 0 && Math.abs(col.x - (bounds.minX + player.radius)) < 0.8);
+    } else {
+      const gravSign = world.gravity.y >= 0 ? 1 : -1;
+      player.grounded =
+        (col.collided && col.normal.y * gravSign < -0.55) ||
+        (gravSign > 0 && Math.abs(col.y - (bounds.maxY - player.radius)) < 0.8) ||
+        (gravSign < 0 && Math.abs(col.y - (bounds.minY + player.radius)) < 0.8);
+    }
   }
 
   player.x = col.x;
@@ -230,10 +273,18 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
     }
   }
 
-  // Find nearest rotatable optical element (mirror or splitter) within interaction reach
+  // Find nearest rotatable optical element (mirror or splitter) without array spread allocation
   let nearestId = null;
   let nearestDist = PLAYER_CONFIG.INTERACT_RADIUS;
-  for (const el of [...(world.mirrors ?? []), ...(world.splitters ?? [])]) {
+  for (const el of world.mirrors ?? []) {
+    if (el.rotatable === false) continue;
+    const d = Math.hypot(el.x - player.x, el.y - player.y);
+    if (d < nearestDist) {
+      nearestDist = d;
+      nearestId = el.id;
+    }
+  }
+  for (const el of world.splitters ?? []) {
     if (el.rotatable === false) continue;
     const d = Math.hypot(el.x - player.x, el.y - player.y);
     if (d < nearestDist) {

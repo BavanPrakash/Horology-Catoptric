@@ -32,7 +32,11 @@ export function hasGravity(world) {
  */
 export function invertGravity(world) {
   if (!hasGravity(world)) return null;
-  world.gravity.y = -world.gravity.y;
+  if (Math.abs(world.gravity.x) > Math.abs(world.gravity.y)) {
+    world.gravity.x = -world.gravity.x;
+  } else {
+    world.gravity.y = -world.gravity.y;
+  }
   return { ...world.gravity };
 }
 

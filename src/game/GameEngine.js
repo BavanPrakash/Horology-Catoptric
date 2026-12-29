@@ -90,6 +90,7 @@ export class GameEngine {
     this.shakeTimer = 0;
     this.hazardHits = 0;
     this.hazardClock = 0;
+    this._activeWalls = [];
 
     this._bindEvents();
   }
@@ -132,6 +133,7 @@ export class GameEngine {
     this.shakeTimer = 0;
     this.hazardHits = 0;
     this.hazardClock = 0;
+    this._activeWalls = [];
     this.hoveredMirrorId = null;
     this.selectedMirrorId = showTitle
       ? null
@@ -324,16 +326,17 @@ export class GameEngine {
         }
       }
 
-      // Build active walls (permanent bulkheads + closed shutters) for weight physics
-      const activeWalls = [...(this.level.walls ?? [])];
+      // Reuse active walls scratch array (permanent bulkheads + closed shutters)
+      this._activeWalls.length = 0;
+      for (const w of this.level.walls ?? []) this._activeWalls.push(w);
       for (const gate of this.level.gates ?? []) {
         const seg = getGateSegment(gate);
         if (seg.enabled) {
-          activeWalls.push({ p1: seg.p1, p2: seg.p2, thickness: 18, enabled: true });
+          this._activeWalls.push({ p1: seg.p1, p2: seg.p2, thickness: 18, enabled: true });
         }
       }
 
-      updateWeights(this.level.weights, this.player, this.level, activeWalls, dt);
+      updateWeights(this.level.weights, this.player, this.level, this._activeWalls, dt);
       const newlyPressed = updatePressurePlates(
         this.level.pressurePlates,
         this.player,

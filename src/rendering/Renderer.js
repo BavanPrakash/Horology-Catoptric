@@ -21,6 +21,9 @@ export class Renderer {
     this.mechanics = new MechanicalRenderer();
     this.optics = new OpticsRenderer();
     this.playerRenderer = new PlayerRenderer();
+    // Reusable scratch collections to avoid per-frame GC allocations at 60 FPS
+    this._hitIdSet = new Set();
+    this._opticsScratch = [];
   }
 
   /**
@@ -79,11 +82,15 @@ export class Renderer {
       for (const gate of level.gates ?? []) {
         this.mechanics.drawGate(ctx, gate, time);
       }
+      // Build reusable optics list & hit ID set once per frame (zero GC churn)
+      this._opticsScratch.length = 0;
+      for (const m of level.mirrors) this._opticsScratch.push(m);
+      for (const s of level.splitters ?? []) this._opticsScratch.push(s);
+
       // Draw subtle mechanical coupling cables between linked mirrors
-      const allOptics = [...(level.mirrors ?? []), ...(level.splitters ?? [])];
-      for (const opt of allOptics) {
+      for (const opt of this._opticsScratch) {
         if (!opt.coupledTo) continue;
-        const target = allOptics.find((item) => item.id === opt.coupledTo);
+        const target = this._opticsScratch.find((item) => item.id === opt.coupledTo);
         if (!target) continue;
         ctx.save();
         ctx.strokeStyle = 'rgba(232, 190, 102, 0.34)';
@@ -100,7 +107,10 @@ export class Renderer {
         this.playerRenderer.drawBoundaryGlow(ctx, player, level.bounds);
       }
 
-      const hitIds = new Set(level.hitElementIds ?? []);
+      this._hitIdSet.clear();
+      for (const id of level.hitElementIds ?? []) {
+        this._hitIdSet.add(id);
+      }
 
       // 5. Solar receiver sub-dials & auxiliary optical elements
       for (const receiver of level.receivers) {
@@ -112,7 +122,7 @@ export class Renderer {
           splitter,
           splitter.id === hoveredMirrorId,
           splitter.id === selectedMirrorId,
-          hitIds.has(splitter.id)
+          this._hitIdSet.has(splitter.id)
         );
       }
       for (const filter of level.filters ?? []) {
@@ -127,12 +137,7 @@ export class Renderer {
 
       // 7. Interaction tether, sunbeam emitters & rotatable gimballed brass mirrors
       if (player) {
-        this.playerRenderer.drawInteractionTether(
-          ctx,
-          player,
-          [...level.mirrors, ...(level.splitters ?? [])],
-          time
-        );
+        this.playerRenderer.drawInteractionTether(ctx, player, this._opticsScratch, time);
       }
       for (const emitter of level.emitters) {
         this.optics.drawEmitter(ctx, emitter, time);
@@ -143,7 +148,7 @@ export class Renderer {
           mirror,
           mirror.id === hoveredMirrorId,
           mirror.id === selectedMirrorId,
-          hitIds.has(mirror.id)
+          this._hitIdSet.has(mirror.id)
         );
       }
 
