@@ -86,6 +86,7 @@ export function instantiateLevel(levelDef) {
     bounds: levelDef.bounds ? { ...levelDef.bounds } : { ...DEFAULT_WORLD_BOUNDS },
     gravity: levelDef.gravity ? { ...levelDef.gravity } : null,
     environment: levelDef.environment ?? null,
+    objectives: levelDef.objectives ?? null,
     emitters: levelDef.emitters.map((e) => ({ ...e })),
     mirrors: levelDef.mirrors.map((m) => ({ ...m })),
     splitters: (levelDef.splitters ?? []).map((s) => ({ ...s })),

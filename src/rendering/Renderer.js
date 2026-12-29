@@ -35,7 +35,7 @@ export class Renderer {
    * @param {object} frameState
    */
   render(ctx, frameState) {
-    const { level, beams, time, hoveredMirrorId, selectedMirrorId, player } = frameState;
+    const { level, beams, time, hoveredMirrorId, selectedMirrorId, player, objectives } = frameState;
 
     // 1 & 2. Atmospheric antique mechanical world
     this.atmosphere.drawBackground(ctx, time, this.textures);
@@ -43,6 +43,7 @@ export class Renderer {
     if (level) {
       // 3. Chamber floor drafting plates, conduits, starting alcove & companion pinions
       this.chamber.drawEnvironment(ctx, level, time);
+      this.chamber.drawObjectiveBeacon(ctx, objectives, level, time);
 
       // 4. Interlocking brass gears beneath the optical plane
       const anyPowered = level.receivers.some((r) => r.charge > 0.12);
@@ -115,7 +116,7 @@ export class Renderer {
       // 9. Playable glowing brass automaton & subtle diegetic interaction prompt
       if (player) {
         this.playerRenderer.drawPlayer(ctx, player, time);
-        this.chamber.drawDiegeticPrompt(ctx, player, level, time);
+        this.chamber.drawDiegeticPrompt(ctx, player, level, time, objectives);
       }
     }
 

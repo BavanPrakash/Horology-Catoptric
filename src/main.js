@@ -22,6 +22,8 @@ function bootstrap() {
 
   const hudTop = document.getElementById('hud-top');
   const hudBottom = document.getElementById('hud-bottom');
+  const hudObjectives = document.getElementById('hud-objectives');
+  const hudObjectivesList = document.getElementById('hud-objectives-list');
   const hudTitle = document.getElementById('hud-level-title');
   const hudStatus = document.getElementById('hud-status');
   const hudGravity = document.getElementById('hud-gravity');
@@ -93,6 +95,25 @@ function bootstrap() {
     overlayTitle?.classList.toggle('is-hidden', !onTitle);
     hudTop?.classList.toggle('is-concealed', onTitle);
     hudBottom?.classList.toggle('is-concealed', onTitle);
+    hudObjectives?.classList.toggle('is-concealed', onTitle);
+  };
+
+  let lastObjectiveSignature = '';
+  const renderObjectives = (objectives) => {
+    if (!hudObjectivesList) return;
+    const signature = (objectives ?? [])
+      .map((o) => `${o.id}:${o.done ? 1 : 0}:${o.active ? 1 : 0}`)
+      .join('|');
+    if (signature === lastObjectiveSignature) return;
+    lastObjectiveSignature = signature;
+
+    hudObjectivesList.innerHTML = '';
+    for (const obj of objectives ?? []) {
+      const li = document.createElement('li');
+      li.className = `objective-item${obj.done ? ' is-done' : obj.active ? ' is-active' : ''}`;
+      li.textContent = obj.label;
+      hudObjectivesList.appendChild(li);
+    }
   };
 
   const input = new InputManager(
@@ -111,6 +132,8 @@ function bootstrap() {
     if (hudHint) hudHint.textContent = snapshot.hint;
     if (overlayComplete) overlayComplete.classList.add('is-hidden');
     if (overlayPause) overlayPause.classList.add('is-hidden');
+    lastObjectiveSignature = '';
+    renderObjectives(snapshot.objectives);
     renderLevelPills();
     syncScreenChrome(snapshot.state);
   });
@@ -143,6 +166,7 @@ function bootstrap() {
       hudStatus.textContent = solved ? 'Unlocked' : aligning;
       hudStatus.classList.toggle('is-solved', solved);
     }
+    renderObjectives(snapshot.objectives);
     canvas.style.cursor =
       snapshot.state === GAME_STATES.PLAYING && engine.hoveredMirrorId ? 'grab' : 'default';
   });

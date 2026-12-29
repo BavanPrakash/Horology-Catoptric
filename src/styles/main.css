@@ -233,6 +233,82 @@ body {
   gap: 12px;
 }
 
+/* Compact antique brass objectives plaque */
+.objectives-plaque {
+  position: absolute;
+  top: 72px;
+  left: 20px;
+  max-width: 290px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 190, 102, 0.34);
+  background: rgba(20, 12, 6, 0.72);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+  transition: opacity 420ms ease, transform 420ms ease;
+}
+
+.objectives-plaque.is-concealed {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.objectives-heading {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--brass-bright);
+}
+
+.objectives-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.objective-item {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  color: rgba(243, 228, 195, 0.56);
+}
+
+.objective-item::before {
+  content: '◇';
+  flex-shrink: 0;
+  color: rgba(232, 190, 102, 0.45);
+  font-size: 0.78rem;
+}
+
+.objective-item.is-active {
+  color: var(--ivory);
+  font-weight: 600;
+}
+
+.objective-item.is-active::before {
+  content: '◆';
+  color: var(--sunbeam-gold);
+  text-shadow: 0 0 8px rgba(255, 203, 87, 0.8);
+}
+
+.objective-item.is-done {
+  color: rgba(232, 190, 102, 0.76);
+  text-decoration: line-through;
+  text-decoration-color: rgba(232, 190, 102, 0.45);
+}
+
+.objective-item.is-done::before {
+  content: '✓';
+  color: #f4d37d;
+}
+
 /* Antique Brass Buttons */
 .brass-btn {
   padding: 6px 12px;

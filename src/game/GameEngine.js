@@ -1,6 +1,10 @@
 import { GAME_STATES } from '@/core/constants.js';
 import { EventBus } from '@/core/EventBus.js';
 import { StateMachine } from '@/core/StateMachine.js';
+import {
+  createObjectiveStates,
+  updateObjectiveStates,
+} from '@/game/ObjectiveTracker.js';
 import { createPlayer, updatePlayer } from '@/game/Player.js';
 import { normalizeAngle, pointToSegmentDistance, segmentEndpoints } from '@/math/geometry.js';
 import { solveGearTrain, stepGears } from '@/mechanics/GearSystem.js';
@@ -51,6 +55,8 @@ export class GameEngine {
     this.currentLevelDef = null;
     this.level = null;
     this.player = null;
+    this.objectives = [];
+    this.alignedOptics = new Set();
     this.keysDown = new Set();
     this.jumpQueued = false;
     this.beams = [];
@@ -88,6 +94,8 @@ export class GameEngine {
     this.currentLevelDef = levelDef;
     this.level = instantiateLevel(levelDef);
     this.player = createPlayer(this.level.spawn.x, this.level.spawn.y);
+    this.objectives = createObjectiveStates(this.level);
+    this.alignedOptics.clear();
     this.keysDown.clear();
     this.jumpQueued = false;
     this.moves = 0;
@@ -223,6 +231,28 @@ export class GameEngine {
     }
     const { speeds } = solveGearTrain(this.level.gears, drivers);
     stepGears(this.level.gears, speeds, dt);
+
+    if (this.stateMachine.current === GAME_STATES.PLAYING) {
+      // Detect newly aligned rotatable optics for rewarding watchmaker detent feedback
+      for (const el of this._getRotatableOptics()) {
+        if (el.solutionAngle === undefined) continue;
+        const delta = Math.abs(normalizeAngle(el.angle - el.solutionAngle));
+        const aligned = delta <= 0.055;
+        if (aligned && !this.alignedOptics.has(el.id)) {
+          this.alignedOptics.add(el.id);
+          this.eventBus.emit('mirror:aligned', { id: el.id });
+          this.eventBus.emit('audio:tick');
+        } else if (!aligned && this.alignedOptics.has(el.id)) {
+          this.alignedOptics.delete(el.id);
+        }
+      }
+
+      const newlyDone = updateObjectiveStates(this.objectives, this.level, this.player);
+      for (const objId of newlyDone) {
+        this.eventBus.emit('objective:completed', { id: objId });
+        this.eventBus.emit('audio:tick');
+      }
+    }
 
     if (allCharged && this.stateMachine.current === GAME_STATES.PLAYING) {
       this.stateMachine.transition(GAME_STATES.LEVEL_COMPLETE);
@@ -422,6 +452,7 @@ export class GameEngine {
     return {
       level: this.level,
       player: this.player,
+      objectives: this.objectives,
       beams: this.beams,
       time: this.time,
       hoveredMirrorId: this.hoveredMirrorId,
@@ -442,6 +473,13 @@ export class GameEngine {
       gravityDirection: this.level?.gravity ? Math.sign(this.level.gravity.y) : 0,
       litCount: this.level ? this.level.receivers.filter((r) => r.lit).length : 0,
       receiverCount: this.level?.receivers.length ?? 0,
+      objectives: this.objectives.map((o) => ({
+        id: o.id,
+        label: o.label,
+        done: o.done,
+        active: o.active,
+        progress: o.progress,
+      })),
     };
   }
 

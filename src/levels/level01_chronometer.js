@@ -19,6 +19,32 @@ export const level01Chronometer = {
   hint: 'Move: WASD / Arrows (Shift for precision) · Rotate nearby mirror: Q / E or drag · Reset: R',
   spawn: { x: 210, y: 520 },
   bounds: { minX: 40, minY: 40, maxX: 1240, maxY: 680 },
+  objectives: [
+    {
+      id: 'obj-approach',
+      type: 'reach_element',
+      targetId: 'mirror-1',
+      label: 'Approach the first brass mirror',
+    },
+    {
+      id: 'obj-reflect',
+      type: 'hit_element',
+      targetId: 'mirror-2',
+      label: 'Rotate Mirror I to reflect the sunbeam upward',
+    },
+    {
+      id: 'obj-route',
+      type: 'light_receiver',
+      targetId: 'solar-dial-1',
+      label: 'Steer the upper beam into the solar dial',
+    },
+    {
+      id: 'obj-awaken',
+      type: 'charge_receiver',
+      targetId: 'solar-dial-1',
+      label: 'Hold alignment to awaken the clockwork gears',
+    },
+  ],
   environment: {
     plaqueTitle: 'CHAMBER I · FIRST ALIGNMENT',
     spawnPad: { x: 210, y: 520, radius: 44, label: 'START' },

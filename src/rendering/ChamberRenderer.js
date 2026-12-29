@@ -53,22 +53,52 @@ export class ChamberRenderer {
   }
 
   /**
+   * Draw a gentle pulsing golden beacon around the current active objective target
+   * to guide players gradually without distracting text walls.
+   */
+  drawObjectiveBeacon(ctx, objectives, level, time) {
+    if (!objectives || !level) return;
+    const active = objectives.find((o) => o.active && !o.done);
+    if (!active?.targetId) return;
+
+    const target = [
+      ...(level.mirrors ?? []),
+      ...(level.splitters ?? []),
+      ...(level.receivers ?? []),
+    ].find((item) => item.id === active.targetId);
+    if (!target) return;
+
+    const baseR = target.radius ? target.radius + 18 : target.length * 0.56 + 10;
+    const expand = (time * 18) % 24;
+    const alpha = Math.max(0, 1 - expand / 24) * 0.45;
+
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 222, 128, ${alpha})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, baseR + expand, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
    * Draw a subtle floating diegetic key prompt near the nearest rotatable mirror/splitter.
    */
-  drawDiegeticPrompt(ctx, player, level, time) {
+  drawDiegeticPrompt(ctx, player, level, time, objectives = []) {
     if (!player?.nearestMirrorId || !level) return;
     const target = [...(level.mirrors ?? []), ...(level.splitters ?? [])].find(
       (item) => item.id === player.nearestMirrorId
     );
     if (!target) return;
 
+    const isTeachingReflect = objectives.some((o) => o.active && o.type === 'hit_element');
+    const text = isTeachingReflect ? 'Q / E · DRAG' : 'Q / E';
     const bob = Math.sin(time * 4) * 2.5;
     const px = target.x;
     const py = target.y - target.length * 0.56 - 22 + bob;
 
     ctx.save();
     ctx.font = '600 11px "Cinzel", Georgia, serif';
-    const text = 'Q / E';
     const metrics = ctx.measureText(text);
     const w = metrics.width + 18;
     const h = 22;
