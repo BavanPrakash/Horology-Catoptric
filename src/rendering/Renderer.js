@@ -1,4 +1,5 @@
 import { AtmosphericLayer } from './AtmosphericLayer.js';
+import { ChamberRenderer } from './ChamberRenderer.js';
 import { MechanicalRenderer } from './MechanicalRenderer.js';
 import { OpticsRenderer } from './OpticsRenderer.js';
 import { PlayerRenderer } from './PlayerRenderer.js';
@@ -10,18 +11,20 @@ import { ProceduralTextures } from './ProceduralTextures.js';
  * Render order:
  *  1. Cached guilloché watch-case backdrop & corner brass filigree
  *  2. Distant skeleton gears, breathing mainspring, oscillating balance wheel, sunshafts
- *  3. Interactive interlocking brass gear train
- *  4. Structural riveted bulkheads / walls & boundary feedback glow
- *  5. Solar receiver sub-dials & optional splitters / optical filters
- *  6. Volumetric multi-pass golden sunbeams & starburst contact flares
- *  7. Interaction tether, sun-lantern emitters & gimballed brass catoptric mirrors
- *  8. Playable glowing clockwork automaton (player)
- *  9. Foreground golden dust motes, bokeh orbs, sepia patina grain & optical vignette
+ *  3. Chamber floor architecture, drafting plates, conduits, ambient pinions & starting alcove
+ *  4. Interactive interlocking brass gear train
+ *  5. Structural riveted bulkheads / walls, plates, weights, gates & boundary feedback glow
+ *  6. Solar receiver sub-dials & optional splitters / optical filters
+ *  7. Volumetric multi-pass golden sunbeams & starburst contact flares
+ *  8. Interaction tether, sun-lantern emitters & gimballed brass catoptric mirrors
+ *  9. Playable glowing clockwork automaton (player) & diegetic Q/E prompt
+ * 10. Foreground golden dust motes, bokeh orbs, sepia patina grain & optical vignette
  */
 export class Renderer {
   constructor() {
     this.textures = new ProceduralTextures();
     this.atmosphere = new AtmosphericLayer();
+    this.chamber = new ChamberRenderer();
     this.mechanics = new MechanicalRenderer();
     this.optics = new OpticsRenderer();
     this.playerRenderer = new PlayerRenderer();
@@ -38,7 +41,10 @@ export class Renderer {
     this.atmosphere.drawBackground(ctx, time, this.textures);
 
     if (level) {
-      // 3. Interlocking brass gears beneath the optical plane
+      // 3. Chamber floor drafting plates, conduits, starting alcove & companion pinions
+      this.chamber.drawEnvironment(ctx, level, time);
+
+      // 4. Interlocking brass gears beneath the optical plane
       const anyPowered = level.receivers.some((r) => r.charge > 0.12);
       for (const gear of level.gears) {
         const active = anyPowered && Math.abs(gear.angularVelocity) > 0.01;
@@ -106,9 +112,10 @@ export class Renderer {
         );
       }
 
-      // 8. Playable glowing brass automaton
+      // 9. Playable glowing brass automaton & subtle diegetic interaction prompt
       if (player) {
         this.playerRenderer.drawPlayer(ctx, player, time);
+        this.chamber.drawDiegeticPrompt(ctx, player, level, time);
       }
     }
 

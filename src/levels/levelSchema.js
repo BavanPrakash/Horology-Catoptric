@@ -106,6 +106,13 @@ export function validateLevel(level) {
       errors.push('level bounds must satisfy minX < maxX and minY < maxY.');
     }
   }
+  if (level.environment?.spawnPad) {
+    checkBounds(
+      level.environment.spawnPad.x,
+      level.environment.spawnPad.y,
+      'environment spawnPad'
+    );
+  }
 
   return { valid: errors.length === 0, errors };
 }
