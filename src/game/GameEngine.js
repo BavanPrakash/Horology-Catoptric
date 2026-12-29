@@ -4,6 +4,7 @@ import { StateMachine } from '@/core/StateMachine.js';
 import {
   createObjectiveStates,
   updateObjectiveStates,
+  validateLevelCompletion,
 } from '@/game/ObjectiveTracker.js';
 import { createPlayer, updatePlayer } from '@/game/Player.js';
 import { normalizeAngle, pointToSegmentDistance, segmentEndpoints } from '@/math/geometry.js';
@@ -34,10 +35,11 @@ export class GameEngine {
    * @param {RayTracer} [options.rayTracer]
    * @param {number} [options.totalLevels]
    */
-  constructor({ eventBus = new EventBus(), rayTracer = new RayTracer(), totalLevels = 4 } = {}) {
+  constructor({ eventBus = new EventBus(), rayTracer = new RayTracer(), levels = [] } = {}) {
     this.eventBus = eventBus;
     this.rayTracer = rayTracer;
-    this.totalLevels = totalLevels;
+    this.levels = levels;
+    this.currentLevelIndex = 0;
     this.stateMachine = new StateMachine(GAME_STATES.BOOT, {
       [GAME_STATES.BOOT]: [GAME_STATES.TITLE, GAME_STATES.PLAYING],
       [GAME_STATES.TITLE]: [GAME_STATES.PLAYING],
@@ -57,6 +59,7 @@ export class GameEngine {
     this.player = null;
     this.objectives = [];
     this.alignedOptics = new Set();
+    this.interactedOptics = new Set();
     this.keysDown = new Set();
     this.jumpQueued = false;
     this.beams = [];
@@ -68,6 +71,7 @@ export class GameEngine {
     this.selectedMirrorId = null;
     this.draggingMirrorId = null;
     this.dragOffset = 0;
+    this.dragStartAngle = 0;
 
     this._bindEvents();
   }
@@ -92,10 +96,15 @@ export class GameEngine {
    */
   loadLevel(levelDef, { showTitle = false } = {}) {
     this.currentLevelDef = levelDef;
+    const foundIdx = this.levels.findIndex((l) => l.id === levelDef.id);
+    if (foundIdx >= 0) {
+      this.currentLevelIndex = foundIdx;
+    }
     this.level = instantiateLevel(levelDef);
     this.player = createPlayer(this.level.spawn.x, this.level.spawn.y);
     this.objectives = createObjectiveStates(this.level);
     this.alignedOptics.clear();
+    this.interactedOptics.clear();
     this.keysDown.clear();
     this.jumpQueued = false;
     this.moves = 0;
@@ -114,6 +123,31 @@ export class GameEngine {
 
     this._retrace();
     this.eventBus.emit('level:loaded', this.getHudSnapshot());
+  }
+
+  /**
+   * Load a registered campaign chamber by zero-based index.
+   * @param {number} index
+   * @param {{ showTitle?: boolean }} [options]
+   */
+  loadLevelByIndex(index, options) {
+    if (index < 0 || index >= this.levels.length) return false;
+    this.currentLevelIndex = index;
+    this.loadLevel(this.levels[index], options);
+    return true;
+  }
+
+  hasNextLevel() {
+    return this.levels.length > 0 && this.currentLevelIndex < this.levels.length - 1;
+  }
+
+  /**
+   * Advance smoothly to the next chamber (or wrap to chamber 0 if restarting campaign).
+   */
+  nextLevel() {
+    if (this.levels.length === 0) return false;
+    const nextIdx = this.hasNextLevel() ? this.currentLevelIndex + 1 : 0;
+    return this.loadLevelByIndex(nextIdx);
   }
 
   startGame() {
@@ -247,7 +281,12 @@ export class GameEngine {
         }
       }
 
-      const newlyDone = updateObjectiveStates(this.objectives, this.level, this.player);
+      const newlyDone = updateObjectiveStates(
+        this.objectives,
+        this.level,
+        this.player,
+        this.interactedOptics
+      );
       for (const objId of newlyDone) {
         this.eventBus.emit('objective:completed', { id: objId });
         this.eventBus.emit('audio:tick');
@@ -255,13 +294,24 @@ export class GameEngine {
     }
 
     if (allCharged && this.stateMachine.current === GAME_STATES.PLAYING) {
-      this.stateMachine.transition(GAME_STATES.LEVEL_COMPLETE);
-      this.eventBus.emit('level:complete', {
-        levelId: this.level.id,
-        title: this.level.title,
-        moves: this.moves,
-        elapsedTime: this.elapsedTime,
-      });
+      const validation = validateLevelCompletion(this.objectives, this.level);
+      if (validation.valid) {
+        const isFinalChamber = this.levels.length > 0 && !this.hasNextLevel();
+        const nextState = isFinalChamber ? GAME_STATES.VICTORY : GAME_STATES.LEVEL_COMPLETE;
+        this.stateMachine.transition(nextState);
+        const payload = {
+          levelId: this.level.id,
+          levelIndex: this.currentLevelIndex,
+          hasNextLevel: this.hasNextLevel(),
+          title: this.level.title,
+          moves: this.moves,
+          elapsedTime: this.elapsedTime,
+        };
+        this.eventBus.emit('level:complete', payload);
+        if (isFinalChamber) {
+          this.eventBus.emit('game:victory', payload);
+        }
+      }
     }
 
     this.eventBus.emit('hud:update', this.getHudSnapshot());
@@ -277,6 +327,7 @@ export class GameEngine {
     const el = this._getRotatableOptics().find((item) => item.id === elementId);
     if (!el) return false;
     el.angle = normalizeAngle(angle);
+    this.interactedOptics.add(elementId);
     this._retrace();
     return true;
   }
@@ -291,6 +342,7 @@ export class GameEngine {
     const el = this._getRotatableOptics().find((item) => item.id === elementId);
     if (!el) return false;
     el.angle = normalizeAngle(el.angle + delta);
+    this.interactedOptics.add(elementId);
     this.moves += 1;
     this._retrace();
     this.eventBus.emit('mirror:rotated', {
@@ -319,6 +371,7 @@ export class GameEngine {
     if (mirror) {
       this.selectedMirrorId = mirror.id;
       this.draggingMirrorId = mirror.id;
+      this.dragStartAngle = mirror.angle;
       this.dragOffset = Math.atan2(pos.y - mirror.y, pos.x - mirror.x) - mirror.angle;
       this.eventBus.emit('audio:tick');
     }
@@ -336,6 +389,7 @@ export class GameEngine {
         const targetAngle = this._applyDetentSnap(pointerAngle - this.dragOffset);
         if (Math.abs(normalizeAngle(targetAngle - el.angle)) > 0.005) {
           el.angle = targetAngle;
+          this.interactedOptics.add(el.id);
           this._retrace();
         }
       }
@@ -344,11 +398,16 @@ export class GameEngine {
 
   handlePointerUp() {
     if (this.draggingMirrorId) {
-      this.moves += 1;
-      this.eventBus.emit('mirror:rotated', {
-        mirrorId: this.draggingMirrorId,
-        moves: this.moves,
-      });
+      const el = this._getRotatableOptics().find((m) => m.id === this.draggingMirrorId);
+      const changed = el && Math.abs(normalizeAngle(el.angle - this.dragStartAngle)) > 0.005;
+      if (changed) {
+        this.moves += 1;
+        this.eventBus.emit('mirror:rotated', {
+          mirrorId: this.draggingMirrorId,
+          angle: el.angle,
+          moves: this.moves,
+        });
+      }
       this.draggingMirrorId = null;
     }
   }
@@ -393,6 +452,19 @@ export class GameEngine {
       if (normalizedKey === 'enter' || normalizedKey === ' ') {
         this.startGame();
         this.eventBus.emit('audio:tick');
+      }
+      return;
+    }
+
+    if (
+      this.stateMachine.current === GAME_STATES.LEVEL_COMPLETE ||
+      this.stateMachine.current === GAME_STATES.VICTORY
+    ) {
+      if (normalizedKey === 'enter' || normalizedKey === ' ') {
+        this.nextLevel();
+        this.eventBus.emit('audio:tick');
+      } else if (normalizedKey === 'r') {
+        this.resetLevel();
       }
       return;
     }
@@ -464,6 +536,8 @@ export class GameEngine {
   getHudSnapshot() {
     return {
       levelId: this.level?.id ?? null,
+      levelIndex: this.currentLevelIndex,
+      hasNextLevel: this.hasNextLevel(),
       title: this.level?.title ?? '',
       hint: this.level?.hint ?? '',
       moves: this.moves,

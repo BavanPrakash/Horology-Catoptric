@@ -52,8 +52,14 @@ function bootstrap() {
     return `${mins}:${String(rem).padStart(2, '0')}`;
   };
 
-  let currentLevelIndex = 0;
   const numerals = ['I', 'II', 'III', 'IV', 'V'];
+
+  const eventBus = new EventBus();
+  const canvasManager = new CanvasManager(canvas);
+  const renderer = new Renderer();
+  const audio = new AudioManager();
+  const saveManager = new SaveManager();
+  const engine = new GameEngine({ eventBus, levels: LEVELS });
 
   const renderLevelPills = () => {
     if (!hudLevelPills) return;
@@ -61,24 +67,16 @@ function bootstrap() {
     LEVELS.forEach((lvl, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `level-pill${idx === currentLevelIndex ? ' is-active' : ''}`;
+      btn.className = `level-pill${idx === engine.currentLevelIndex ? ' is-active' : ''}`;
       btn.textContent = numerals[idx] ?? String(idx + 1);
       btn.title = lvl.title;
       btn.addEventListener('click', () => {
-        currentLevelIndex = idx;
-        engine.loadLevel(LEVELS[currentLevelIndex]);
+        engine.loadLevelByIndex(idx);
         audio.playTick();
       });
       hudLevelPills.appendChild(btn);
     });
   };
-
-  const eventBus = new EventBus();
-  const canvasManager = new CanvasManager(canvas);
-  const renderer = new Renderer();
-  const audio = new AudioManager();
-  const saveManager = new SaveManager();
-  const engine = new GameEngine({ eventBus });
 
   const saved = saveManager.load();
   audio.setMuted(saved.muted);
@@ -111,7 +109,11 @@ function bootstrap() {
     for (const obj of objectives ?? []) {
       const li = document.createElement('li');
       li.className = `objective-item${obj.done ? ' is-done' : obj.active ? ' is-active' : ''}`;
-      li.textContent = obj.label;
+      li.title = obj.label;
+      const span = document.createElement('span');
+      span.className = 'objective-label';
+      span.textContent = obj.label;
+      li.appendChild(span);
       hudObjectivesList.appendChild(li);
     }
   };
@@ -160,7 +162,9 @@ function bootstrap() {
       hudGravity.textContent = snapshot.gravityDirection < 0 ? 'Grav ↑' : 'Grav ↓';
     }
     if (hudStatus) {
-      const solved = snapshot.state === GAME_STATES.LEVEL_COMPLETE;
+      const solved =
+        snapshot.state === GAME_STATES.LEVEL_COMPLETE ||
+        snapshot.state === GAME_STATES.VICTORY;
       const aligning =
         snapshot.litCount > 0 ? `${snapshot.litCount}/${snapshot.receiverCount} Lit` : 'Aligning';
       hudStatus.textContent = solved ? 'Unlocked' : aligning;
@@ -171,12 +175,19 @@ function bootstrap() {
       snapshot.state === GAME_STATES.PLAYING && engine.hoveredMirrorId ? 'grab' : 'default';
   });
 
-  eventBus.on('level:complete', ({ levelId, title, moves, elapsedTime }) => {
+  eventBus.on('level:complete', ({ levelId, title, moves, elapsedTime, hasNextLevel }) => {
     audio.playChime();
     saveManager.recordCompletion(levelId, moves, elapsedTime);
-    const hasNext = currentLevelIndex < LEVELS.length - 1;
+    const eyebrow = overlayComplete?.querySelector('.overlay-eyebrow');
+    const heading = overlayComplete?.querySelector('.overlay-title');
+    if (eyebrow) {
+      eyebrow.textContent = hasNextLevel ? 'Mechanism Engaged' : 'Grand Chronometer';
+    }
+    if (heading) {
+      heading.textContent = hasNextLevel ? 'Chamber Unlocked' : 'Watch Awakened';
+    }
     if (btnNextLevel) {
-      btnNextLevel.textContent = hasNext ? 'Next Mechanism' : 'First Mechanism';
+      btnNextLevel.textContent = hasNextLevel ? 'Next Chamber' : 'Play Again';
     }
     if (overlaySummary) {
       overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'} · ${formatTime(elapsedTime)}.`;
@@ -218,12 +229,11 @@ function bootstrap() {
   });
 
   btnNextLevel?.addEventListener('click', () => {
-    currentLevelIndex = (currentLevelIndex + 1) % LEVELS.length;
-    engine.loadLevel(LEVELS[currentLevelIndex]);
+    engine.nextLevel();
     audio.playTick();
   });
 
-  engine.loadLevel(LEVELS[0], { showTitle: true });
+  engine.loadLevelByIndex(0, { showTitle: true });
 
   const loop = new GameLoop({
     onUpdate: (dt) => engine.update(dt),

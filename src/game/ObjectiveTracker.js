@@ -1,14 +1,6 @@
 /**
- * Gradual, data-driven objective tracker for puzzle chambers.
+ * Gradual, data-driven objective tracker & completion validator for puzzle chambers.
  * Introduces core mechanics one clear beat at a time without tutorial clutter.
- *
- * Supported objective types:
- *  - reach_element:  player walks within interaction reach of target optical element
- *  - hit_element:    optical sunbeam strikes target element ID (mirrors/reflectors/splitters)
- *  - light_receiver: sunbeam illuminates target solar receiver
- *  - charge_receiver: solar receiver reaches 100% charge, awakening attached gears
- *  - press_plate:    player or counterweight activates target pressure plate
- *  - open_gate:      target sliding shutter gate finishes retracting
  */
 
 /**
@@ -50,9 +42,10 @@ export function createObjectiveStates(level) {
  * @param {Array<object>} states
  * @param {object} level
  * @param {object | null} player
+ * @param {Set<string>} [interactedIds] Elements directly rotated/dragged by pointer or key
  * @returns {string[]} IDs of objectives newly completed this tick
  */
-export function updateObjectiveStates(states, level, player) {
+export function updateObjectiveStates(states, level, player, interactedIds = new Set()) {
   const newlyCompleted = [];
   if (!states || states.length === 0 || !level) return newlyCompleted;
 
@@ -72,7 +65,11 @@ export function updateObjectiveStates(states, level, player) {
         const target = [...(level.mirrors ?? []), ...(level.splitters ?? [])].find(
           (item) => item.id === obj.targetId
         );
-        if (target && player) {
+        const directlyInteracted = interactedIds.has(obj.targetId);
+        if (directlyInteracted) {
+          satisfied = true;
+          progress = 1;
+        } else if (target && player) {
           const dist = Math.hypot(target.x - player.x, target.y - player.y);
           satisfied = player.nearestMirrorId === obj.targetId || dist <= 122;
           progress = satisfied ? 1 : Math.max(0, Math.min(1, 1 - (dist - 122) / 180));
@@ -122,4 +119,35 @@ export function updateObjectiveStates(states, level, player) {
   }
 
   return newlyCompleted;
+}
+
+/**
+ * Validate whether every required objective in a chamber is satisfied.
+ * @param {Array<object>} states
+ * @returns {boolean}
+ */
+export function areObjectivesComplete(states) {
+  if (!states || states.length === 0) return true;
+  return states.every((o) => Boolean(o.done));
+}
+
+/**
+ * Full completion validator combining solar receiver charge and objective checks.
+ * @param {Array<object>} states
+ * @param {object} level
+ * @returns {{ valid: boolean, remainingObjectives: string[], unchargedReceivers: string[] }}
+ */
+export function validateLevelCompletion(states, level) {
+  const remainingObjectives = (states ?? [])
+    .filter((o) => !o.done)
+    .map((o) => o.id);
+  const unchargedReceivers = (level?.receivers ?? [])
+    .filter((r) => (r.charge ?? 0) < 1)
+    .map((r) => r.id);
+
+  return {
+    valid: remainingObjectives.length === 0 && unchargedReceivers.length === 0,
+    remainingObjectives,
+    unchargedReceivers,
+  };
 }

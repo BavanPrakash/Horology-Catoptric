@@ -107,7 +107,7 @@ export const level01Chronometer = {
       x: 380,
       y: 390,
       length: 108,
-      angle: -0.22,
+      angle: 0.35,
       rotatable: true,
       solutionAngle: -Math.PI / 4,
     },
