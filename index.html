@@ -18,47 +18,95 @@
   </head>
   <body>
     <div id="app" class="horology-shell">
-      <div class="watch-frame">
-        <canvas
-          id="game-canvas"
-          width="1280"
-          height="720"
-          aria-label="Horology Catoptric optical puzzle stage"
-        ></canvas>
+      <div class="watch-stage">
+        <div class="watch-crown" aria-hidden="true">
+          <div class="crown-bow"></div>
+          <div class="crown-neck"></div>
+        </div>
 
-        <header class="hud-bar hud-top" aria-label="Puzzle status">
-          <div class="hud-plaque">
-            <span class="hud-eyebrow">Horology Catoptric</span>
-            <h1 id="hud-level-title" class="hud-title">I. The Chronometer Gate</h1>
-          </div>
+        <div class="watch-frame">
+          <canvas
+            id="game-canvas"
+            width="1280"
+            height="720"
+            aria-label="Horology Catoptric optical puzzle stage"
+          ></canvas>
 
-          <div class="hud-controls">
-            <span id="hud-status" class="hud-badge" aria-live="polite">Aligning</span>
-            <span id="hud-moves" class="hud-metric" title="Rotations performed">Moves: 0</span>
-            <button id="btn-mute" class="brass-btn" type="button" aria-pressed="false" title="Toggle sound">
-              Sound: On
+          <header id="hud-top" class="hud-bar hud-top is-concealed" aria-label="Puzzle status">
+            <div class="hud-plaque">
+              <span class="hud-eyebrow">Horology Catoptric</span>
+              <h1 id="hud-level-title" class="hud-title">I. The Chronometer Gate</h1>
+            </div>
+
+            <div class="hud-controls">
+              <span id="hud-status" class="hud-badge" aria-live="polite">Aligning</span>
+              <span id="hud-moves" class="hud-metric" title="Rotations performed">Moves: 0</span>
+              <button
+                id="btn-mute"
+                class="brass-btn"
+                type="button"
+                aria-pressed="false"
+                title="Toggle sound"
+              >
+                Sound: On
+              </button>
+              <button id="btn-reset" class="brass-btn" type="button" title="Reset puzzle (R)">
+                Reset
+              </button>
+            </div>
+          </header>
+
+          <footer id="hud-bottom" class="hud-bar hud-bottom is-concealed">
+            <p id="hud-hint" class="hud-hint">
+              Drag a brass mirror or click &amp; use Q / E or scroll wheel to steer the golden sunbeam into the solar dial.
+            </p>
+          </footer>
+
+          <section
+            id="overlay-title"
+            class="title-overlay"
+            aria-label="Horology Catoptric main screen"
+          >
+            <div class="title-crest">
+              <svg class="crest-emblem" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+                <circle cx="44" cy="44" r="39" stroke="#e8be66" stroke-width="1.2" stroke-opacity="0.55" />
+                <circle cx="44" cy="44" r="32" stroke="#fae19e" stroke-width="2" />
+                <circle cx="44" cy="44" r="14" stroke="#ffcb57" stroke-width="1.5" stroke-opacity="0.85" />
+                <path
+                  d="M44 6v10M44 72v10M6 44h10M72 44h10M17.1 17.1l7.1 7.1M63.8 63.8l7.1 7.1M70.9 17.1l-7.1 7.1M24.2 63.8l-7.1 7.1"
+                  stroke="#fae19e"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+                <circle cx="44" cy="44" r="5" fill="#fff4d1" />
+              </svg>
+
+              <p class="title-eyebrow">An Optical &amp; Mechanical Puzzle Adventure</p>
+              <h1 class="title-heading">Horology Catoptric</h1>
+              <div class="title-divider" aria-hidden="true"></div>
+              <p class="title-tagline">
+                Steer golden sunbeams through antique brass optics to awaken the sleeping chronometer.
+              </p>
+
+              <div class="title-actions">
+                <button id="btn-start" class="brass-btn brass-btn-primary brass-btn-lg" type="button">
+                  Begin Alignment
+                </button>
+              </div>
+              <p class="title-footnote">Press Enter or Space to begin</p>
+            </div>
+          </section>
+
+          <div id="overlay-complete" class="overlay-card is-hidden" role="dialog" aria-modal="true">
+            <p class="overlay-eyebrow">Mechanism Engaged</p>
+            <h2 class="overlay-title">Escapement Unlocked</h2>
+            <p id="overlay-summary" class="overlay-copy">
+              The golden beam awakened the pocket-watch chronometer.
+            </p>
+            <button id="btn-replay" class="brass-btn brass-btn-primary" type="button">
+              Play Again
             </button>
-            <button id="btn-reset" class="brass-btn" type="button" title="Reset puzzle (R)">
-              Reset
-            </button>
           </div>
-        </header>
-
-        <footer class="hud-bar hud-bottom">
-          <p id="hud-hint" class="hud-hint">
-            Drag a brass mirror or click &amp; use Q / E or scroll wheel to steer the golden sunbeam into the solar dial.
-          </p>
-        </footer>
-
-        <div id="overlay-complete" class="overlay-card is-hidden" role="dialog" aria-modal="true">
-          <p class="overlay-eyebrow">Mechanism Engaged</p>
-          <h2 class="overlay-title">Escapement Unlocked</h2>
-          <p id="overlay-summary" class="overlay-copy">
-            The golden beam awakened the pocket-watch chronometer.
-          </p>
-          <button id="btn-replay" class="brass-btn brass-btn-primary" type="button">
-            Play Again
-          </button>
         </div>
       </div>
     </div>

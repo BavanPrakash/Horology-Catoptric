@@ -1,0 +1,189 @@
+/**
+ * Detailed antique pocket-watch mechanical renderer for interactive gear trains
+ * and riveted brass structural bulkheads.
+ */
+import {
+  createBrassGradient,
+  createLinearBrass,
+  createRubyGradient,
+} from './ProceduralTextures.js';
+
+export class MechanicalRenderer {
+  /**
+   * Draw an ornate brass gear with beveled tooth rim, hollow spokes,
+   * golden chaton collar, and ruby/amber jewel pivot.
+   */
+  drawGear(ctx, gear, isPowered = false, time = 0) {
+    const { x, y, radius, teeth, angle } = gear;
+    const outerR = radius + 6.5;
+    const rootR = radius - 6.5;
+    const step = (Math.PI * 2) / teeth;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Subtle soft drop shadow beneath wheel for multi-tier depth
+    ctx.save();
+    ctx.translate(4, 6);
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.fill();
+    ctx.restore();
+
+    // Warm golden power halo when engaged by solar light
+    if (isPowered) {
+      const pulse = 0.78 + Math.sin(time * 4.5 + radius * 0.05) * 0.22;
+      const halo = ctx.createRadialGradient(0, 0, rootR * 0.4, 0, 0, outerR + 22);
+      halo.addColorStop(0, `rgba(255, 206, 92, ${0.28 * pulse})`);
+      halo.addColorStop(0.65, `rgba(232, 148, 34, ${0.14 * pulse})`);
+      halo.addColorStop(1, 'rgba(232, 148, 34, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR + 22, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.rotate(angle);
+
+    // Involute-inspired trapezoidal brass gear teeth
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i += 1) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.2;
+      const a2 = a0 + step * 0.48;
+      const a3 = a0 + step * 0.68;
+      if (i === 0) ctx.moveTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+      else ctx.lineTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+      ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
+      ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+      ctx.lineTo(Math.cos(a3) * rootR, Math.sin(a3) * rootR);
+    }
+    ctx.closePath();
+
+    ctx.fillStyle = createBrassGradient(ctx, 0, 0, outerR);
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = isPowered ? '#fff1bd' : '#58370d';
+    ctx.stroke();
+
+    // Inner chamfered rim line
+    ctx.beginPath();
+    ctx.arc(0, 0, rootR - 4, 0, Math.PI * 2);
+    ctx.strokeStyle = isPowered
+      ? 'rgba(255, 240, 186, 0.68)'
+      : 'rgba(250, 222, 152, 0.28)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Sculpted skeleton spoke windows revealing the dark mainplate beneath
+    const spokes = Math.max(4, Math.min(6, Math.floor(teeth / 3)));
+    const spokeOuter = rootR - 9;
+    const spokeInner = Math.max(11, radius * 0.29);
+    for (let i = 0; i < spokes; i += 1) {
+      const start = (i / spokes) * Math.PI * 2 + 0.17;
+      const end = ((i + 1) / spokes) * Math.PI * 2 - 0.17;
+      ctx.beginPath();
+      ctx.arc(0, 0, spokeOuter, start, end);
+      ctx.arc(0, 0, spokeInner, end, start, true);
+      ctx.closePath();
+      ctx.fillStyle = '#140c06';
+      ctx.fill();
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(250, 224, 152, 0.26)';
+      ctx.stroke();
+    }
+
+    // Center raised golden chaton collar
+    const collarR = Math.max(9, radius * 0.19);
+    ctx.beginPath();
+    ctx.arc(0, 0, collarR, 0, Math.PI * 2);
+    ctx.fillStyle = createBrassGradient(ctx, 0, 0, collarR);
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = '#3b2207';
+    ctx.stroke();
+
+    // Pivot jewel (ruby when idle, incandescent amber-gold when sun-powered)
+    const jewelR = Math.max(5.5, radius * 0.12);
+    ctx.beginPath();
+    ctx.arc(0, 0, jewelR, 0, Math.PI * 2);
+    ctx.fillStyle = createRubyGradient(ctx, 0, 0, jewelR, isPowered);
+    ctx.fill();
+    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = '#fae19e';
+    ctx.stroke();
+
+    // Specular jewel highlight dot
+    ctx.beginPath();
+    ctx.arc(-jewelR * 0.3, -jewelR * 0.3, jewelR * 0.26, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw an antique riveted brass bulkhead wall / escapement strut.
+   */
+  drawWall(ctx, wall) {
+    const { p1, p2 } = wall;
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const len = Math.hypot(dx, dy);
+    const angle = Math.atan2(dy, dx);
+
+    ctx.save();
+    ctx.translate(p1.x, p1.y);
+    ctx.rotate(angle);
+
+    // Contact drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.roundRect(-8, -8, len + 16, 24, 10);
+    ctx.fill();
+
+    // Outer beveled brass frame
+    ctx.fillStyle = createLinearBrass(ctx, 0, -11, 0, 11);
+    ctx.beginPath();
+    ctx.roundRect(-10, -11, len + 20, 22, 10);
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#331d07';
+    ctx.stroke();
+
+    // Dark mahogany / blued-iron recessed channel
+    ctx.fillStyle = '#24160b';
+    ctx.beginPath();
+    ctx.roundRect(6, -5.5, Math.max(0, len - 12), 11, 5);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(250, 224, 152, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Center decorative rivets along the bulkhead
+    const rivetCount = Math.max(1, Math.floor(len / 56));
+    for (let i = 0; i <= rivetCount; i += 1) {
+      const rx = (i / rivetCount) * len;
+      const rr = i === 0 || i === rivetCount ? 9 : 4.5;
+      ctx.beginPath();
+      ctx.arc(rx, 0, rr, 0, Math.PI * 2);
+      ctx.fillStyle = createBrassGradient(ctx, rx, 0, rr);
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#2e1a06';
+      ctx.stroke();
+
+      if (rr > 6) {
+        ctx.strokeStyle = 'rgba(38, 22, 6, 0.72)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(rx - 4.5, -2.5);
+        ctx.lineTo(rx + 4.5, 2.5);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+}

@@ -23,10 +23,11 @@ export class GameEngine {
     this.eventBus = eventBus;
     this.rayTracer = rayTracer;
     this.stateMachine = new StateMachine(GAME_STATES.BOOT, {
-      [GAME_STATES.BOOT]: [GAME_STATES.PLAYING],
-      [GAME_STATES.PLAYING]: [GAME_STATES.PAUSED, GAME_STATES.LEVEL_COMPLETE],
-      [GAME_STATES.PAUSED]: [GAME_STATES.PLAYING],
-      [GAME_STATES.LEVEL_COMPLETE]: [GAME_STATES.PLAYING],
+      [GAME_STATES.BOOT]: [GAME_STATES.TITLE, GAME_STATES.PLAYING],
+      [GAME_STATES.TITLE]: [GAME_STATES.PLAYING],
+      [GAME_STATES.PLAYING]: [GAME_STATES.PAUSED, GAME_STATES.LEVEL_COMPLETE, GAME_STATES.TITLE],
+      [GAME_STATES.PAUSED]: [GAME_STATES.PLAYING, GAME_STATES.TITLE],
+      [GAME_STATES.LEVEL_COMPLETE]: [GAME_STATES.PLAYING, GAME_STATES.TITLE],
     });
 
     this.currentLevelDef = null;
@@ -54,24 +55,37 @@ export class GameEngine {
   /**
    * Load and initialize a puzzle level definition.
    * @param {object} levelDef
+   * @param {{ showTitle?: boolean }} [options]
    */
-  loadLevel(levelDef) {
+  loadLevel(levelDef, { showTitle = false } = {}) {
     this.currentLevelDef = levelDef;
     this.level = instantiateLevel(levelDef);
     this.moves = 0;
     this.time = 0;
     this.hoveredMirrorId = null;
-    this.selectedMirrorId = this.level.mirrors[0]?.id ?? null;
+    this.selectedMirrorId = showTitle ? null : (this.level.mirrors[0]?.id ?? null);
     this.draggingMirrorId = null;
 
-    if (this.stateMachine.current === GAME_STATES.BOOT) {
-      this.stateMachine.transition(GAME_STATES.PLAYING);
-    } else if (this.stateMachine.current !== GAME_STATES.PLAYING) {
-      this.stateMachine.transition(GAME_STATES.PLAYING);
+    const targetState = showTitle ? GAME_STATES.TITLE : GAME_STATES.PLAYING;
+    if (this.stateMachine.current !== targetState) {
+      this.stateMachine.transition(targetState);
     }
 
     this._retrace();
     this.eventBus.emit('level:loaded', this.getHudSnapshot());
+  }
+
+  /**
+   * Begin gameplay from the live main title screen.
+   */
+  startGame() {
+    if (!this.level) return;
+    if (this.stateMachine.current === GAME_STATES.TITLE) {
+      this.selectedMirrorId = this.level.mirrors[0]?.id ?? null;
+      this.stateMachine.transition(GAME_STATES.PLAYING);
+      this.eventBus.emit('game:started', this.getHudSnapshot());
+      this.eventBus.emit('hud:update', this.getHudSnapshot());
+    }
   }
 
   resetLevel() {
@@ -198,6 +212,13 @@ export class GameEngine {
   }
 
   handleKeyDown({ key, shiftKey }) {
+    if (this.stateMachine.current === GAME_STATES.TITLE) {
+      if (key === 'enter' || key === ' ') {
+        this.startGame();
+        this.eventBus.emit('audio:tick');
+      }
+      return;
+    }
     if (key === 'r') {
       this.resetLevel();
       return;

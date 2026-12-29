@@ -20,13 +20,17 @@ function bootstrap() {
     throw new Error('Could not find #game-canvas element.');
   }
 
+  const hudTop = document.getElementById('hud-top');
+  const hudBottom = document.getElementById('hud-bottom');
   const hudTitle = document.getElementById('hud-level-title');
   const hudStatus = document.getElementById('hud-status');
   const hudMoves = document.getElementById('hud-moves');
   const hudHint = document.getElementById('hud-hint');
   const btnMute = document.getElementById('btn-mute');
   const btnReset = document.getElementById('btn-reset');
+  const btnStart = document.getElementById('btn-start');
   const btnReplay = document.getElementById('btn-replay');
+  const overlayTitle = document.getElementById('overlay-title');
   const overlayComplete = document.getElementById('overlay-complete');
   const overlaySummary = document.getElementById('overlay-summary');
 
@@ -47,6 +51,13 @@ function bootstrap() {
   };
   updateMuteLabel();
 
+  const syncScreenChrome = (state) => {
+    const onTitle = state === GAME_STATES.TITLE;
+    overlayTitle?.classList.toggle('is-hidden', !onTitle);
+    hudTop?.classList.toggle('is-concealed', onTitle);
+    hudBottom?.classList.toggle('is-concealed', onTitle);
+  };
+
   const input = new InputManager(
     canvas,
     (x, y) => canvasManager.clientToWorld(x, y),
@@ -62,6 +73,11 @@ function bootstrap() {
     if (hudTitle) hudTitle.textContent = snapshot.title;
     if (hudHint) hudHint.textContent = snapshot.hint;
     if (overlayComplete) overlayComplete.classList.add('is-hidden');
+    syncScreenChrome(snapshot.state);
+  });
+
+  eventBus.on('game:started', (snapshot) => {
+    syncScreenChrome(snapshot.state);
   });
 
   eventBus.on('hud:update', (snapshot) => {
@@ -72,7 +88,8 @@ function bootstrap() {
       hudStatus.textContent = solved ? 'Unlocked' : aligning;
       hudStatus.classList.toggle('is-solved', solved);
     }
-    canvas.style.cursor = engine.hoveredMirrorId ? 'grab' : 'default';
+    canvas.style.cursor =
+      snapshot.state === GAME_STATES.PLAYING && engine.hoveredMirrorId ? 'grab' : 'default';
   });
 
   eventBus.on('level:complete', ({ levelId, title, moves }) => {
@@ -82,6 +99,11 @@ function bootstrap() {
       overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'}.`;
     }
     if (overlayComplete) overlayComplete.classList.remove('is-hidden');
+  });
+
+  btnStart?.addEventListener('click', () => {
+    audio.playTick();
+    engine.startGame();
   });
 
   btnMute?.addEventListener('click', () => {
@@ -101,7 +123,7 @@ function bootstrap() {
     audio.playTick();
   });
 
-  engine.loadLevel(LEVELS[0]);
+  engine.loadLevel(LEVELS[0], { showTitle: true });
 
   const loop = new GameLoop({
     onUpdate: (dt) => engine.update(dt),

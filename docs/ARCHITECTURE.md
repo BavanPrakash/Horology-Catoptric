@@ -5,10 +5,16 @@ Horology Catoptric separates pure simulation logic from browser rendering so eve
 ## Layers
 
 ```text
-DOM / HUD (src/main.js, src/styles/*)
+DOM / HUD / Main Title Crest (src/main.js, src/styles/*)
         │  EventBus
         ▼
-Rendering (CanvasManager, ProceduralTextures, Renderer)
+Rendering Foundation (src/rendering/)
+  ├── ProceduralTextures.js  (offscreen-cached guilloché dial, perlage polish & grain)
+  ├── AtmosphericLayer.js    (cathedral gears, mainspring, balance wheel, sunshafts, dust/bokeh)
+  ├── MechanicalRenderer.js  (beveled brass gear trains, ruby chatons & riveted bulkheads)
+  ├── OpticsRenderer.js      (sun-lantern emitters, compass mirrors, receiver dials, photon beams)
+  ├── CanvasManager.js       (DPR-aware 1280×720 stage scaling)
+  └── Renderer.js            (multi-layer frame compositor)
         ▲  read-only render snapshot
         │
 GameEngine (src/game/GameEngine.js)
