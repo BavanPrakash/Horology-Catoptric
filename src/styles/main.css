@@ -40,6 +40,7 @@
   box-shadow:
     inset 0 2px 4px rgba(255, 240, 190, 0.45),
     0 -2px 12px rgba(255, 203, 87, 0.22);
+  animation: crown-glint 6s ease-in-out infinite;
 }
 
 .crown-neck {
@@ -61,6 +62,7 @@
   background: var(--obsidian);
   border: 2.5px solid var(--brass-warm);
   box-shadow: var(--shadow-case);
+  animation: watch-case-glow 7s ease-in-out infinite;
 }
 
 #game-canvas {
@@ -163,12 +165,14 @@
   background: rgba(230, 141, 33, 0.3);
   box-shadow: var(--shadow-glow-gold);
   color: var(--text-ivory);
+  animation: solved-pulse 2.2s ease-in-out infinite;
 }
 
 .hud-sparks {
   letter-spacing: 0.16em;
   color: var(--spark-gold);
   text-shadow: 0 0 8px rgba(255, 203, 87, 0.55);
+  animation: sparks-twinkle 3.2s ease-in-out infinite;
 }
 
 .hud-metric {
@@ -251,6 +255,7 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 248, 224, 0.55),
     0 0 14px rgba(255, 203, 87, 0.42);
+  animation: active-pill-pulse 2.8s ease-in-out infinite;
 }
 
 /* ── Antique Brass Buttons ─────────────────────────────────────────── */
@@ -427,6 +432,7 @@
   content: '◆';
   color: var(--sunbeam-gold);
   text-shadow: 0 0 8px rgba(255, 203, 87, 0.8);
+  animation: pip-beacon 2s ease-in-out infinite;
 }
 
 .objective-item.is-done {
@@ -557,8 +563,10 @@
 .progress-fill {
   height: 100%;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--brass-mid) 0%, #ffdf80 65%, #fff5cc 100%);
+  background: linear-gradient(90deg, var(--brass-mid) 0%, #ffdf80 50%, #fff5cc 80%, var(--brass-bright) 100%);
+  background-size: 200% 100%;
   transition: width 500ms var(--ease-brass);
+  animation: progress-sheen 4s linear infinite;
 }
 
 .progress-label {
@@ -696,6 +704,19 @@
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--bg-panel-deep);
+  animation: stat-rise 420ms var(--ease-brass) both;
+}
+
+.stat-box:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.stat-box:nth-child(3) {
+  animation-delay: 140ms;
+}
+
+.stat-box:nth-child(4) {
+  animation-delay: 210ms;
 }
 
 .stat-label {
@@ -765,6 +786,22 @@
     background var(--duration-base) ease;
 }
 
+.chapter-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  transform: translateX(-160%) skewX(-22deg);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 240, 192, 0.14) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  transition: transform 520ms var(--ease-brass);
+}
+
 .chapter-card:hover {
   border-color: var(--brass-highlight);
   transform: translateY(-2.5px);
@@ -772,6 +809,10 @@
     inset 0 1px 0 rgba(255, 248, 224, 0.28),
     0 10px 24px rgba(0, 0, 0, 0.55),
     0 0 20px rgba(255, 203, 87, 0.26);
+}
+
+.chapter-card:hover::after {
+  transform: translateX(270%) skewX(-22deg);
 }
 
 .chapter-card:active {
@@ -859,6 +900,103 @@
   to {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes watch-case-glow {
+  0%,
+  100% {
+    box-shadow: var(--shadow-case);
+  }
+  50% {
+    box-shadow:
+      0 32px 92px rgba(0, 0, 0, 0.8),
+      0 0 0 1px rgba(255, 236, 178, 0.4),
+      inset 0 0 0 1px rgba(250, 225, 158, 0.3),
+      0 0 64px rgba(255, 186, 62, 0.24);
+  }
+}
+
+@keyframes crown-glint {
+  0%,
+  100% {
+    border-color: var(--brass-warm);
+    box-shadow:
+      inset 0 2px 4px rgba(255, 240, 190, 0.45),
+      0 -2px 12px rgba(255, 203, 87, 0.22);
+  }
+  50% {
+    border-color: var(--brass-gleam);
+    box-shadow:
+      inset 0 2px 6px rgba(255, 250, 224, 0.68),
+      0 -3px 20px rgba(255, 210, 98, 0.42);
+  }
+}
+
+@keyframes active-pill-pulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 248, 224, 0.55),
+      0 0 12px rgba(255, 203, 87, 0.36);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 252, 236, 0.78),
+      0 0 18px rgba(255, 216, 108, 0.62);
+  }
+}
+
+@keyframes solved-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 14px rgba(255, 203, 87, 0.32);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(255, 216, 108, 0.68);
+  }
+}
+
+@keyframes sparks-twinkle {
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+    text-shadow: 0 0 12px rgba(255, 224, 128, 0.85);
+  }
+}
+
+@keyframes pip-beacon {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+}
+
+@keyframes progress-sheen {
+  0% {
+    background-position: 200% 0%;
+  }
+  100% {
+    background-position: -200% 0%;
+  }
+}
+
+@keyframes stat-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
