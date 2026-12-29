@@ -39,6 +39,7 @@
             </div>
 
             <div class="hud-controls">
+              <div id="hud-level-pills" class="level-pills" role="group" aria-label="Select puzzle mechanism"></div>
               <span id="hud-status" class="hud-badge" aria-live="polite">Aligning</span>
               <span id="hud-moves" class="hud-metric" title="Rotations performed">Moves: 0</span>
               <button
@@ -103,9 +104,14 @@
             <p id="overlay-summary" class="overlay-copy">
               The golden beam awakened the pocket-watch chronometer.
             </p>
-            <button id="btn-replay" class="brass-btn brass-btn-primary" type="button">
-              Play Again
-            </button>
+            <div class="overlay-actions">
+              <button id="btn-replay" class="brass-btn" type="button">
+                Replay
+              </button>
+              <button id="btn-next-level" class="brass-btn brass-btn-primary" type="button">
+                Next Mechanism
+              </button>
+            </div>
           </div>
         </div>
       </div>

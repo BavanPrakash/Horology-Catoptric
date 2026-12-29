@@ -2,6 +2,7 @@
  * Detailed antique pocket-watch mechanical renderer for interactive gear trains
  * and riveted brass structural bulkheads.
  */
+import { getGateSegment } from '@/optics/RayTracer.js';
 import {
   createBrassGradient,
   createLinearBrass,
@@ -183,6 +184,76 @@ export class MechanicalRenderer {
         ctx.stroke();
       }
     }
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw a sliding mechanical brass shutter gate linked to a solar latch receiver.
+   */
+  drawGate(ctx, gate, time) {
+    const fullDx = gate.p2.x - gate.p1.x;
+    const fullDy = gate.p2.y - gate.p1.y;
+    const fullLen = Math.hypot(fullDx, fullDy);
+    const angle = Math.atan2(fullDy, fullDx);
+    const seg = getGateSegment(gate);
+    const closedLen = fullLen * seg.closedRatio;
+
+    ctx.save();
+    ctx.translate(gate.p1.x, gate.p1.y);
+    ctx.rotate(angle);
+
+    // Recessed mechanical slide rail showing full shutter travel
+    ctx.strokeStyle = 'rgba(232, 190, 102, 0.25)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(fullLen, 0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Active sliding brass portcullis leaf
+    if (closedLen > 4) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.roundRect(0, -7, closedLen, 18, 5);
+      ctx.fill();
+
+      ctx.fillStyle = createLinearBrass(ctx, 0, -9, 0, 9);
+      ctx.beginPath();
+      ctx.roundRect(0, -9, closedLen, 18, 5);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#331d07';
+      ctx.stroke();
+
+      // Glowing lock seam showing optical interlock state
+      const pulse = 0.65 + Math.sin(time * 5) * 0.35;
+      ctx.strokeStyle = gate.openAmount > 0.1
+        ? `rgba(255, 232, 138, ${0.85 * pulse})`
+        : 'rgba(180, 62, 42, 0.72)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(6, 0);
+      ctx.lineTo(Math.max(6, closedLen - 6), 0);
+      ctx.stroke();
+    }
+
+    // End mounting housing socket at p1
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fillStyle = createBrassGradient(ctx, 0, 0, 10);
+    ctx.fill();
+    ctx.strokeStyle = '#fae19e';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Small amber latch indicator dot
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = gate.isOpen ? '#ffdf80' : '#a83428';
+    ctx.fill();
 
     ctx.restore();
   }

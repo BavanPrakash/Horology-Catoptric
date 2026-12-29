@@ -210,58 +210,72 @@ export class OpticsRenderer {
   }
 
   /**
-   * Draw an interactive brass catoptric mirror seated on an engraved compass mount.
+   * Draw an interactive brass catoptric mirror seated on an engraved compass mount,
+   * or a fixed wall-bolted antique brass reflector when `rotatable === false`.
    */
-  drawMirror(ctx, mirror, hovered, selected) {
+  drawMirror(ctx, mirror, hovered, selected, isHit = false) {
     const { p1, p2 } = segmentEndpoints(mirror.x, mirror.y, mirror.length, mirror.angle);
     const dialR = mirror.length * 0.54;
+    const isFixed = mirror.rotatable === false || mirror.fixed;
 
     ctx.save();
 
-    // Engraved brass azimuth compass mount beneath mirror
-    ctx.save();
-    ctx.translate(mirror.x, mirror.y);
-    ctx.beginPath();
-    ctx.arc(0, 0, dialR, 0, Math.PI * 2);
-    ctx.fillStyle =
-      hovered || selected
-        ? 'rgba(255, 206, 98, 0.08)'
-        : 'rgba(18, 11, 5, 0.24)';
-    ctx.fill();
-    ctx.lineWidth = selected ? 1.8 : 1;
-    ctx.strokeStyle = selected
-      ? 'rgba(255, 224, 132, 0.65)'
-      : hovered
-        ? 'rgba(250, 225, 158, 0.38)'
-        : 'rgba(232, 190, 102, 0.16)';
-    ctx.stroke();
-
-    // Fine 15° tick marks on the gimbal ring
-    for (let i = 0; i < 24; i += 1) {
-      const a = (i / 24) * Math.PI * 2;
-      const major = i % 6 === 0;
-      const inner = dialR - (major ? 8 : 4.5);
+    if (!isFixed) {
+      // Engraved brass azimuth compass mount beneath rotatable mirror
+      ctx.save();
+      ctx.translate(mirror.x, mirror.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, dialR, 0, Math.PI * 2);
+      ctx.fillStyle =
+        hovered || selected
+          ? 'rgba(255, 206, 98, 0.08)'
+          : 'rgba(18, 11, 5, 0.24)';
+      ctx.fill();
+      ctx.lineWidth = selected ? 1.8 : 1;
       ctx.strokeStyle = selected
-        ? 'rgba(255, 232, 162, 0.52)'
-        : 'rgba(232, 190, 102, 0.2)';
-      ctx.lineWidth = major ? 1.4 : 0.9;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
-      ctx.lineTo(Math.cos(a) * dialR, Math.sin(a) * dialR);
+        ? 'rgba(255, 224, 132, 0.65)'
+        : hovered
+          ? 'rgba(250, 225, 158, 0.38)'
+          : 'rgba(232, 190, 102, 0.16)';
       ctx.stroke();
-    }
 
-    // Subtle rotation handle arrow hints when selected
-    if (selected) {
-      ctx.strokeStyle = 'rgba(255, 224, 132, 0.45)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath();
-      ctx.arc(0, 0, dialR + 7, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      // Fine 15° tick marks on the gimbal ring
+      for (let i = 0; i < 24; i += 1) {
+        const a = (i / 24) * Math.PI * 2;
+        const major = i % 6 === 0;
+        const inner = dialR - (major ? 8 : 4.5);
+        ctx.strokeStyle = selected
+          ? 'rgba(255, 232, 162, 0.52)'
+          : 'rgba(232, 190, 102, 0.2)';
+        ctx.lineWidth = major ? 1.4 : 0.9;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+        ctx.lineTo(Math.cos(a) * dialR, Math.sin(a) * dialR);
+        ctx.stroke();
+      }
+
+      if (selected) {
+        ctx.strokeStyle = 'rgba(255, 224, 132, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, dialR + 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    } else {
+      // Fixed antique reflector diamond anchor bracket
+      ctx.save();
+      ctx.translate(mirror.x, mirror.y);
+      ctx.rotate(mirror.angle + Math.PI / 4);
+      ctx.fillStyle = 'rgba(92, 58, 18, 0.55)';
+      ctx.strokeStyle = 'rgba(232, 190, 102, 0.32)';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(-16, -16, 32, 32);
+      ctx.strokeRect(-16, -16, 32, 32);
+      ctx.restore();
     }
-    ctx.restore();
 
     // Mirror drop shadow
     ctx.lineCap = 'round';
@@ -272,23 +286,23 @@ export class OpticsRenderer {
     ctx.lineTo(p2.x + 3, p2.y + 5);
     ctx.stroke();
 
-    // Beveled antique brass backing bar
-    ctx.strokeStyle = '#6c4712';
+    // Beveled antique brass backing bar (bronze patina tint for fixed reflectors)
+    ctx.strokeStyle = isFixed ? '#4b3818' : '#6c4712';
     ctx.lineWidth = 15;
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
     ctx.stroke();
 
-    ctx.strokeStyle = '#d39e42';
+    ctx.strokeStyle = isFixed ? '#9b7c46' : '#d39e42';
     ctx.lineWidth = 10.5;
     ctx.stroke();
 
-    // Silvered mercury-glass reflective face
-    ctx.strokeStyle = hovered || selected ? '#fffaf0' : '#dcedf5';
+    // Silvered mercury-glass reflective face (bright golden edge glow when struck by beam!)
+    ctx.strokeStyle = isHit || hovered || selected ? '#fffaf0' : '#dcedf5';
     ctx.lineWidth = 5.5;
-    ctx.shadowColor = selected ? '#ffcb57' : 'rgba(220, 238, 248, 0.55)';
-    ctx.shadowBlur = hovered || selected ? 16 : 7;
+    ctx.shadowColor = isHit ? '#ffcb57' : selected ? '#ffcb57' : 'rgba(220, 238, 248, 0.55)';
+    ctx.shadowBlur = isHit ? 18 : hovered || selected ? 16 : 7;
     ctx.stroke();
     ctx.shadowBlur = 0;
 
@@ -297,10 +311,14 @@ export class OpticsRenderer {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Ornate corner brass end-caps
+    // Ornate corner brass end-caps (square bolted caps for fixed reflectors)
     for (const p of [p1, p2]) {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+      if (isFixed) {
+        ctx.rect(p.x - 7, p.y - 7, 14, 14);
+      } else {
+        ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+      }
       ctx.fillStyle = createBrassGradient(ctx, p.x, p.y, 9);
       ctx.fill();
       ctx.lineWidth = 1.4;
@@ -309,7 +327,7 @@ export class OpticsRenderer {
 
       ctx.beginPath();
       ctx.arc(p.x, p.y, 2.8, 0, Math.PI * 2);
-      ctx.fillStyle = hovered || selected ? '#fff5cc' : '#3a2106';
+      ctx.fillStyle = isHit || hovered || selected ? '#fff5cc' : '#3a2106';
       ctx.fill();
     }
 
@@ -324,28 +342,88 @@ export class OpticsRenderer {
 
     ctx.beginPath();
     ctx.arc(mirror.x, mirror.y, 2.6, 0, Math.PI * 2);
-    ctx.fillStyle = selected ? '#ffffff' : '#ffcf66';
+    ctx.fillStyle = isFixed ? '#9b7c46' : selected ? '#ffffff' : '#ffcf66';
     ctx.fill();
 
     ctx.restore();
   }
 
   /**
-   * Draw a dichroic crystal beam splitter bar (for future levels).
+   * Draw a dichroic crystal beam splitter bar with compass mount when rotatable.
    */
-  drawSplitter(ctx, splitter) {
+  drawSplitter(ctx, splitter, hovered = false, selected = false, isHit = false) {
     const { p1, p2 } = segmentEndpoints(splitter.x, splitter.y, splitter.length, splitter.angle);
+    const dialR = splitter.length * 0.54;
+
     ctx.save();
+
+    if (splitter.rotatable !== false) {
+      ctx.save();
+      ctx.translate(splitter.x, splitter.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, dialR, 0, Math.PI * 2);
+      ctx.strokeStyle = selected
+        ? 'rgba(170, 232, 255, 0.72)'
+        : hovered
+          ? 'rgba(170, 232, 255, 0.4)'
+          : 'rgba(170, 232, 255, 0.16)';
+      ctx.lineWidth = selected ? 1.8 : 1;
+      ctx.stroke();
+      if (selected) {
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.arc(0, 0, dialR + 7, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+
+    // Translucent dichroic prism bar
     ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(130, 215, 255, 0.35)';
-    ctx.lineWidth = 14;
+    ctx.strokeStyle = isHit
+      ? 'rgba(255, 224, 132, 0.42)'
+      : 'rgba(130, 215, 255, 0.28)';
+    ctx.lineWidth = 16;
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
     ctx.stroke();
-    ctx.strokeStyle = '#d8f4ff';
-    ctx.lineWidth = 4;
+
+    ctx.strokeStyle = isHit || selected || hovered ? '#f4fbff' : '#b7e7ff';
+    ctx.lineWidth = 6.5;
+    ctx.shadowColor = isHit ? '#ffdf80' : '#7ad6ff';
+    ctx.shadowBlur = isHit ? 18 : 10;
     ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Fine internal facet line
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Brass prism clamps on ends
+    for (const p of [p1, p2]) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+      ctx.fillStyle = createBrassGradient(ctx, p.x, p.y, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#2d1905';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    // Center diamond prism jewel
+    ctx.save();
+    ctx.translate(splitter.x, splitter.y);
+    ctx.rotate(splitter.angle + Math.PI / 4);
+    ctx.fillStyle = isHit ? '#fff5c8' : '#b9ecff';
+    ctx.strokeStyle = '#fae19e';
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(-6, -6, 12, 12);
+    ctx.strokeRect(-6, -6, 12, 12);
+    ctx.restore();
+
     ctx.restore();
   }
 
@@ -403,11 +481,12 @@ export class OpticsRenderer {
       ctx.lineWidth = 2.6;
       ctx.stroke();
 
-      // Pass 4: animated photon pulse travelling along beam direction
+      // Pass 4: animated photon pulse & directional flow chevrons along beam direction
       const dx = seg.end.x - seg.start.x;
       const dy = seg.end.y - seg.start.y;
-      const segLen = Math.hypot(dx, dy);
+      const segLen = seg.length ?? Math.hypot(dx, dy);
       if (segLen > 32) {
+        const beamAngle = Math.atan2(dy, dx);
         const speed = 210;
         const count = Math.max(1, Math.floor(segLen / 180));
         for (let i = 0; i < count; i += 1) {
@@ -422,6 +501,19 @@ export class OpticsRenderer {
           ctx.beginPath();
           ctx.arc(px, py, 11, 0, Math.PI * 2);
           ctx.fill();
+
+          // Subtle directional light chevron
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(beamAngle);
+          ctx.strokeStyle = `rgba(255, 248, 220, ${0.46 * alpha})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-4, -4.5);
+          ctx.lineTo(3, 0);
+          ctx.lineTo(-4, 4.5);
+          ctx.stroke();
+          ctx.restore();
         }
       }
 

@@ -4,7 +4,7 @@ import { StateMachine } from '@/core/StateMachine.js';
 import { createPlayer, updatePlayer } from '@/game/Player.js';
 import { normalizeAngle, pointToSegmentDistance, segmentEndpoints } from '@/math/geometry.js';
 import { solveGearTrain, stepGears } from '@/mechanics/GearSystem.js';
-import { instantiateLevel, updateReceivers } from '@/mechanics/Mechanism.js';
+import { instantiateLevel, updateGates, updateReceivers } from '@/mechanics/Mechanism.js';
 import { RayTracer } from '@/optics/RayTracer.js';
 
 const MIRROR_HIT_RADIUS = 28;
@@ -70,7 +70,9 @@ export class GameEngine {
     this.moves = 0;
     this.time = 0;
     this.hoveredMirrorId = null;
-    this.selectedMirrorId = showTitle ? null : (this.level.mirrors[0]?.id ?? null);
+    this.selectedMirrorId = showTitle
+      ? null
+      : (this._getRotatableOptics()[0]?.id ?? null);
     this.draggingMirrorId = null;
 
     const targetState = showTitle ? GAME_STATES.TITLE : GAME_STATES.PLAYING;
@@ -88,7 +90,7 @@ export class GameEngine {
   startGame() {
     if (!this.level) return;
     if (this.stateMachine.current === GAME_STATES.TITLE) {
-      this.selectedMirrorId = this.level.mirrors[0]?.id ?? null;
+      this.selectedMirrorId = this._getRotatableOptics()[0]?.id ?? null;
       this.stateMachine.transition(GAME_STATES.PLAYING);
       this.eventBus.emit('game:started', this.getHudSnapshot());
       this.eventBus.emit('hud:update', this.getHudSnapshot());
@@ -117,6 +119,7 @@ export class GameEngine {
     this._retrace();
 
     const allCharged = updateReceivers(this.level.receivers, this.receiverHits, dt);
+    updateGates(this.level.gates, this.level.receivers, dt);
 
     // Power interlocking gear trains attached to illuminated solar receivers
     /** @type {Record<string, number>} */
@@ -145,32 +148,32 @@ export class GameEngine {
   }
 
   /**
-   * Directly set a mirror angle (in radians).
-   * @param {string} mirrorId
+   * Directly set a rotatable mirror or splitter angle (in radians).
+   * @param {string} elementId
    * @param {number} angle
    */
-  setMirrorAngle(mirrorId, angle) {
+  setMirrorAngle(elementId, angle) {
     if (!this.level) return false;
-    const mirror = this.level.mirrors.find((m) => m.id === mirrorId);
-    if (!mirror || mirror.rotatable === false) return false;
-    mirror.angle = normalizeAngle(angle);
+    const el = this._getRotatableOptics().find((item) => item.id === elementId);
+    if (!el) return false;
+    el.angle = normalizeAngle(angle);
     this._retrace();
     return true;
   }
 
   /**
-   * Rotate a mirror by delta radians and increment move counter.
-   * @param {string} mirrorId
+   * Rotate a rotatable mirror or splitter by delta radians and increment move counter.
+   * @param {string} elementId
    * @param {number} delta
    */
-  rotateMirror(mirrorId, delta) {
+  rotateMirror(elementId, delta) {
     if (!this.level) return false;
-    const mirror = this.level.mirrors.find((m) => m.id === mirrorId);
-    if (!mirror || mirror.rotatable === false) return false;
-    mirror.angle = normalizeAngle(mirror.angle + delta);
+    const el = this._getRotatableOptics().find((item) => item.id === elementId);
+    if (!el) return false;
+    el.angle = normalizeAngle(el.angle + delta);
     this.moves += 1;
     this._retrace();
-    this.eventBus.emit('mirror:rotated', { mirrorId, angle: mirror.angle, moves: this.moves });
+    this.eventBus.emit('mirror:rotated', { mirrorId: elementId, angle: el.angle, moves: this.moves });
     return true;
   }
 
@@ -191,12 +194,12 @@ export class GameEngine {
     this.hoveredMirrorId = hovered?.id ?? null;
 
     if (this.draggingMirrorId && this.stateMachine.current === GAME_STATES.PLAYING) {
-      const mirror = this.level.mirrors.find((m) => m.id === this.draggingMirrorId);
-      if (mirror) {
-        const pointerAngle = Math.atan2(pos.y - mirror.y, pos.x - mirror.x);
+      const el = this._getRotatableOptics().find((m) => m.id === this.draggingMirrorId);
+      if (el) {
+        const pointerAngle = Math.atan2(pos.y - el.y, pos.x - el.x);
         const targetAngle = normalizeAngle(pointerAngle - this.dragOffset);
-        if (Math.abs(normalizeAngle(targetAngle - mirror.angle)) > 0.005) {
-          mirror.angle = targetAngle;
+        if (Math.abs(normalizeAngle(targetAngle - el.angle)) > 0.005) {
+          el.angle = targetAngle;
           this._retrace();
         }
       }
@@ -216,7 +219,9 @@ export class GameEngine {
 
   handleWheel({ deltaY, x, y }) {
     if (!this.level || this.stateMachine.current !== GAME_STATES.PLAYING) return;
-    const target = this._findMirrorAt({ x, y }) ?? this.level.mirrors.find((m) => m.id === this.selectedMirrorId);
+    const target =
+      this._findMirrorAt({ x, y }) ??
+      this._getRotatableOptics().find((m) => m.id === this.selectedMirrorId);
     if (!target) return;
     this.selectedMirrorId = target.id;
     const dir = deltaY > 0 ? 1 : -1;
@@ -257,10 +262,11 @@ export class GameEngine {
     }
     if (!this.level || this.stateMachine.current !== GAME_STATES.PLAYING) return;
 
-    if (normalizedKey === 'tab' && this.level.mirrors.length > 0) {
-      const idx = this.level.mirrors.findIndex((m) => m.id === this.selectedMirrorId);
-      const nextIdx = (idx + 1) % this.level.mirrors.length;
-      this.selectedMirrorId = this.level.mirrors[nextIdx].id;
+    const rotatables = this._getRotatableOptics();
+    if (normalizedKey === 'tab' && rotatables.length > 0) {
+      const idx = rotatables.findIndex((m) => m.id === this.selectedMirrorId);
+      const nextIdx = (idx + 1) % rotatables.length;
+      this.selectedMirrorId = rotatables[nextIdx].id;
       this.eventBus.emit('audio:tick');
       return;
     }
@@ -311,15 +317,22 @@ export class GameEngine {
     const result = this.rayTracer.trace(this.level);
     this.beams = result.segments;
     this.receiverHits = result.receiverHits;
+    this.level.hitElementIds = result.hitElementIds ?? [];
+  }
+
+  _getRotatableOptics() {
+    if (!this.level) return [];
+    return [...(this.level.mirrors ?? []), ...(this.level.splitters ?? [])].filter(
+      (item) => item.rotatable !== false
+    );
   }
 
   _findMirrorAt(pos) {
     if (!this.level) return null;
-    for (const mirror of this.level.mirrors) {
-      if (mirror.rotatable === false) continue;
-      const { p1, p2 } = segmentEndpoints(mirror.x, mirror.y, mirror.length, mirror.angle);
+    for (const el of this._getRotatableOptics()) {
+      const { p1, p2 } = segmentEndpoints(el.x, el.y, el.length, el.angle);
       if (pointToSegmentDistance(pos, p1, p2) <= MIRROR_HIT_RADIUS) {
-        return mirror;
+        return el;
       }
     }
     return null;

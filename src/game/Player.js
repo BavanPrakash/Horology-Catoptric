@@ -1,5 +1,6 @@
 import { DEFAULT_WORLD_BOUNDS, resolvePlayerCollisions } from '@/math/collision.js';
 import { normalize } from '@/math/vec2.js';
+import { getGateSegment } from '@/optics/RayTracer.js';
 
 export const PLAYER_CONFIG = Object.freeze({
   RADIUS: 18,
@@ -99,9 +100,18 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
   for (const r of world.receivers ?? []) {
     circles.push({ x: r.x, y: r.y, radius: r.radius + 10 });
   }
-  for (const m of world.mirrors ?? []) {
+  for (const m of [...(world.mirrors ?? []), ...(world.splitters ?? [])]) {
     // Small pivot hub keeps players from clipping into the center pin while still letting them approach closely
     circles.push({ x: m.x, y: m.y, radius: 13 });
+  }
+
+  // Combine permanent walls with currently closed sliding gates
+  const activeWalls = [...(world.walls ?? [])];
+  for (const gate of world.gates ?? []) {
+    const seg = getGateSegment(gate);
+    if (seg.enabled) {
+      activeWalls.push({ p1: seg.p1, p2: seg.p2, thickness: 18, enabled: true });
+    }
   }
 
   const col = resolvePlayerCollisions({
@@ -109,7 +119,7 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
     y: nextY,
     radius: player.radius,
     bounds: world.bounds ?? DEFAULT_WORLD_BOUNDS,
-    walls: world.walls ?? [],
+    walls: activeWalls,
     circles,
   });
 
@@ -163,15 +173,15 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
     }
   }
 
-  // Find nearest rotatable mirror within interaction reach
+  // Find nearest rotatable optical element (mirror or splitter) within interaction reach
   let nearestId = null;
   let nearestDist = PLAYER_CONFIG.INTERACT_RADIUS;
-  for (const m of world.mirrors ?? []) {
-    if (m.rotatable === false) continue;
-    const d = Math.hypot(m.x - player.x, m.y - player.y);
+  for (const el of [...(world.mirrors ?? []), ...(world.splitters ?? [])]) {
+    if (el.rotatable === false) continue;
+    const d = Math.hypot(el.x - player.x, el.y - player.y);
     if (d < nearestDist) {
       nearestDist = d;
-      nearestId = m.id;
+      nearestId = el.id;
     }
   }
   player.nearestMirrorId = nearestId;

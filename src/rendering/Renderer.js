@@ -45,20 +45,31 @@ export class Renderer {
         this.mechanics.drawGear(ctx, gear, active, time);
       }
 
-      // 4. Structural brass walls / escapement bulkheads & bezel bump highlight
+      // 4. Structural brass walls / escapement bulkheads, sliding gates & bezel bump highlight
       for (const wall of level.walls) {
         this.mechanics.drawWall(ctx, wall);
+      }
+      for (const gate of level.gates ?? []) {
+        this.mechanics.drawGate(ctx, gate, time);
       }
       if (player) {
         this.playerRenderer.drawBoundaryGlow(ctx, player, level.bounds);
       }
+
+      const hitIds = new Set(level.hitElementIds ?? []);
 
       // 5. Solar receiver sub-dials & auxiliary optical elements
       for (const receiver of level.receivers) {
         this.optics.drawReceiver(ctx, receiver, time);
       }
       for (const splitter of level.splitters ?? []) {
-        this.optics.drawSplitter(ctx, splitter);
+        this.optics.drawSplitter(
+          ctx,
+          splitter,
+          splitter.id === hoveredMirrorId,
+          splitter.id === selectedMirrorId,
+          hitIds.has(splitter.id)
+        );
       }
       for (const filter of level.filters ?? []) {
         this.optics.drawFilter(ctx, filter);
@@ -69,7 +80,12 @@ export class Renderer {
 
       // 7. Interaction tether, sunbeam emitters & rotatable gimballed brass mirrors
       if (player) {
-        this.playerRenderer.drawInteractionTether(ctx, player, level.mirrors, time);
+        this.playerRenderer.drawInteractionTether(
+          ctx,
+          player,
+          [...level.mirrors, ...(level.splitters ?? [])],
+          time
+        );
       }
       for (const emitter of level.emitters) {
         this.optics.drawEmitter(ctx, emitter, time);
@@ -79,7 +95,8 @@ export class Renderer {
           ctx,
           mirror,
           mirror.id === hoveredMirrorId,
-          mirror.id === selectedMirrorId
+          mirror.id === selectedMirrorId,
+          hitIds.has(mirror.id)
         );
       }
 

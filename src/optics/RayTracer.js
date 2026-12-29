@@ -4,16 +4,36 @@ import {
   intersectRaySegment,
   segmentEndpoints,
 } from '@/math/geometry.js';
-import { add, fromAngle, normalize, reflect, scale } from '@/math/vec2.js';
+import { add, dot, fromAngle, normalize, reflect, scale } from '@/math/vec2.js';
 import { createBeamSegment } from './LightBeam.js';
 
 /**
+ * Compute live segment endpoints for a sliding mechanical shutter/gate.
+ * When `openAmount` increases from 0 (closed) to 1 (open), the gate retracts toward `p1`.
+ * @param {object} gate
+ */
+export function getGateSegment(gate) {
+  const closedRatio = Math.max(0, Math.min(1, 1 - (gate.openAmount ?? 0)));
+  const p1 = gate.p1;
+  const p2 = {
+    x: p1.x + (gate.p2.x - p1.x) * closedRatio,
+    y: p1.y + (gate.p2.y - p1.y) * closedRatio,
+  };
+  return {
+    p1,
+    p2,
+    closedRatio,
+    enabled: closedRatio > 0.08,
+  };
+}
+
+/**
  * Pure catoptric 2D ray tracer supporting:
- * - flat double-sided brass mirrors (specular reflection)
- * - beam splitters (half-reflection + half-transmission)
- * - walls / absorbers (blocking struts)
+ * - double-sided or single-sided flat brass mirrors & fixed reflectors
+ * - half-silvered crystal beam splitters (50% reflected / 50% transmitted)
  * - optical filters (recolor transmitted beam)
- * - circular solar receivers (collect incident light energy)
+ * - walls / absorbers and sliding mechanical shutter gates
+ * - circular solar receivers (collect incident light energy with optional color matching)
  */
 export class RayTracer {
   /**
@@ -33,20 +53,16 @@ export class RayTracer {
   }
 
   /**
-   * Trace all emitters against the level's optical elements.
+   * Trace all emitters against the level's optical and mechanical elements.
    * @param {object} scene
-   * @param {Array<object>} scene.emitters
-   * @param {Array<object>} [scene.mirrors]
-   * @param {Array<object>} [scene.splitters]
-   * @param {Array<object>} [scene.filters]
-   * @param {Array<object>} [scene.walls]
-   * @param {Array<object>} [scene.receivers]
-   * @returns {{ segments: Array<object>, receiverHits: Record<string, number> }}
+   * @returns {{ segments: Array<object>, receiverHits: Record<string, number>, hitElementIds: string[] }}
    */
   trace(scene) {
     const segments = [];
     /** @type {Record<string, number>} */
     const receiverHits = {};
+    /** @type {Set<string>} */
+    const hitElementIds = new Set();
 
     const receivers = scene.receivers ?? [];
     for (const r of receivers) {
@@ -76,6 +92,7 @@ export class RayTracer {
           createBeamSegment({
             start: ray.origin,
             end: add(ray.origin, scale(ray.dir, this.defaultLength)),
+            dir: ray.dir,
             color: ray.color,
             intensity: ray.intensity,
             depth: ray.depth,
@@ -84,10 +101,15 @@ export class RayTracer {
         continue;
       }
 
+      if (hit.element?.id) {
+        hitElementIds.add(hit.element.id);
+      }
+
       segments.push(
         createBeamSegment({
           start: ray.origin,
           end: hit.point,
+          dir: ray.dir,
           color: ray.color,
           intensity: ray.intensity,
           depth: ray.depth,
@@ -105,13 +127,23 @@ export class RayTracer {
         continue;
       }
 
-      if (hit.type === 'wall') {
+      if (hit.type === 'wall' || hit.type === 'gate') {
         continue;
       }
 
-      const nudgeOrigin = (dir) => add(hit.point, scale(dir, OPTICS.EPSILON * 10));
+      const nudgeOrigin = (dir) => add(hit.point, scale(dir, OPTICS.EPSILON * 12));
 
       if (hit.type === 'mirror') {
+        // Optional single-sided mirror reflects only on its silvered front face
+        if (hit.element.singleSided) {
+          const frontAngle = hit.element.frontAngle ?? hit.element.angle - Math.PI / 2;
+          const frontNormal = fromAngle(frontAngle);
+          // Front face reflects incoming rays travelling opposite the front normal
+          if (dot(ray.dir, frontNormal) >= 0) {
+            continue;
+          }
+        }
+
         const reflectedDir = reflect(ray.dir, hit.normal);
         const reflectivity = hit.element.reflectivity ?? 0.98;
         queue.push({
@@ -123,7 +155,8 @@ export class RayTracer {
         });
       } else if (hit.type === 'splitter') {
         const reflectedDir = reflect(ray.dir, hit.normal);
-        const splitIntensity = ray.intensity * 0.5;
+        const splitIntensity = ray.intensity * (hit.element.splitRatio ?? 0.5);
+        const transmitIntensity = ray.intensity * (1 - (hit.element.splitRatio ?? 0.5));
         queue.push({
           origin: nudgeOrigin(reflectedDir),
           dir: reflectedDir,
@@ -135,7 +168,7 @@ export class RayTracer {
           origin: nudgeOrigin(ray.dir),
           dir: ray.dir,
           color: ray.color,
-          intensity: splitIntensity,
+          intensity: transmitIntensity,
           depth: ray.depth + 1,
         });
       } else if (hit.type === 'filter') {
@@ -150,7 +183,7 @@ export class RayTracer {
       }
     }
 
-    return { segments, receiverHits };
+    return { segments, receiverHits, hitElementIds: [...hitElementIds] };
   }
 
   /**
@@ -184,11 +217,13 @@ export class RayTracer {
 
     for (const wall of scene.walls ?? []) {
       if (wall.enabled === false) continue;
-      consider(
-        intersectRaySegment(origin, dir, wall.p1, wall.p2),
-        'wall',
-        wall
-      );
+      consider(intersectRaySegment(origin, dir, wall.p1, wall.p2), 'wall', wall);
+    }
+
+    for (const gate of scene.gates ?? []) {
+      const seg = getGateSegment(gate);
+      if (!seg.enabled) continue;
+      consider(intersectRaySegment(origin, dir, seg.p1, seg.p2), 'gate', gate);
     }
 
     for (const receiver of scene.receivers ?? []) {

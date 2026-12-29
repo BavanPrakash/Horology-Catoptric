@@ -68,4 +68,63 @@ describe('RayTracer catoptric optics', () => {
 
     expect(result.segments.length).toBeLessThanOrEqual(6);
   });
+
+  it('reflects only on the silvered front face of single-sided mirrors and records direction metadata', () => {
+    const tracer = new RayTracer();
+    const frontHit = tracer.trace({
+      emitters: [{ id: 'e1', x: 0, y: 200, angle: 0, color: '#ffcb57', intensity: 1 }],
+      mirrors: [
+        {
+          id: 'm-front',
+          x: 200,
+          y: 200,
+          length: 100,
+          angle: Math.PI / 2,
+          singleSided: true,
+          frontAngle: Math.PI, // faces left toward incoming ray
+        },
+      ],
+      receivers: [],
+    });
+    expect(frontHit.segments).toHaveLength(2);
+    expect(frontHit.segments[0].dir.x).toBeCloseTo(1);
+    expect(frontHit.segments[0].length).toBeCloseTo(200);
+    expect(frontHit.hitElementIds).toContain('m-front');
+
+    const backHit = tracer.trace({
+      emitters: [{ id: 'e1', x: 0, y: 200, angle: 0, color: '#ffcb57', intensity: 1 }],
+      mirrors: [
+        {
+          id: 'm-back',
+          x: 200,
+          y: 200,
+          length: 100,
+          angle: Math.PI / 2,
+          singleSided: true,
+          frontAngle: 0, // faces right away from incoming ray
+        },
+      ],
+      receivers: [],
+    });
+    expect(backHit.segments).toHaveLength(1);
+  });
+
+  it('blocks beams when a mechanical gate is closed and passes them when open', () => {
+    const tracer = new RayTracer();
+    const closed = tracer.trace({
+      emitters: [{ id: 'e1', x: 0, y: 100, angle: 0, color: '#ffcb57', intensity: 1 }],
+      gates: [{ id: 'g1', p1: { x: 150, y: 40 }, p2: { x: 150, y: 160 }, openAmount: 0 }],
+      receivers: [{ id: 'r1', x: 300, y: 100, radius: 20 }],
+    });
+    expect(closed.segments[0].hitType).toBe('gate');
+    expect(closed.receiverHits.r1).toBe(0);
+
+    const open = tracer.trace({
+      emitters: [{ id: 'e1', x: 0, y: 100, angle: 0, color: '#ffcb57', intensity: 1 }],
+      gates: [{ id: 'g1', p1: { x: 150, y: 40 }, p2: { x: 150, y: 160 }, openAmount: 1 }],
+      receivers: [{ id: 'r1', x: 300, y: 100, radius: 20 }],
+    });
+    expect(open.segments[0].hitType).toBe('receiver');
+    expect(open.receiverHits.r1).toBeGreaterThan(0.9);
+  });
 });

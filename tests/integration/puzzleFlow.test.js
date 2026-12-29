@@ -2,9 +2,19 @@ import { describe, expect, it, vi } from 'vitest';
 import { GAME_STATES } from '@/core/constants.js';
 import { GameEngine } from '@/game/GameEngine.js';
 import { level01Chronometer } from '@/levels/level01_chronometer.js';
+import { level02Bifurcation } from '@/levels/level02_bifurcation.js';
+import { level03Shutter } from '@/levels/level03_shutter.js';
 
-describe('Integration: Chronometer Gate puzzle flow', () => {
-  it('misses initially, charges receiver & spins gear train when aligned, and unlocks level', () => {
+function alignSolutions(engine, levelDef) {
+  for (const el of [...(levelDef.mirrors ?? []), ...(levelDef.splitters ?? [])]) {
+    if (el.solutionAngle !== undefined) {
+      engine.setMirrorAngle(el.id, el.solutionAngle);
+    }
+  }
+}
+
+describe('Integration: optical puzzle solutions across all levels', () => {
+  it('solves Level I: Chronometer Gate and spins the interlocking gear train', () => {
     const engine = new GameEngine();
     const onComplete = vi.fn();
     engine.eventBus.on('level:complete', onComplete);
@@ -12,24 +22,13 @@ describe('Integration: Chronometer Gate puzzle flow', () => {
     engine.loadLevel(level01Chronometer);
     expect(engine.stateMachine.current).toBe(GAME_STATES.PLAYING);
 
-    // Step briefly before aligning — solar dial should remain unlit and gears still
-    for (let i = 0; i < 10; i += 1) {
-      engine.update(1 / 60);
-    }
+    for (let i = 0; i < 10; i += 1) engine.update(1 / 60);
     expect(engine.level.receivers[0].lit).toBe(false);
     expect(engine.level.gears[0].angle).toBe(0);
 
-    // Align mirrors to their exact optical solution angles
-    for (const mirror of level01Chronometer.mirrors) {
-      engine.setMirrorAngle(mirror.id, mirror.solutionAngle);
-    }
+    alignSolutions(engine, level01Chronometer);
+    for (let i = 0; i < 72; i += 1) engine.update(1 / 60);
 
-    // Step 1.2 seconds so the solar dial reaches 100% charge and spins the escapement train
-    for (let i = 0; i < 72; i += 1) {
-      engine.update(1 / 60);
-    }
-
-    expect(engine.level.receivers[0].lit).toBe(true);
     expect(engine.level.receivers[0].charge).toBe(1);
     expect(engine.level.gears[0].angularVelocity).toBeGreaterThan(0);
     expect(engine.level.gears[1].angularVelocity).toBeLessThan(0);
@@ -37,10 +36,45 @@ describe('Integration: Chronometer Gate puzzle flow', () => {
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
     expect(onComplete).toHaveBeenCalledTimes(1);
 
-    // Reset restores clean starting state
     engine.resetLevel();
     expect(engine.stateMachine.current).toBe(GAME_STATES.PLAYING);
     expect(engine.level.receivers[0].charge).toBe(0);
     expect(engine.moves).toBe(0);
+  });
+
+  it('solves Level II: Twin Escapements using crystal beam splitter and fixed reflector', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level02Bifurcation);
+
+    alignSolutions(engine, level02Bifurcation);
+    for (let i = 0; i < 80; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.receivers[0].lit).toBe(true);
+    expect(engine.level.receivers[1].lit).toBe(true);
+    expect(engine.level.hitElementIds).toContain('reflector-lower');
+    expect(engine.level.hitElementIds).toContain('splitter-1');
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level III: Golden Shutter — latch beam retracts gate, unlocking vault beam', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level03Shutter);
+
+    // Initially shutter gate is closed and vault receiver is unlit
+    expect(engine.level.gates[0].isOpen).toBe(false);
+    alignSolutions(engine, level03Shutter);
+
+    // Step 2 frames: latch starts charging, shutter still closed blocking upper beam
+    engine.update(1 / 60);
+    expect(engine.level.receivers[0].lit).toBe(true);
+    expect(engine.level.receivers[1].lit).toBe(false);
+
+    // Step 2.0 seconds: latch charges, gate retracts, vault beam hits fixed reflector-east & completes!
+    for (let i = 0; i < 120; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.gates[0].isOpen).toBe(true);
+    expect(engine.level.hitElementIds).toContain('reflector-east');
+    expect(engine.level.receivers[1].charge).toBe(1);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
   });
 });

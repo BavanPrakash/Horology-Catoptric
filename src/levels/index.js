@@ -1,6 +1,8 @@
 import { level01Chronometer } from './level01_chronometer.js';
+import { level02Bifurcation } from './level02_bifurcation.js';
+import { level03Shutter } from './level03_shutter.js';
 
-export const LEVELS = [level01Chronometer];
+export const LEVELS = [level01Chronometer, level02Bifurcation, level03Shutter];
 
 /**
  * Retrieve a level definition by its id.

@@ -26,13 +26,36 @@ function bootstrap() {
   const hudStatus = document.getElementById('hud-status');
   const hudMoves = document.getElementById('hud-moves');
   const hudHint = document.getElementById('hud-hint');
+  const hudLevelPills = document.getElementById('hud-level-pills');
   const btnMute = document.getElementById('btn-mute');
   const btnReset = document.getElementById('btn-reset');
   const btnStart = document.getElementById('btn-start');
   const btnReplay = document.getElementById('btn-replay');
+  const btnNextLevel = document.getElementById('btn-next-level');
   const overlayTitle = document.getElementById('overlay-title');
   const overlayComplete = document.getElementById('overlay-complete');
   const overlaySummary = document.getElementById('overlay-summary');
+
+  let currentLevelIndex = 0;
+  const numerals = ['I', 'II', 'III', 'IV', 'V'];
+
+  const renderLevelPills = () => {
+    if (!hudLevelPills) return;
+    hudLevelPills.innerHTML = '';
+    LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `level-pill${idx === currentLevelIndex ? ' is-active' : ''}`;
+      btn.textContent = numerals[idx] ?? String(idx + 1);
+      btn.title = lvl.title;
+      btn.addEventListener('click', () => {
+        currentLevelIndex = idx;
+        engine.loadLevel(LEVELS[currentLevelIndex]);
+        audio.playTick();
+      });
+      hudLevelPills.appendChild(btn);
+    });
+  };
 
   const eventBus = new EventBus();
   const canvasManager = new CanvasManager(canvas);
@@ -73,6 +96,7 @@ function bootstrap() {
     if (hudTitle) hudTitle.textContent = snapshot.title;
     if (hudHint) hudHint.textContent = snapshot.hint;
     if (overlayComplete) overlayComplete.classList.add('is-hidden');
+    renderLevelPills();
     syncScreenChrome(snapshot.state);
   });
 
@@ -84,7 +108,8 @@ function bootstrap() {
     if (hudMoves) hudMoves.textContent = `Moves: ${snapshot.moves}`;
     if (hudStatus) {
       const solved = snapshot.state === GAME_STATES.LEVEL_COMPLETE;
-      const aligning = snapshot.litCount > 0 ? 'Charging' : 'Aligning';
+      const aligning =
+        snapshot.litCount > 0 ? `${snapshot.litCount}/${snapshot.receiverCount} Lit` : 'Aligning';
       hudStatus.textContent = solved ? 'Unlocked' : aligning;
       hudStatus.classList.toggle('is-solved', solved);
     }
@@ -95,6 +120,10 @@ function bootstrap() {
   eventBus.on('level:complete', ({ levelId, title, moves }) => {
     audio.playChime();
     saveManager.recordCompletion(levelId, moves);
+    const hasNext = currentLevelIndex < LEVELS.length - 1;
+    if (btnNextLevel) {
+      btnNextLevel.textContent = hasNext ? 'Next Mechanism' : 'First Mechanism';
+    }
     if (overlaySummary) {
       overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'}.`;
     }
@@ -120,6 +149,12 @@ function bootstrap() {
 
   btnReplay?.addEventListener('click', () => {
     engine.resetLevel();
+    audio.playTick();
+  });
+
+  btnNextLevel?.addEventListener('click', () => {
+    currentLevelIndex = (currentLevelIndex + 1) % LEVELS.length;
+    engine.loadLevel(LEVELS[currentLevelIndex]);
     audio.playTick();
   });
 

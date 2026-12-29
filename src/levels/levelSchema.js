@@ -52,11 +52,27 @@ export function validateLevel(level) {
       errors.push(`mirror "${m.id}" must have a positive length.`);
     }
   }
+  for (const s of level.splitters ?? []) {
+    checkUniqueId(s, 'splitter');
+    checkBounds(s.x, s.y, `splitter "${s.id}"`);
+    if (typeof s.length !== 'number' || s.length <= 0) {
+      errors.push(`splitter "${s.id}" must have a positive length.`);
+    }
+  }
   for (const r of level.receivers ?? []) {
     checkUniqueId(r, 'receiver');
     checkBounds(r.x, r.y, `receiver "${r.id}"`);
     if (typeof r.radius !== 'number' || r.radius <= 0) {
       errors.push(`receiver "${r.id}" must have a positive radius.`);
+    }
+  }
+  for (const gate of level.gates ?? []) {
+    checkUniqueId(gate, 'gate');
+    if (gate.drivenBy && !ids.has(gate.drivenBy)) {
+      const receiverExists = (level.receivers ?? []).some((r) => r.id === gate.drivenBy);
+      if (!receiverExists) {
+        errors.push(`gate "${gate.id}" references unknown receiver "${gate.drivenBy}".`);
+      }
     }
   }
   for (const g of level.gears ?? []) {
