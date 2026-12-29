@@ -70,9 +70,21 @@ export function validateLevel(level) {
     checkUniqueId(gate, 'gate');
     if (gate.drivenBy && !ids.has(gate.drivenBy)) {
       const receiverExists = (level.receivers ?? []).some((r) => r.id === gate.drivenBy);
-      if (!receiverExists) {
-        errors.push(`gate "${gate.id}" references unknown receiver "${gate.drivenBy}".`);
+      const plateExists = (level.pressurePlates ?? []).some((p) => p.id === gate.drivenBy);
+      if (!receiverExists && !plateExists) {
+        errors.push(`gate "${gate.id}" references unknown trigger "${gate.drivenBy}".`);
       }
+    }
+  }
+  for (const plate of level.pressurePlates ?? []) {
+    checkUniqueId(plate, 'pressurePlate');
+    checkBounds(plate.x, plate.y, `pressurePlate "${plate.id}"`);
+  }
+  for (const weight of level.weights ?? []) {
+    checkUniqueId(weight, 'weight');
+    checkBounds(weight.x, weight.y, `weight "${weight.id}"`);
+    if (typeof weight.radius !== 'number' || weight.radius <= 0) {
+      errors.push(`weight "${weight.id}" must have a positive radius.`);
     }
   }
   for (const g of level.gears ?? []) {

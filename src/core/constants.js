@@ -26,6 +26,7 @@ export const GAME_STATES = Object.freeze({
   PLAYING: 'playing',
   PAUSED: 'paused',
   LEVEL_COMPLETE: 'level_complete',
+  VICTORY: 'victory',
 });
 
 export const PALETTE = Object.freeze({

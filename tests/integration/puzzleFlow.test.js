@@ -4,6 +4,7 @@ import { GameEngine } from '@/game/GameEngine.js';
 import { level01Chronometer } from '@/levels/level01_chronometer.js';
 import { level02Bifurcation } from '@/levels/level02_bifurcation.js';
 import { level03Shutter } from '@/levels/level03_shutter.js';
+import { level04Pendulum } from '@/levels/level04_pendulum.js';
 
 function alignSolutions(engine, levelDef) {
   for (const el of [...(levelDef.mirrors ?? []), ...(levelDef.splitters ?? [])]) {
@@ -75,6 +76,29 @@ describe('Integration: optical puzzle solutions across all levels', () => {
     expect(engine.level.gates[0].isOpen).toBe(true);
     expect(engine.level.hitElementIds).toContain('reflector-east');
     expect(engine.level.receivers[1].charge).toBe(1);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level IV: Pendulum Well — counterweight depresses plate, opens shutter, powers optical dial', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level04Pendulum);
+
+    alignSolutions(engine, level04Pendulum);
+    // Weight starts left of plate so gate stays shut and receiver remains dark
+    engine.update(1 / 60);
+    expect(engine.level.gates[0].isOpen).toBe(false);
+    expect(engine.level.receivers[0].lit).toBe(false);
+
+    // Move brass counterweight onto the glowing floor plate
+    engine.level.weights[0].x = engine.level.pressurePlates[0].x;
+    engine.level.weights[0].y = 458;
+
+    for (let i = 0; i < 110; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.pressurePlates[0].pressed).toBe(true);
+    expect(engine.level.gates[0].isOpen).toBe(true);
+    expect(engine.level.receivers[0].charge).toBe(1);
+    expect(engine.level.gears[0].angularVelocity).toBeGreaterThan(0);
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
   });
 });

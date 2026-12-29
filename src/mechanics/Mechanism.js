@@ -35,19 +35,30 @@ export function updateReceivers(receivers, receiverHits, dt) {
 }
 
 /**
- * Update sliding mechanical shutter gates driven by solar receivers.
- * Gates open smoothly when their linked receiver is charged and retract when unlit.
+ * Update sliding mechanical shutter gates driven by solar receivers OR floor pressure plates.
+ * Gates open smoothly when their linked trigger is active and retract when released.
  * @param {Array<object>} gates
  * @param {Array<object>} receivers
  * @param {number} dt
+ * @param {Array<object>} [pressurePlates]
  */
-export function updateGates(gates, receivers, dt) {
+export function updateGates(gates, receivers, dt, pressurePlates = []) {
   if (!gates || gates.length === 0) return;
-  const byId = new Map(receivers.map((r) => [r.id, r]));
+  const receiverById = new Map(receivers.map((r) => [r.id, r]));
+  const plateById = new Map((pressurePlates ?? []).map((p) => [p.id, p]));
 
   for (const gate of gates) {
-    const source = gate.drivenBy ? byId.get(gate.drivenBy) : null;
-    const open = Boolean(source && source.charge >= (gate.threshold ?? 0.6));
+    let open = false;
+    if (gate.drivenBy) {
+      const receiver = receiverById.get(gate.drivenBy);
+      const plate = plateById.get(gate.drivenBy);
+      if (receiver) {
+        open = receiver.charge >= (gate.threshold ?? 0.6);
+      } else if (plate) {
+        open = Boolean(plate.pressed);
+      }
+    }
+
     const speed = gate.speed ?? 2.4;
     const target = open ? 1 : 0;
     const prev = gate.openAmount ?? 0;
@@ -73,6 +84,7 @@ export function instantiateLevel(levelDef) {
     hint: levelDef.hint ?? '',
     spawn: levelDef.spawn ? { ...levelDef.spawn } : { x: 245, y: 520 },
     bounds: levelDef.bounds ? { ...levelDef.bounds } : { ...DEFAULT_WORLD_BOUNDS },
+    gravity: levelDef.gravity ? { ...levelDef.gravity } : null,
     emitters: levelDef.emitters.map((e) => ({ ...e })),
     mirrors: levelDef.mirrors.map((m) => ({ ...m })),
     splitters: (levelDef.splitters ?? []).map((s) => ({ ...s })),
@@ -88,6 +100,17 @@ export function instantiateLevel(levelDef) {
       p2: { ...g.p2 },
       openAmount: 0,
       isOpen: false,
+    })),
+    pressurePlates: (levelDef.pressurePlates ?? []).map((p) => ({
+      ...p,
+      pressed: false,
+      depressAmount: 0,
+    })),
+    weights: (levelDef.weights ?? []).map((w) => ({
+      ...w,
+      vx: 0,
+      vy: 0,
+      grounded: false,
     })),
     receivers: levelDef.receivers.map((r) => ({
       ...r,

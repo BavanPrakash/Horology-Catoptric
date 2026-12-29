@@ -19,11 +19,11 @@ Rendering Foundation (src/rendering/)
         ▲  read-only render snapshot
         │
 GameEngine (src/game/GameEngine.js)
-  ├── Player (src/game/Player.js — precision 8-dir movement, Shift focus, mirror reach)
+  ├── Player (src/game/Player.js — 8-dir top-down & gravity platforming with coyote time)
   ├── Core (GameLoop, StateMachine, EventBus, InputManager, AudioManager, SaveManager)
-  ├── Optics (RayTracer, LightBeam)
-  ├── Mechanics (GearSystem, Mechanism)
-  ├── Levels (levelSchema, level registry)
+  ├── Optics (RayTracer, LightBeam — mirrors, reflectors, splitters, filters, gates)
+  ├── Mechanics (GearSystem, GravitySystem, Mechanism — gears, weights, plates, shutters)
+  ├── Levels (levelSchema, level registry — I Chronometer, II Twin, III Shutter, IV Pendulum)
   └── Math (vec2, geometry, collision)
 ```
 

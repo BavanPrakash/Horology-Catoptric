@@ -24,17 +24,31 @@ function bootstrap() {
   const hudBottom = document.getElementById('hud-bottom');
   const hudTitle = document.getElementById('hud-level-title');
   const hudStatus = document.getElementById('hud-status');
+  const hudGravity = document.getElementById('hud-gravity');
+  const hudTimer = document.getElementById('hud-timer');
   const hudMoves = document.getElementById('hud-moves');
   const hudHint = document.getElementById('hud-hint');
   const hudLevelPills = document.getElementById('hud-level-pills');
+  const btnPause = document.getElementById('btn-pause');
+  const btnResume = document.getElementById('btn-resume');
+  const btnPauseRestart = document.getElementById('btn-pause-restart');
+  const btnPauseTitle = document.getElementById('btn-pause-title');
   const btnMute = document.getElementById('btn-mute');
   const btnReset = document.getElementById('btn-reset');
   const btnStart = document.getElementById('btn-start');
   const btnReplay = document.getElementById('btn-replay');
   const btnNextLevel = document.getElementById('btn-next-level');
   const overlayTitle = document.getElementById('overlay-title');
+  const overlayPause = document.getElementById('overlay-pause');
   const overlayComplete = document.getElementById('overlay-complete');
   const overlaySummary = document.getElementById('overlay-summary');
+
+  const formatTime = (sec) => {
+    const total = Math.max(0, Math.floor(sec));
+    const mins = Math.floor(total / 60);
+    const rem = total % 60;
+    return `${mins}:${String(rem).padStart(2, '0')}`;
+  };
 
   let currentLevelIndex = 0;
   const numerals = ['I', 'II', 'III', 'IV', 'V'];
@@ -96,6 +110,7 @@ function bootstrap() {
     if (hudTitle) hudTitle.textContent = snapshot.title;
     if (hudHint) hudHint.textContent = snapshot.hint;
     if (overlayComplete) overlayComplete.classList.add('is-hidden');
+    if (overlayPause) overlayPause.classList.add('is-hidden');
     renderLevelPills();
     syncScreenChrome(snapshot.state);
   });
@@ -104,8 +119,23 @@ function bootstrap() {
     syncScreenChrome(snapshot.state);
   });
 
+  eventBus.on('game:paused', () => {
+    overlayPause?.classList.remove('is-hidden');
+    audio.playTick();
+  });
+
+  eventBus.on('game:resumed', () => {
+    overlayPause?.classList.add('is-hidden');
+    audio.playTick();
+  });
+
   eventBus.on('hud:update', (snapshot) => {
     if (hudMoves) hudMoves.textContent = `Moves: ${snapshot.moves}`;
+    if (hudTimer) hudTimer.textContent = formatTime(snapshot.elapsedTime);
+    if (hudGravity) {
+      hudGravity.classList.toggle('is-hidden', !snapshot.gravityActive);
+      hudGravity.textContent = snapshot.gravityDirection < 0 ? 'Grav ↑' : 'Grav ↓';
+    }
     if (hudStatus) {
       const solved = snapshot.state === GAME_STATES.LEVEL_COMPLETE;
       const aligning =
@@ -117,17 +147,28 @@ function bootstrap() {
       snapshot.state === GAME_STATES.PLAYING && engine.hoveredMirrorId ? 'grab' : 'default';
   });
 
-  eventBus.on('level:complete', ({ levelId, title, moves }) => {
+  eventBus.on('level:complete', ({ levelId, title, moves, elapsedTime }) => {
     audio.playChime();
-    saveManager.recordCompletion(levelId, moves);
+    saveManager.recordCompletion(levelId, moves, elapsedTime);
     const hasNext = currentLevelIndex < LEVELS.length - 1;
     if (btnNextLevel) {
       btnNextLevel.textContent = hasNext ? 'Next Mechanism' : 'First Mechanism';
     }
     if (overlaySummary) {
-      overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'}.`;
+      overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'} · ${formatTime(elapsedTime)}.`;
     }
     if (overlayComplete) overlayComplete.classList.remove('is-hidden');
+  });
+
+  btnPause?.addEventListener('click', () => engine.togglePause());
+  btnResume?.addEventListener('click', () => engine.resume());
+  btnPauseRestart?.addEventListener('click', () => {
+    engine.resetLevel();
+    audio.playTick();
+  });
+  btnPauseTitle?.addEventListener('click', () => {
+    engine.returnToTitle();
+    audio.playTick();
   });
 
   btnStart?.addEventListener('click', () => {

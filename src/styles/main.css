@@ -175,6 +175,10 @@ body {
   color: var(--brass-gleam);
 }
 
+.hud-badge.is-hidden {
+  display: none;
+}
+
 .hud-badge.is-solved {
   border-color: var(--sunbeam-gold);
   background: rgba(230, 141, 33, 0.3);

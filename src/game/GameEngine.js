@@ -4,40 +4,59 @@ import { StateMachine } from '@/core/StateMachine.js';
 import { createPlayer, updatePlayer } from '@/game/Player.js';
 import { normalizeAngle, pointToSegmentDistance, segmentEndpoints } from '@/math/geometry.js';
 import { solveGearTrain, stepGears } from '@/mechanics/GearSystem.js';
+import {
+  hasGravity,
+  invertGravity,
+  updatePressurePlates,
+  updateWeights,
+} from '@/mechanics/GravitySystem.js';
 import { instantiateLevel, updateGates, updateReceivers } from '@/mechanics/Mechanism.js';
-import { RayTracer } from '@/optics/RayTracer.js';
+import { getGateSegment, RayTracer } from '@/optics/RayTracer.js';
 
 const MIRROR_HIT_RADIUS = 28;
 const KEY_ROTATE_STEP = Math.PI / 36; // 5° per keypress
+const DETENT_STEP = Math.PI / 12; // 15° watchmaker detent
+const DETENT_SNAP_THRESHOLD = 0.032; // ~1.8° magnetic pull
 
 /**
  * Core headless simulation engine for Horology Catoptric.
- * Completely independent of DOM / Canvas so it can run deterministically in Node tests.
+ * Coordinates optics, gears, gates, gravity, weights, pressure plates,
+ * player movement, and strict game-state transitions.
  */
 export class GameEngine {
   /**
    * @param {object} [options]
    * @param {EventBus} [options.eventBus]
    * @param {RayTracer} [options.rayTracer]
+   * @param {number} [options.totalLevels]
    */
-  constructor({ eventBus = new EventBus(), rayTracer = new RayTracer() } = {}) {
+  constructor({ eventBus = new EventBus(), rayTracer = new RayTracer(), totalLevels = 4 } = {}) {
     this.eventBus = eventBus;
     this.rayTracer = rayTracer;
+    this.totalLevels = totalLevels;
     this.stateMachine = new StateMachine(GAME_STATES.BOOT, {
       [GAME_STATES.BOOT]: [GAME_STATES.TITLE, GAME_STATES.PLAYING],
       [GAME_STATES.TITLE]: [GAME_STATES.PLAYING],
-      [GAME_STATES.PLAYING]: [GAME_STATES.PAUSED, GAME_STATES.LEVEL_COMPLETE, GAME_STATES.TITLE],
+      [GAME_STATES.PLAYING]: [
+        GAME_STATES.PAUSED,
+        GAME_STATES.LEVEL_COMPLETE,
+        GAME_STATES.VICTORY,
+        GAME_STATES.TITLE,
+      ],
       [GAME_STATES.PAUSED]: [GAME_STATES.PLAYING, GAME_STATES.TITLE],
-      [GAME_STATES.LEVEL_COMPLETE]: [GAME_STATES.PLAYING, GAME_STATES.TITLE],
+      [GAME_STATES.LEVEL_COMPLETE]: [GAME_STATES.PLAYING, GAME_STATES.TITLE, GAME_STATES.VICTORY],
+      [GAME_STATES.VICTORY]: [GAME_STATES.PLAYING, GAME_STATES.TITLE],
     });
 
     this.currentLevelDef = null;
     this.level = null;
     this.player = null;
     this.keysDown = new Set();
+    this.jumpQueued = false;
     this.beams = [];
     this.receiverHits = {};
     this.time = 0;
+    this.elapsedTime = 0;
     this.moves = 0;
     this.hoveredMirrorId = null;
     this.selectedMirrorId = null;
@@ -54,7 +73,10 @@ export class GameEngine {
     this.eventBus.on('input:wheel', (payload) => this.handleWheel(payload));
     this.eventBus.on('input:keydown', (payload) => this.handleKeyDown(payload));
     this.eventBus.on('input:keyup', (payload) => this.handleKeyUp(payload));
-    this.eventBus.on('input:clear', () => this.keysDown.clear());
+    this.eventBus.on('input:clear', () => {
+      this.keysDown.clear();
+      this.jumpQueued = false;
+    });
   }
 
   /**
@@ -67,8 +89,10 @@ export class GameEngine {
     this.level = instantiateLevel(levelDef);
     this.player = createPlayer(this.level.spawn.x, this.level.spawn.y);
     this.keysDown.clear();
+    this.jumpQueued = false;
     this.moves = 0;
     this.time = 0;
+    this.elapsedTime = 0;
     this.hoveredMirrorId = null;
     this.selectedMirrorId = showTitle
       ? null
@@ -84,9 +108,6 @@ export class GameEngine {
     this.eventBus.emit('level:loaded', this.getHudSnapshot());
   }
 
-  /**
-   * Begin gameplay from the live main title screen.
-   */
   startGame() {
     if (!this.level) return;
     if (this.stateMachine.current === GAME_STATES.TITLE) {
@@ -97,29 +118,100 @@ export class GameEngine {
     }
   }
 
+  pause() {
+    if (this.stateMachine.transition(GAME_STATES.PAUSED)) {
+      this.keysDown.clear();
+      this.jumpQueued = false;
+      this.draggingMirrorId = null;
+      this.eventBus.emit('game:paused', this.getHudSnapshot());
+    }
+  }
+
+  resume() {
+    if (this.stateMachine.transition(GAME_STATES.PLAYING)) {
+      this.eventBus.emit('game:resumed', this.getHudSnapshot());
+    }
+  }
+
+  togglePause() {
+    if (this.stateMachine.current === GAME_STATES.PLAYING) {
+      this.pause();
+    } else if (this.stateMachine.current === GAME_STATES.PAUSED) {
+      this.resume();
+    }
+  }
+
+  returnToTitle() {
+    if (!this.currentLevelDef) return;
+    this.loadLevel(this.currentLevelDef, { showTitle: true });
+    this.eventBus.emit('game:returned_title', this.getHudSnapshot());
+  }
+
   resetLevel() {
     if (!this.currentLevelDef) return;
     this.loadLevel(this.currentLevelDef);
   }
 
   /**
+   * Toggle vertical gravity polarity inside gravity-enabled levels.
+   */
+  toggleGravity() {
+    if (!this.level || this.stateMachine.current !== GAME_STATES.PLAYING) return null;
+    const next = invertGravity(this.level);
+    if (next) {
+      this.eventBus.emit('gravity:inverted', next);
+      this.eventBus.emit('audio:tick');
+    }
+    return next;
+  }
+
+  /**
    * Advance the simulation by a fixed timestep in seconds.
+   * Frozen cleanly while PAUSED so timers, player, and physics pause faithfully.
    * @param {number} dt
    */
   update(dt) {
     if (!this.level) return;
+    if (this.stateMachine.current === GAME_STATES.PAUSED) return;
+
     this.time += dt;
 
-    if (this.player && this.stateMachine.current === GAME_STATES.PLAYING) {
-      const moveInput = this.getMoveInput();
-      const precisionMode = this.keysDown.has('shift');
-      updatePlayer(this.player, moveInput, precisionMode, dt, this.level);
+    if (this.stateMachine.current === GAME_STATES.PLAYING) {
+      this.elapsedTime += dt;
+
+      if (this.player) {
+        const moveInput = this.getMoveInput();
+        const precisionMode = this.keysDown.has('shift');
+        updatePlayer(this.player, moveInput, precisionMode, dt, this.level);
+        this.jumpQueued = false;
+      }
+
+      // Build active walls (permanent bulkheads + closed shutters) for weight physics
+      const activeWalls = [...(this.level.walls ?? [])];
+      for (const gate of this.level.gates ?? []) {
+        const seg = getGateSegment(gate);
+        if (seg.enabled) {
+          activeWalls.push({ p1: seg.p1, p2: seg.p2, thickness: 18, enabled: true });
+        }
+      }
+
+      updateWeights(this.level.weights, this.player, this.level, activeWalls, dt);
+      const newlyPressed = updatePressurePlates(
+        this.level.pressurePlates,
+        this.player,
+        this.level.weights,
+        dt
+      );
+      for (const plateId of newlyPressed) {
+        this.eventBus.emit('plate:activated', { plateId });
+        this.eventBus.emit('audio:tick');
+      }
     }
 
     this._retrace();
 
     const allCharged = updateReceivers(this.level.receivers, this.receiverHits, dt);
-    updateGates(this.level.gates, this.level.receivers, dt);
+    updateGates(this.level.gates, this.level.receivers, dt, this.level.pressurePlates);
 
     // Power interlocking gear trains attached to illuminated solar receivers
     /** @type {Record<string, number>} */
@@ -132,15 +224,13 @@ export class GameEngine {
     const { speeds } = solveGearTrain(this.level.gears, drivers);
     stepGears(this.level.gears, speeds, dt);
 
-    if (
-      allCharged &&
-      this.stateMachine.current === GAME_STATES.PLAYING
-    ) {
+    if (allCharged && this.stateMachine.current === GAME_STATES.PLAYING) {
       this.stateMachine.transition(GAME_STATES.LEVEL_COMPLETE);
       this.eventBus.emit('level:complete', {
         levelId: this.level.id,
         title: this.level.title,
         moves: this.moves,
+        elapsedTime: this.elapsedTime,
       });
     }
 
@@ -173,8 +263,24 @@ export class GameEngine {
     el.angle = normalizeAngle(el.angle + delta);
     this.moves += 1;
     this._retrace();
-    this.eventBus.emit('mirror:rotated', { mirrorId: elementId, angle: el.angle, moves: this.moves });
+    this.eventBus.emit('mirror:rotated', {
+      mirrorId: elementId,
+      angle: el.angle,
+      moves: this.moves,
+    });
     return true;
+  }
+
+  /**
+   * Snap an angle subtly to 15° watchmaker detents when close (unless Shift held).
+   */
+  _applyDetentSnap(angle) {
+    if (this.keysDown.has('shift')) return normalizeAngle(angle);
+    const snapped = Math.round(angle / DETENT_STEP) * DETENT_STEP;
+    if (Math.abs(normalizeAngle(angle - snapped)) <= DETENT_SNAP_THRESHOLD) {
+      return normalizeAngle(snapped);
+    }
+    return normalizeAngle(angle);
   }
 
   handlePointerDown(pos) {
@@ -197,7 +303,7 @@ export class GameEngine {
       const el = this._getRotatableOptics().find((m) => m.id === this.draggingMirrorId);
       if (el) {
         const pointerAngle = Math.atan2(pos.y - el.y, pos.x - el.x);
-        const targetAngle = normalizeAngle(pointerAngle - this.dragOffset);
+        const targetAngle = this._applyDetentSnap(pointerAngle - this.dragOffset);
         if (Math.abs(normalizeAngle(targetAngle - el.angle)) > 0.005) {
           el.angle = targetAngle;
           this._retrace();
@@ -230,22 +336,26 @@ export class GameEngine {
   }
 
   /**
-   * Compute raw directional movement axis (-1..1) from currently held keyboard keys.
-   * Supports both WASD and Arrow Keys.
+   * Compute raw directional movement axis (-1..1) and jump flags from held keys.
+   * Supports WASD and Arrow Keys; Space/W/ArrowUp jump in gravity chambers.
    */
   getMoveInput() {
     const left = this.keysDown.has('a') || this.keysDown.has('arrowleft');
     const right = this.keysDown.has('d') || this.keysDown.has('arrowright');
     const up = this.keysDown.has('w') || this.keysDown.has('arrowup');
     const down = this.keysDown.has('s') || this.keysDown.has('arrowdown');
+    const jumpHeld = this.keysDown.has(' ') || up;
     return {
       x: (right ? 1 : 0) - (left ? 1 : 0),
       y: (down ? 1 : 0) - (up ? 1 : 0),
+      jumpPressed: this.jumpQueued,
+      jumpHeld,
     };
   }
 
   handleKeyDown({ key, shiftKey }) {
     const normalizedKey = key.toLowerCase();
+    const isFresh = !this.keysDown.has(normalizedKey);
     this.keysDown.add(normalizedKey);
     if (shiftKey) this.keysDown.add('shift');
 
@@ -256,11 +366,31 @@ export class GameEngine {
       }
       return;
     }
+
+    if (normalizedKey === 'escape' || normalizedKey === 'p') {
+      this.togglePause();
+      return;
+    }
+
     if (normalizedKey === 'r') {
       this.resetLevel();
       return;
     }
+
     if (!this.level || this.stateMachine.current !== GAME_STATES.PLAYING) return;
+
+    if (
+      isFresh &&
+      hasGravity(this.level) &&
+      (normalizedKey === ' ' || normalizedKey === 'w' || normalizedKey === 'arrowup')
+    ) {
+      this.jumpQueued = true;
+    }
+
+    if (normalizedKey === 'g' && hasGravity(this.level)) {
+      this.toggleGravity();
+      return;
+    }
 
     const rotatables = this._getRotatableOptics();
     if (normalizedKey === 'tab' && rotatables.length > 0) {
@@ -306,7 +436,10 @@ export class GameEngine {
       title: this.level?.title ?? '',
       hint: this.level?.hint ?? '',
       moves: this.moves,
+      elapsedTime: this.elapsedTime,
       state: this.stateMachine.current,
+      gravityActive: hasGravity(this.level),
+      gravityDirection: this.level?.gravity ? Math.sign(this.level.gravity.y) : 0,
       litCount: this.level ? this.level.receivers.filter((r) => r.lit).length : 0,
       receiverCount: this.level?.receivers.length ?? 0,
     };

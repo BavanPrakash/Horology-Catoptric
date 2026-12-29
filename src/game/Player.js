@@ -1,5 +1,6 @@
 import { DEFAULT_WORLD_BOUNDS, resolvePlayerCollisions } from '@/math/collision.js';
 import { normalize } from '@/math/vec2.js';
+import { GRAVITY_CONFIG, hasGravity } from '@/mechanics/GravitySystem.js';
 import { getGateSegment } from '@/optics/RayTracer.js';
 
 export const PLAYER_CONFIG = Object.freeze({
@@ -28,6 +29,9 @@ export function createPlayer(x = 240, y = 510) {
     facing: 0,
     precisionMode: false,
     moving: false,
+    grounded: false,
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
     bobPhase: 0,
     bumpFlash: 0,
     boundaryHit: false,
@@ -58,36 +62,76 @@ function approachVelocity(current, target, dt) {
 }
 
 /**
- * Step player kinematics, collision resolution, boundary clamping, and spark trail.
+ * Step player kinematics, gravity (when enabled in level), collision resolution,
+ * boundary clamping, and spark trail.
  *
  * @param {object} player
- * @param {{ x: number, y: number }} moveInput Raw axis input (-1..1 each)
+ * @param {{ x: number, y: number, jumpPressed?: boolean, jumpHeld?: boolean }} moveInput
  * @param {boolean} precisionMode True when Shift is held
  * @param {number} dt Fixed timestep in seconds
  * @param {object} world
- * @param {object} [world.bounds]
- * @param {Array<object>} [world.walls]
- * @param {Array<object>} [world.emitters]
- * @param {Array<object>} [world.mirrors]
- * @param {Array<object>} [world.receivers]
  */
 export function updatePlayer(player, moveInput, precisionMode, dt, world) {
   player.precisionMode = Boolean(precisionMode);
+  const gravityActive = hasGravity(world);
 
-  const hasInput = moveInput.x !== 0 || moveInput.y !== 0;
-  const dir = hasInput ? normalize(moveInput) : { x: 0, y: 0 };
   const speedCap =
     PLAYER_CONFIG.MAX_SPEED * (player.precisionMode ? PLAYER_CONFIG.PRECISION_MULTIPLIER : 1);
 
-  const targetVx = dir.x * speedCap;
-  const targetVy = dir.y * speedCap;
+  if (gravityActive) {
+    const gy = world.gravity.y;
+    const gravSign = gy >= 0 ? 1 : -1;
 
-  player.vx = approachVelocity(player.vx, targetVx, dt);
-  player.vy = approachVelocity(player.vy, targetVy, dt);
+    // Crisp horizontal movement
+    const targetVx = moveInput.x * speedCap;
+    player.vx = approachVelocity(player.vx, targetVx, dt);
+    if (Math.abs(player.vx) < 0.5 && targetVx === 0) player.vx = 0;
 
-  // Snap tiny residual drift cleanly to zero
-  if (Math.abs(player.vx) < 0.5 && targetVx === 0) player.vx = 0;
-  if (Math.abs(player.vy) < 0.5 && targetVy === 0) player.vy = 0;
+    // Coyote time & jump buffering
+    if (player.grounded) {
+      player.coyoteTimer = GRAVITY_CONFIG.COYOTE_TIME;
+    } else {
+      player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    }
+
+    if (moveInput.jumpPressed) {
+      player.jumpBufferTimer = GRAVITY_CONFIG.JUMP_BUFFER;
+    } else {
+      player.jumpBufferTimer = Math.max(0, player.jumpBufferTimer - dt);
+    }
+
+    // Execute jump opposing gravity direction
+    if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
+      player.vy = -gravSign * GRAVITY_CONFIG.JUMP_SPEED;
+      player.grounded = false;
+      player.coyoteTimer = 0;
+      player.jumpBufferTimer = 0;
+    }
+
+    // Variable jump height cut when jump key released while rising
+    if (!moveInput.jumpHeld && player.vy * gravSign < -180) {
+      player.vy *= 0.88;
+    }
+
+    // Apply gravity acceleration & clamp terminal velocity
+    player.vy = Math.max(
+      -GRAVITY_CONFIG.MAX_FALL_SPEED,
+      Math.min(GRAVITY_CONFIG.MAX_FALL_SPEED, player.vy + gy * dt)
+    );
+  } else {
+    // Top-down smooth 8-directional movement
+    const hasInput = moveInput.x !== 0 || moveInput.y !== 0;
+    const dir = hasInput ? normalize(moveInput) : { x: 0, y: 0 };
+    const targetVx = dir.x * speedCap;
+    const targetVy = dir.y * speedCap;
+
+    player.vx = approachVelocity(player.vx, targetVx, dt);
+    player.vy = approachVelocity(player.vy, targetVy, dt);
+
+    if (Math.abs(player.vx) < 0.5 && targetVx === 0) player.vx = 0;
+    if (Math.abs(player.vy) < 0.5 && targetVy === 0) player.vy = 0;
+    player.grounded = false;
+  }
 
   const nextX = player.x + player.vx * dt;
   const nextY = player.y + player.vy * dt;
@@ -101,7 +145,6 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
     circles.push({ x: r.x, y: r.y, radius: r.radius + 10 });
   }
   for (const m of [...(world.mirrors ?? []), ...(world.splitters ?? [])]) {
-    // Small pivot hub keeps players from clipping into the center pin while still letting them approach closely
     circles.push({ x: m.x, y: m.y, radius: 13 });
   }
 
@@ -123,16 +166,24 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
     circles,
   });
 
-  // Cancel velocity component pointing straight into a collided surface for butter-smooth sliding
   if (col.collided) {
     const vn = player.vx * col.normal.x + player.vy * col.normal.y;
     if (vn < 0) {
       player.vx -= vn * col.normal.x;
       player.vy -= vn * col.normal.y;
     }
-    player.bumpFlash = Math.min(1, player.bumpFlash + 0.38);
+    player.bumpFlash = Math.min(1, player.bumpFlash + 0.35);
   } else {
     player.bumpFlash = Math.max(0, player.bumpFlash - dt * 3.8);
+  }
+
+  if (gravityActive) {
+    const gravSign = world.gravity.y >= 0 ? 1 : -1;
+    // Detect grounding cleanly across floors, ledges, and ceilings (when inverted)
+    player.grounded =
+      (col.collided && col.normal.y * gravSign < -0.55) ||
+      (gravSign > 0 && Math.abs(col.y - ((world.bounds ?? DEFAULT_WORLD_BOUNDS).maxY - player.radius)) < 0.8) ||
+      (gravSign < 0 && Math.abs(col.y - ((world.bounds ?? DEFAULT_WORLD_BOUNDS).minY + player.radius)) < 0.8);
   }
 
   player.x = col.x;
@@ -143,8 +194,10 @@ export function updatePlayer(player, moveInput, precisionMode, dt, world) {
   const speed = Math.hypot(player.vx, player.vy);
   player.moving = speed > 6;
 
-  if (hasInput) {
-    const targetFacing = Math.atan2(dir.y, dir.x);
+  if (moveInput.x !== 0 || (!gravityActive && moveInput.y !== 0)) {
+    const targetFacing = gravityActive
+      ? Math.atan2(0, moveInput.x)
+      : Math.atan2(moveInput.y, moveInput.x);
     let diff = targetFacing - player.facing;
     while (diff <= -Math.PI) diff += Math.PI * 2;
     while (diff > Math.PI) diff -= Math.PI * 2;

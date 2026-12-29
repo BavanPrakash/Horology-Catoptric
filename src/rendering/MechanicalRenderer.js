@@ -257,4 +257,101 @@ export class MechanicalRenderer {
 
     ctx.restore();
   }
+
+  /**
+   * Draw an antique brass floor pressure plate that depresses and glows when activated.
+   */
+  drawPressurePlate(ctx, plate, time) {
+    const halfW = (plate.width ?? 74) * 0.5;
+    const depress = (plate.depressAmount ?? 0) * 6;
+    const active = Boolean(plate.pressed);
+
+    ctx.save();
+    ctx.translate(plate.x, plate.y);
+
+    // Recessed socket frame
+    ctx.fillStyle = '#1b1109';
+    ctx.strokeStyle = '#6b4714';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-halfW - 4, -4, (halfW + 4) * 2, 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Soft golden activation glow rising from plate
+    if (active) {
+      const pulse = 0.78 + Math.sin(time * 6) * 0.22;
+      const glow = ctx.createRadialGradient(0, 0, 6, 0, -4, halfW + 18);
+      glow.addColorStop(0, `rgba(255, 224, 128, ${0.42 * pulse})`);
+      glow.addColorStop(1, 'rgba(255, 198, 72, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, -4, halfW + 18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Moving brass tread cap
+    ctx.fillStyle = createLinearBrass(ctx, -halfW, -8 + depress, halfW, 2 + depress);
+    ctx.beginPath();
+    ctx.roundRect(-halfW, -8 + depress, halfW * 2, 10, 3);
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = active ? '#fff4cc' : '#3a2208';
+    ctx.stroke();
+
+    // Glowing rune seam
+    ctx.strokeStyle = active ? '#fff0ad' : 'rgba(180, 62, 42, 0.75)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-halfW + 10, -3 + depress);
+    ctx.lineTo(halfW - 10, -3 + depress);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  /**
+   * Draw a heavy pushable brass counterweight orb affected by gravity.
+   */
+  drawWeight(ctx, weight) {
+    const r = weight.radius ?? 20;
+    ctx.save();
+    ctx.translate(weight.x, weight.y);
+
+    // Contact shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.85, r * 0.9, r * 0.36, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Solid sculpted brass weight body
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = createBrassGradient(ctx, 0, 0, r);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#fae19e';
+    ctx.stroke();
+
+    // Engraved crossed iron band
+    ctx.strokeStyle = '#3a2207';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-r + 4, 0);
+    ctx.lineTo(r - 4, 0);
+    ctx.moveTo(0, -r + 4);
+    ctx.lineTo(0, r - 4);
+    ctx.stroke();
+
+    // Central brass ring knob
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2);
+    ctx.fillStyle = '#c9933b';
+    ctx.fill();
+    ctx.strokeStyle = '#fff0be';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.restore();
+  }
 }

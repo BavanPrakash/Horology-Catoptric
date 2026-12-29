@@ -45,9 +45,15 @@ export class Renderer {
         this.mechanics.drawGear(ctx, gear, active, time);
       }
 
-      // 4. Structural brass walls / escapement bulkheads, sliding gates & bezel bump highlight
+      // 4. Structural brass walls / escapement bulkheads, gates, plates, weights & bezel glow
       for (const wall of level.walls) {
         this.mechanics.drawWall(ctx, wall);
+      }
+      for (const plate of level.pressurePlates ?? []) {
+        this.mechanics.drawPressurePlate(ctx, plate, time);
+      }
+      for (const weight of level.weights ?? []) {
+        this.mechanics.drawWeight(ctx, weight);
       }
       for (const gate of level.gates ?? []) {
         this.mechanics.drawGate(ctx, gate, time);

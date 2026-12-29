@@ -81,6 +81,11 @@ describe('Player precision movement & keyboard controls', () => {
 
     // Clear stuck keys (simulates window blur)
     engine.eventBus.emit('input:clear');
-    expect(engine.getMoveInput()).toEqual({ x: 0, y: 0 });
+    expect(engine.getMoveInput()).toEqual({
+      x: 0,
+      y: 0,
+      jumpPressed: false,
+      jumpHeld: false,
+    });
   });
 });

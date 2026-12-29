@@ -45,12 +45,17 @@ export class SaveManager {
   /**
    * @param {string} levelId
    * @param {number} moves
+   * @param {number} [elapsedSeconds]
    */
-  recordCompletion(levelId, moves) {
+  recordCompletion(levelId, moves, elapsedSeconds = 0) {
     const state = this.load();
     const prev = state.completedLevels[levelId];
-    if (!prev || moves < prev.bestMoves) {
-      state.completedLevels[levelId] = { bestMoves: moves };
+    const time = Math.round(elapsedSeconds * 10) / 10;
+    if (!prev || moves < prev.bestMoves || (moves === prev.bestMoves && time < (prev.bestTime ?? Infinity))) {
+      state.completedLevels[levelId] = {
+        bestMoves: Math.min(moves, prev?.bestMoves ?? moves),
+        bestTime: prev?.bestTime !== undefined ? Math.min(time, prev.bestTime) : time,
+      };
       this.save(state);
     }
   }
