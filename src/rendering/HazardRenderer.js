@@ -91,9 +91,9 @@ export class HazardRenderer {
    * Draw an ornate ticking Gravity Clock dial showing sweeping countdown hand,
    * current polarity direction, warning pulse, and locked sapphire glow.
    */
-  drawGravityClock(ctx, clock, gravity, time) {
+  drawGravityClock(ctx, clock, gravity, time, offsetX = 0) {
     if (!clock) return;
-    const x = 1196;
+    const x = 1196 + offsetX;
     const y = 602;
     const r = 36;
     const progress = Math.max(0, Math.min(1, clock.progress ?? 0));

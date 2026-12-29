@@ -196,21 +196,24 @@ body {
 
 .level-pills {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
+  max-width: 440px;
 }
 
 .level-pill {
-  min-width: 28px;
-  height: 26px;
-  padding: 0 7px;
+  min-width: 24px;
+  height: 23px;
+  padding: 0 5px;
   border-radius: 5px;
   border: 1px solid rgba(232, 190, 102, 0.35);
   background: rgba(26, 16, 8, 0.8);
   color: rgba(243, 228, 195, 0.78);
   font-family: var(--font-display);
-  font-size: 0.7rem;
-  letter-spacing: 0.05em;
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
   cursor: pointer;
   transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
 }
