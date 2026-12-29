@@ -242,6 +242,42 @@ body {
   gap: 12px;
 }
 
+.victory-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 0 0 20px;
+}
+
+.victory-stats.is-hidden,
+.brass-btn.is-hidden {
+  display: none;
+}
+
+.stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 190, 102, 0.3);
+  background: rgba(16, 10, 5, 0.65);
+}
+
+.stat-label {
+  font-family: var(--font-display);
+  font-size: 0.6rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--brass-bright);
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  color: var(--ivory);
+}
+
 /* Compact antique brass objectives ribbon — never obstructs chamber optics */
 .objectives-plaque {
   position: absolute;

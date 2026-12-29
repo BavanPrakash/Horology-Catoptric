@@ -65,7 +65,7 @@ describe('Level I playtest, objective validation & chamber progression', () => {
     expect(engine.stateMachine.current).toBe(GAME_STATES.PLAYING);
     expect(engine.moves).toBe(0);
 
-    // Jump to final chamber (Chamber XIV: Sovereign Chronometer) and complete -> triggers VICTORY state
+    // Jump to final chamber (Chamber XV: Perpetual Heart) and complete -> triggers VICTORY state
     engine.loadLevelByIndex(LEVELS.length - 1);
     expect(engine.hasNextLevel()).toBe(false);
     for (const el of [...(engine.level.mirrors ?? []), ...(engine.level.splitters ?? [])]) {

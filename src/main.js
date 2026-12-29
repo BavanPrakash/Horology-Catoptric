@@ -41,10 +41,16 @@ function bootstrap() {
   const btnStart = document.getElementById('btn-start');
   const btnReplay = document.getElementById('btn-replay');
   const btnNextLevel = document.getElementById('btn-next-level');
+  const btnVictoryTitle = document.getElementById('btn-victory-title');
   const overlayTitle = document.getElementById('overlay-title');
   const overlayPause = document.getElementById('overlay-pause');
   const overlayComplete = document.getElementById('overlay-complete');
   const overlaySummary = document.getElementById('overlay-summary');
+  const overlayVictoryStats = document.getElementById('overlay-victory-stats');
+  const statRank = document.getElementById('stat-rank');
+  const statCleared = document.getElementById('stat-cleared');
+  const statMoves = document.getElementById('stat-moves');
+  const statTime = document.getElementById('stat-time');
 
   const formatTime = (sec) => {
     const total = Math.max(0, Math.floor(sec));
@@ -68,6 +74,7 @@ function bootstrap() {
     'XII',
     'XIII',
     'XIV',
+    'XV',
   ];
 
   const eventBus = new EventBus();
@@ -153,6 +160,8 @@ function bootstrap() {
     if (hudHint) hudHint.textContent = snapshot.hint;
     if (overlayComplete) overlayComplete.classList.add('is-hidden');
     if (overlayPause) overlayPause.classList.add('is-hidden');
+    overlayVictoryStats?.classList.add('is-hidden');
+    btnVictoryTitle?.classList.add('is-hidden');
     lastObjectiveSignature = '';
     renderObjectives(snapshot.objectives);
     renderLevelPills();
@@ -206,23 +215,38 @@ function bootstrap() {
     audio.playChime();
     saveManager.recordCompletion(levelId, moves, elapsedTime);
     renderLevelPills();
-    const clearedCount = Object.keys(saveManager.load().completedLevels).length;
+    const summary = saveManager.getCampaignSummary(LEVELS.length);
     const eyebrow = overlayComplete?.querySelector('.overlay-eyebrow');
     const heading = overlayComplete?.querySelector('.overlay-title');
     if (eyebrow) {
-      eyebrow.textContent = hasNextLevel ? 'Mechanism Engaged' : 'Grand Chronometer';
+      eyebrow.textContent = hasNextLevel ? 'Mechanism Engaged' : 'The Great Watch Lives Again';
     }
     if (heading) {
-      heading.textContent = hasNextLevel ? 'Chamber Unlocked' : 'Watch Awakened';
+      heading.textContent = hasNextLevel ? 'Chamber Unlocked' : 'Chronometer Awakened';
     }
     if (btnNextLevel) {
-      btnNextLevel.textContent = hasNextLevel ? 'Next Chamber' : 'Play Again';
+      btnNextLevel.textContent = hasNextLevel ? 'Next Chamber' : 'Replay Campaign';
     }
-    if (overlaySummary) {
-      const suffix = hasNextLevel ? '' : ` · ${clearedCount}/${LEVELS.length} chambers cleared`;
-      overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'} · ${formatTime(elapsedTime)}${suffix}.`;
+    overlayVictoryStats?.classList.toggle('is-hidden', hasNextLevel);
+    btnVictoryTitle?.classList.toggle('is-hidden', hasNextLevel);
+    if (!hasNextLevel) {
+      if (statRank) statRank.textContent = summary.rank;
+      if (statCleared) statCleared.textContent = `${summary.cleared} / ${summary.total}`;
+      if (statMoves) statMoves.textContent = String(summary.totalMoves);
+      if (statTime) statTime.textContent = formatTime(summary.totalTime);
+      if (overlaySummary) {
+        overlaySummary.textContent =
+          'Every golden sunbeam, brass gear, and escapement beats in eternal harmony.';
+      }
+    } else if (overlaySummary) {
+      overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'} · ${formatTime(elapsedTime)}.`;
     }
     if (overlayComplete) overlayComplete.classList.remove('is-hidden');
+  });
+
+  btnVictoryTitle?.addEventListener('click', () => {
+    engine.returnToTitle();
+    audio.playTick();
   });
 
   btnPause?.addEventListener('click', () => engine.togglePause());

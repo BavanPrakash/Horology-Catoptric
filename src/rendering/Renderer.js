@@ -1,5 +1,7 @@
+import { GAME_STATES } from '@/core/constants.js';
 import { AtmosphericLayer } from './AtmosphericLayer.js';
 import { ChamberRenderer } from './ChamberRenderer.js';
+import { EndingSequence } from './EndingSequence.js';
 import { HazardRenderer } from './HazardRenderer.js';
 import { MechanicalRenderer } from './MechanicalRenderer.js';
 import { OpticsRenderer } from './OpticsRenderer.js';
@@ -14,6 +16,7 @@ export class Renderer {
     this.textures = new ProceduralTextures();
     this.atmosphere = new AtmosphericLayer();
     this.chamber = new ChamberRenderer();
+    this.ending = new EndingSequence();
     this.hazards = new HazardRenderer();
     this.mechanics = new MechanicalRenderer();
     this.optics = new OpticsRenderer();
@@ -165,6 +168,11 @@ export class Renderer {
     // 10. Foreground dust, bokeh, patina grain & warm vignette
     const dustIntensity = level?.receivers?.some((r) => r.lit) ? 1.25 : 1;
     this.atmosphere.drawForeground(ctx, time, this.textures, dustIntensity);
+
+    // Celebratory golden sunburst nova & harmonic chime rings on final campaign victory
+    if (frameState.state === GAME_STATES.VICTORY) {
+      this.ending.render(ctx, time);
+    }
 
     // Subtle warm crimson-gold impact flash when struck by a mainspring hazard
     if (shakeIntensity > 0.05) {

@@ -31,7 +31,7 @@ npm run check
 - **Rotate Optics:** Drag any brass mirror/splitter directly, scroll wheel, or press **`Q` / `E`** (rotates nearest mirror in reach, or selected optic).
 - **Cycle Selected Optic:** `Tab` · **Pause:** `Esc` / `P` · **Reset Chamber:** `R`.
 
-## Fourteen-Chamber Campaign (I–XIV)
+## Fifteen-Chamber Campaign (I–XV)
 
 | Chamber | Title | Core Mechanics |
 | --- | --- | --- |
@@ -49,6 +49,7 @@ npm run check
 | XII | **The Zenith Dial** | 12-hour finale uniting gravity inversion, ceiling counterweight, ruby brake, plumb-bob mirror, sapphire relay & 3-gear Zenith crown |
 | XIII | **The Gravity Clock** | Periodic Gravity Clock shifting polarity every 4s, solar-dial lock, light-blocking sweeper, piston hazard, plumb-bob mirror & sapphire heart |
 | XIV | **The Sovereign Chronometer** | Ultimate synthesis uniting **all 13 mechanics**: splitter, ruby/sapphire optics, Gravity Clock, polarity pad, slipping coil, sweeper + piston hazards, counterweight gate, plumb-bob mirror, relay turret, coupled mirrors, fixed reflector & twin gear trains |
+| XV | **The Perpetual Heart** | Campaign finale featuring a **4-way cyclical Gravity Clock**, slipping mainspring, optical-mechanical restoration & 4-gear Perpetual Heart driving the celebratory ending sequence |
 
 ## Scripts
 

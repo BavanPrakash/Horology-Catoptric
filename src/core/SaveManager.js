@@ -59,4 +59,25 @@ export class SaveManager {
       this.save(state);
     }
   }
+
+  /**
+   * Compute aggregate mastery stats across all cleared chambers.
+   * @param {number} totalLevels
+   * @returns {{ cleared: number, total: number, totalMoves: number, totalTime: number, rank: string }}
+   */
+  getCampaignSummary(totalLevels) {
+    const state = this.load();
+    const entries = Object.values(state.completedLevels ?? {});
+    const cleared = entries.length;
+    const totalMoves = entries.reduce((acc, e) => acc + (e.bestMoves ?? 0), 0);
+    const totalTime = entries.reduce((acc, e) => acc + (e.bestTime ?? 0), 0);
+    const ratio = totalLevels > 0 ? cleared / totalLevels : 0;
+    const rank =
+      ratio >= 1
+        ? 'Master Horologist'
+        : ratio >= 0.6
+          ? 'Chronometer Artisan'
+          : 'Apprentice Watchmaker';
+    return { cleared, total: totalLevels, totalMoves, totalTime, rank };
+  }
 }

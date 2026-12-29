@@ -15,6 +15,7 @@ import { level11PlumbBob } from '@/levels/level11_plumb_bob.js';
 import { level12ZenithDial } from '@/levels/level12_zenith_dial.js';
 import { level13GravityClock } from '@/levels/level13_gravity_clock.js';
 import { level14SovereignChronometer } from '@/levels/level14_sovereign_chronometer.js';
+import { level15PerpetualHeart } from '@/levels/level15_perpetual_heart.js';
 
 function alignSolutions(engine, levelDef) {
   for (const el of [...(levelDef.mirrors ?? []), ...(levelDef.splitters ?? [])]) {
@@ -337,6 +338,31 @@ describe('Integration: optical puzzle solutions across all levels', () => {
     expect(engine.level.gears[1].angularVelocity).toBeGreaterThan(0);
     expect(engine.level.gears[2].angularVelocity).toBeLessThan(0);
     expect(engine.level.gears[3].angularVelocity).toBeGreaterThan(0);
+    expect(engine.objectives.every((o) => o.done)).toBe(true);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level XV: Perpetual Heart uniting 4-way Gravity Clock & 4-gear heart train', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level15PerpetualHeart);
+
+    expect(engine.level.gravityClock.mode).toBe('cyclical');
+    expect(engine.level.gears).toHaveLength(5);
+
+    alignSolutions(engine, level15PerpetualHeart);
+    engine.toggleGravity(); // flip gravity UP -> ceiling plate & plumb-bob mirror align!
+
+    for (let i = 0; i < 240; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.gravityClock.locked).toBe(true);
+    expect(engine.level.mainspring.stabilized).toBe(true);
+    expect(engine.level.hazards[0].braked).toBe(true);
+    expect(engine.level.pressurePlates[0].pressed).toBe(true);
+    expect(engine.level.gates[0].isOpen).toBe(true);
+    expect(engine.level.relays[0].lit).toBe(true);
+    expect(engine.level.receivers[1].charge).toBe(1);
+    expect(engine.level.gears[1].angularVelocity).toBeGreaterThan(0);
+    expect(engine.level.gears[4].angularVelocity).toBeLessThan(0);
     expect(engine.objectives.every((o) => o.done)).toBe(true);
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
   });

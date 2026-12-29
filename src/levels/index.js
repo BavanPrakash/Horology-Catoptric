@@ -12,6 +12,7 @@ import { level11PlumbBob } from './level11_plumb_bob.js';
 import { level12ZenithDial } from './level12_zenith_dial.js';
 import { level13GravityClock } from './level13_gravity_clock.js';
 import { level14SovereignChronometer } from './level14_sovereign_chronometer.js';
+import { level15PerpetualHeart } from './level15_perpetual_heart.js';
 
 export const LEVELS = [
   level01Chronometer,
@@ -28,6 +29,7 @@ export const LEVELS = [
   level12ZenithDial,
   level13GravityClock,
   level14SovereignChronometer,
+  level15PerpetualHeart,
 ];
 
 /**
