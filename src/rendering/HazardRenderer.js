@@ -87,6 +87,86 @@ export class HazardRenderer {
     ctx.restore();
   }
 
+  /**
+   * Draw an ornate ticking Gravity Clock dial showing sweeping countdown hand,
+   * current polarity direction, warning pulse, and locked sapphire glow.
+   */
+  drawGravityClock(ctx, clock, gravity, time) {
+    if (!clock) return;
+    const x = 1196;
+    const y = 602;
+    const r = 36;
+    const progress = Math.max(0, Math.min(1, clock.progress ?? 0));
+    const locked = Boolean(clock.locked);
+    const warn = Boolean(clock.warning);
+    const pulse = 0.7 + Math.sin(time * (warn ? 14 : 3)) * 0.3;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Subtle warning aura during final second before gravity shift
+    if (warn || locked) {
+      const aura = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r + 20);
+      aura.addColorStop(
+        0,
+        locked ? 'rgba(105, 200, 255, 0.28)' : `rgba(255, 168, 56, ${0.32 * pulse})`
+      );
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Outer recessed clock bezel
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(16, 10, 5, 0.84)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = locked ? '#9be0ff' : warn ? '#ffaa44' : '#c9933b';
+    ctx.stroke();
+
+    // Countdown progress ring
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    ctx.strokeStyle = locked ? '#69c8ff' : warn ? '#ff8844' : '#ffcb57';
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    // Sweeping gilded clock hand
+    const handAngle = -Math.PI / 2 + progress * Math.PI * 2;
+    ctx.strokeStyle = locked ? '#c8eeff' : '#fff3c4';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(handAngle) * (r - 10), Math.sin(handAngle) * (r - 10));
+    ctx.stroke();
+
+    // Current gravity vector arrow pip
+    const gAngle = Math.atan2(gravity?.y ?? 1, gravity?.x ?? 0);
+    ctx.fillStyle = locked ? '#9be0ff' : '#ffcb57';
+    ctx.beginPath();
+    ctx.arc(Math.cos(gAngle) * (r - 16), Math.sin(gAngle) * (r - 16), 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Center hub jewel
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#fae19e';
+    ctx.fill();
+
+    // Compact label
+    ctx.fillStyle = locked ? '#c8eeff' : warn ? '#ffd2a0' : 'rgba(250, 224, 152, 0.8)';
+    ctx.font = '600 8.5px "Cinzel", Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(locked ? 'LOCKED' : warn ? 'SHIFT!' : 'GRAV CLK', 0, r + 10);
+
+    ctx.restore();
+  }
+
   _drawSweeper(ctx, h, time) {
     const { x, y, length = 110, startAngle = -Math.PI * 0.75, endAngle = -Math.PI * 0.25 } = h;
     const seg = getSweeperSegment(h);

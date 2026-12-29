@@ -10,6 +10,7 @@ import { level09CathedralArray } from './level09_cathedral_array.js';
 import { level10BrokenEscapement } from './level10_broken_escapement.js';
 import { level11PlumbBob } from './level11_plumb_bob.js';
 import { level12ZenithDial } from './level12_zenith_dial.js';
+import { level13GravityClock } from './level13_gravity_clock.js';
 
 export const LEVELS = [
   level01Chronometer,
@@ -24,6 +25,7 @@ export const LEVELS = [
   level10BrokenEscapement,
   level11PlumbBob,
   level12ZenithDial,
+  level13GravityClock,
 ];
 
 /**

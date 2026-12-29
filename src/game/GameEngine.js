@@ -9,6 +9,7 @@ import {
 import { createPlayer, updatePlayer } from '@/game/Player.js';
 import { normalizeAngle, pointToSegmentDistance, segmentEndpoints } from '@/math/geometry.js';
 import { solveGearTrain, stepGears } from '@/mechanics/GearSystem.js';
+import { updateGravityClock } from '@/mechanics/GravityClock.js';
 import {
   hasGravity,
   invertGravity,
@@ -245,6 +246,25 @@ export class GameEngine {
     }
 
     this.time += dt;
+
+    // Advance periodic Gravity Clock (flips/rotates gravity on fair horological beats)
+    if (this.stateMachine.current === GAME_STATES.PLAYING && this.level.gravityClock) {
+      const clockRes = updateGravityClock(
+        this.level.gravityClock,
+        this.level,
+        this.level.receivers,
+        dt
+      );
+      if (clockRes.shifted) {
+        this.shakeTimer = Math.max(this.shakeTimer, HAZARD_CONFIG.SHAKE_DURATION * 0.45);
+        this.eventBus.emit('gravity:inverted', clockRes.nextGravity);
+        this.eventBus.emit('gravityclock:shift', {
+          shiftCount: this.level.gravityClock.shiftCount,
+          gravity: clockRes.nextGravity,
+        });
+        this.eventBus.emit('audio:tick');
+      }
+    }
 
     // Advance slipping mainspring tension (surges hazard clock cleanly during slip)
     let hazardSpeed = 1;
@@ -648,6 +668,13 @@ export class GameEngine {
       state: this.stateMachine.current,
       gravityActive: hasGravity(this.level),
       gravityDirection: this.level?.gravity ? Math.sign(this.level.gravity.y) : 0,
+      gravityClock: this.level?.gravityClock
+        ? {
+            progress: this.level.gravityClock.progress,
+            warning: this.level.gravityClock.warning,
+            locked: this.level.gravityClock.locked,
+          }
+        : null,
       hazardsActive,
       mainspring: this.level?.mainspring
         ? {

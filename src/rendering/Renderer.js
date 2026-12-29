@@ -144,9 +144,10 @@ export class Renderer {
         );
       }
 
-      // 8. Moving mainspring clockwork hazards & tension gauge
+      // 8. Moving mainspring clockwork hazards, tension gauge & gravity clock dial
       this.hazards.drawHazards(ctx, level.hazards, time);
       this.hazards.drawMainspringGauge(ctx, level.mainspring, time);
+      this.hazards.drawGravityClock(ctx, level.gravityClock, level.gravity, time);
 
       // 9. Playable glowing brass automaton & subtle diegetic interaction prompt
       if (player) {
