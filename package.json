@@ -1,6 +1,6 @@
 {
   "name": "horology-catoptric",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "A 2D optical and mechanical puzzle adventure set inside antique golden pocket-watch machinery.",
   "type": "module",

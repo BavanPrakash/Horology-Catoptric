@@ -1,37 +1,38 @@
 # Horology Catoptric
 
-> A 2D optical and mechanical puzzle adventure set inside antique golden pocket-watch machinery.
+> **v1.0.0** — A 2D optical and mechanical puzzle adventure set inside antique golden pocket-watch machinery.
 
 Built with **HTML5 Canvas**, modern **ES Modules JavaScript**, **Vite**, and **Vitest**.
 
 ## Quick Start
 
 ```bash
-# Install dependencies (use npm.cmd in PowerShell if script execution is restricted)
+# Install dependencies (use npm.cmd on Windows PowerShell if scripts are restricted)
 npm install
 
 # Start local development server
 npm run dev
 
-# Run unit and integration tests
+# Run all unit and integration tests
 npm test
 
-# Run tests with coverage report
+# Run tests with v8 coverage report
 npm run test:coverage
 
-# Lint and build for production
+# Lint, test, and build production bundle
 npm run check
 ```
 
 ## Controls
 
-- **Move:** `WASD` or `Arrow Keys` (hold **`Shift`** for precision focus slow-walk & analog mirror alignment).
-- **Jump (Gravity Chambers IV, VI–VIII):** `Space` / `W` / `Up Arrow`.
-- **Invert Gravity (Gravity Chambers):** `G` (or step onto glowing polarity runes).
+- **Move:** `WASD` or `Arrow Keys` (hold **`Shift`** for precision slow-walk & fine analog mirror alignment).
+- **Jump (Gravity Chambers):** `Space` / `W` / `Up Arrow` (includes coyote time & input buffering).
+- **Invert Gravity (Gravity Chambers):** `G` or step onto glowing sapphire polarity runes.
 - **Rotate Optics:** Drag any brass mirror/splitter directly, scroll wheel, or press **`Q` / `E`** (rotates nearest mirror in reach, or selected optic).
 - **Cycle Selected Optic:** `Tab` · **Pause:** `Esc` / `P` · **Reset Chamber:** `R`.
+- **Chamber Select Gallery:** Click **`Chambers`** from the Title screen or Pause menu, or use the `I–XV` pills in the top HUD bar.
 
-## Fifteen-Chamber Campaign (I–XV)
+## Fifteen-Chamber Campaign (`I–XV`)
 
 | Chamber | Title | Core Mechanics |
 | --- | --- | --- |
@@ -64,3 +65,9 @@ npm run check
 | `npm run lint` | Run ESLint across `src/` and `tests/` |
 | `npm run format` | Format code with Prettier |
 | `npm run check` | Run lint + tests + production build |
+
+## Documentation & Release Notes
+
+- Architecture overview: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Release history: [CHANGELOG.md](CHANGELOG.md)
+- Static release output: `npm run build` generates self-contained production assets in `dist/`.

@@ -1,29 +1,36 @@
 # Architecture Overview
 
-Horology Catoptric separates pure simulation logic from browser rendering so every optical and mechanical rule is deterministic and testable in Node without a DOM.
+**Horology Catoptric** separates pure deterministic simulation logic from HTML5 Canvas rendering and DOM menus so every optical, mechanical, gravity, and progression rule can run headlessly in Vitest without a browser.
 
 ## Layers
 
 ```text
-DOM / HUD / Main Title Crest (src/main.js, src/styles/*)
+DOM / Menus / HUD (index.html, src/main.js, src/styles/*)
+  ├── Title crest, Chamber Select Gallery (I–XV), Objectives Ribbon
+  ├── Chamber Entry Banner, Pause Overlay & Victory Mastery Summary
         │  EventBus
         ▼
 Rendering Foundation (src/rendering/)
   ├── ProceduralTextures.js  (offscreen-cached guilloché dial, perlage polish & grain)
   ├── AtmosphericLayer.js    (cathedral gears, mainspring, balance wheel, sunshafts, dust/bokeh)
-  ├── MechanicalRenderer.js  (beveled brass gear trains, ruby chatons & riveted bulkheads)
-  ├── OpticsRenderer.js      (sun-lantern emitters, compass mirrors, receiver dials, photon beams)
-  ├── PlayerRenderer.js      (glowing automaton, spark trail, precision reticle, interaction tether)
+  ├── ChamberRenderer.js     (floor drafting plates, conduits, START alcove, beacons, prompts)
+  ├── MechanicalRenderer.js  (gear trains, bulkheads, gates, plates, weights, polarity pads)
+  ├── OpticsRenderer.js      (emitters, mirrors/reflectors, splitters, filters, relays, beams)
+  ├── HazardRenderer.js      (sweepers, pistons, slipping tension dial, Gravity Clock dial)
+  ├── PlayerRenderer.js      (brass automaton, spark trail, precision reticle, reach tether)
+  ├── ParticleSystem.js      (pooled additive sparks & harmonic shockwave rings)
+  ├── EndingSequence.js      (victory sunburst nova, chime rings & starlight embers)
   ├── CanvasManager.js       (DPR-aware 1280×720 stage scaling)
-  └── Renderer.js            (multi-layer frame compositor)
+  └── Renderer.js            (11-stage frame compositor with scratch-collection reuse)
         ▲  read-only render snapshot
         │
 GameEngine (src/game/GameEngine.js)
-  ├── Player (src/game/Player.js — 8-dir top-down & gravity platforming with coyote time)
-  ├── Core (GameLoop, StateMachine, EventBus, InputManager, AudioManager, SaveManager)
-  ├── Optics (RayTracer, LightBeam — mirrors, reflectors, splitters, filters, gates)
-  ├── Mechanics (GearSystem, GravitySystem, Mechanism — gears, weights, plates, shutters)
-  ├── Levels (levelSchema, level registry — I Chronometer, II Twin, III Shutter, IV Pendulum)
+  ├── Player (src/game/Player.js — 8-dir top-down + 2D gravity platforming)
+  ├── ObjectiveTracker (src/game/ObjectiveTracker.js — staged steps & completion validation)
+  ├── Core (GameLoop, StateMachine, EventBus, InputManager, AudioManager, SaveManager, AssetLoader)
+  ├── Optics (RayTracer, LightBeam)
+  ├── Mechanics (GearSystem, GravitySystem, GravityClock, HazardSystem, MainspringTension, Mechanism)
+  ├── Levels (levelSchema + 15 handcrafted chambers I–XV)
   └── Math (vec2, geometry, collision)
 ```
 
@@ -31,17 +38,20 @@ GameEngine (src/game/GameEngine.js)
 
 - Logical stage size is **1280 × 720** (`WORLD.WIDTH × WORLD.HEIGHT`).
 - `CanvasManager` scales and letterboxes cleanly across any viewport aspect ratio and device pixel ratio (`<= 2`).
-- `InputManager` converts every pointer event through `clientToWorld()` so hit-testing matches visuals identically at all sizes.
+- `InputManager` maps pointer events through `clientToWorld()` so hit-testing matches rendered geometry identically at all resolutions.
 
-## Catoptric & Mechanical Coupling
+## Fixed-Timestep Simulation Pipeline (`1/60s`)
 
-1. Each fixed simulation tick (`1/60s`) traces every active emitter through `RayTracer.trace()`.
-2. Mirrors reflect rays via `R = D - 2(D·N)N`; beam splitters emit reflected + transmitted halves; filters recolor transmitted beams; walls occlude; receivers accumulate incident intensity.
-3. `updateReceivers()` charges solar dials over time when incident intensity exceeds `minIntensity`.
-4. Charged receivers drive their linked gear IDs (`drivesGearId`); `solveGearTrain()` propagates alternating rotational velocity across meshed gears using exact tooth ratios and halts on odd-cycle jams.
+1. Advance `gravityClock` (if present) and `mainspring` slip tension.
+2. Update moving `hazards` (honoring `brakedBy` solar/plate locks and slip speed surge).
+3. Step `player` kinematics (top-down 8-dir or 2D gravity platforming) + collisions + `gravityPads` + `checkHazardCollisions()`.
+4. Step pushable `weights` and `pressurePlates`.
+5. Trace all emitters, mirrors, reflectors, splitters, filters, gates, light-blocking hazards, and optical `relays` via `RayTracer.trace()`.
+6. Update solar `receivers`, sliding `gates`, pivoting/plumb-bob `mirrors`, and interlocking `gears`.
+7. Evaluate `ObjectiveTracker` progress and validate `LEVEL_COMPLETE` / `VICTORY` transitions.
 
-## Adding a New Level
+## Adding a New Chamber
 
-1. Create `src/levels/level02_<slug>.js` matching the schema in `src/levels/levelSchema.js`.
-2. Export it in `LEVELS` inside `src/levels/index.js`.
-3. Add a solution verification test in `tests/integration/` — `tests/unit/levelSchema.test.js` automatically validates every registered level.
+1. Create `src/levels/level16_<slug>.js` conforming to `src/levels/levelSchema.js`.
+2. Register it in `LEVELS` inside `src/levels/index.js` and add its Roman numeral in `src/main.js`.
+3. Add a headless end-to-end solution test in `tests/integration/puzzleFlow.test.js` — `tests/unit/levelSchema.test.js` and `tests/integration/campaignSweep.test.js` automatically pick up every registered chamber.
