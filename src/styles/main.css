@@ -1000,26 +1000,316 @@
   }
 }
 
-/* ── Responsive Refinements ────────────────────────────────────────── */
+/* ── Responsive Refinements (Laptop, Tablet, Mobile & Short Screens) ─ */
+.watch-stage {
+  max-height: calc(100dvh - 28px);
+}
+
+.watch-frame {
+  max-height: calc(100dvh - 54px);
+}
+
+@media (max-width: 1120px) {
+  .hud-top {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+
+  .hud-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .level-pills {
+    max-width: 340px;
+  }
+
+  .objectives-plaque {
+    top: 66px;
+    max-width: min(94%, 640px);
+  }
+}
+
 @media (max-width: 900px) {
   .horology-shell {
     padding: var(--space-2);
   }
 
+  .watch-crown {
+    transform: scale(0.88);
+    transform-origin: bottom center;
+  }
+
   .hud-bar {
     padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .hud-title {
+    font-size: clamp(0.88rem, 2.2vw, 1.05rem);
+  }
+
+  .hud-metric,
+  .hud-badge {
+    font-size: 0.64rem;
+    padding: 3px var(--space-2);
   }
 
   .level-pills {
-    max-width: 240px;
-  }
-
-  .title-crest {
-    padding: var(--space-6) var(--space-6) var(--space-5);
+    max-width: 260px;
   }
 
   .objectives-plaque {
-    top: 52px;
+    top: 58px;
     padding: var(--space-1) var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .objective-item {
+    font-size: 0.82rem;
+  }
+
+  .title-crest {
+    max-width: min(92%, 520px);
+    padding: var(--space-6) var(--space-6) var(--space-5);
+  }
+
+  .overlay-card {
+    max-width: 92%;
+    padding: var(--space-6) var(--space-6);
+  }
+
+  .overlay-chapters {
+    width: 94%;
+    max-height: 86%;
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .chapters-grid {
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    gap: var(--space-2);
+  }
+}
+
+@media (max-width: 640px) {
+  .horology-shell {
+    padding: var(--space-1);
+  }
+
+  .watch-crown {
+    transform: scale(0.72);
+  }
+
+  .watch-frame {
+    border-radius: var(--radius-md);
+    border-width: 2px;
+    max-height: calc(100dvh - 36px);
+  }
+
+  .hud-bar {
+    padding: 6px var(--space-2);
+  }
+
+  .hud-eyebrow {
+    display: none;
+  }
+
+  .hud-title {
+    font-size: 0.82rem;
+  }
+
+  .hud-controls {
+    gap: var(--space-1);
+  }
+
+  /* Compact phones navigate chambers via Pause -> Chambers Gallery */
+  .level-pills {
+    display: none;
+  }
+
+  .hud-badge {
+    font-size: 0.58rem;
+    letter-spacing: 0.08em;
+    padding: 2px 7px;
+  }
+
+  .hud-metric {
+    font-size: 0.62rem;
+  }
+
+  .hud-hint {
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+
+  .objectives-plaque {
+    top: 44px;
+    max-width: 94%;
+    white-space: normal;
+    text-align: center;
+    padding: 3px 10px;
+    border-radius: var(--radius-md);
+  }
+
+  .objectives-heading {
+    display: none;
+  }
+
+  .objective-item {
+    font-size: 0.72rem;
+  }
+
+  .title-overlay {
+    padding: var(--space-3);
+  }
+
+  .title-crest {
+    width: 94%;
+    padding: var(--space-4) var(--space-4) var(--space-3);
+  }
+
+  .crest-emblem {
+    width: 48px;
+    height: 48px;
+    margin-bottom: var(--space-2);
+  }
+
+  .title-heading {
+    font-size: clamp(1.35rem, 6.2vw, 1.9rem);
+  }
+
+  .title-divider {
+    width: 110px;
+    margin: var(--space-2) 0;
+  }
+
+  .title-tagline {
+    font-size: 0.88rem;
+    margin-bottom: var(--space-3);
+  }
+
+  .title-progress {
+    margin-bottom: var(--space-3);
+  }
+
+  .title-actions .brass-btn-lg {
+    padding: 9px 18px;
+    font-size: 0.74rem;
+    letter-spacing: 0.12em;
+  }
+
+  .title-footnote {
+    font-size: 0.56rem;
+    margin-top: var(--space-2);
+  }
+
+  .chamber-banner {
+    padding: var(--space-2) var(--space-5);
+  }
+
+  .banner-title {
+    font-size: 1.15rem;
+  }
+
+  .overlay-card {
+    min-width: 90%;
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .overlay-title {
+    font-size: 1.25rem;
+  }
+
+  .overlay-copy {
+    font-size: 0.92rem;
+    margin-bottom: var(--space-4);
+  }
+
+  .overlay-actions {
+    gap: var(--space-2);
+  }
+
+  .overlay-actions .brass-btn {
+    padding: 7px 14px;
+    font-size: 0.68rem;
+  }
+
+  .victory-stats {
+    gap: 6px;
+    margin-bottom: var(--space-3);
+  }
+
+  .chapters-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 600px) {
+  .horology-shell {
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .watch-crown {
+    display: none;
+  }
+
+  .watch-frame {
+    max-height: calc(100dvh - 12px);
+  }
+
+  .title-crest {
+    padding: var(--space-4) var(--space-6);
+  }
+
+  .crest-emblem {
+    width: 44px;
+    height: 44px;
+    margin-bottom: var(--space-1);
+  }
+
+  .title-tagline {
+    margin-bottom: var(--space-2);
+    font-size: 0.92rem;
+  }
+
+  .title-progress {
+    margin-bottom: var(--space-2);
+  }
+
+  .title-footnote {
+    display: none;
+  }
+
+  .overlay-card {
+    padding: var(--space-4) var(--space-6);
+  }
+
+  .overlay-chapters {
+    max-height: 90%;
+  }
+}
+
+@media (max-height: 440px) {
+  .crest-emblem,
+  .title-eyebrow,
+  .title-divider {
+    display: none;
+  }
+
+  .hud-bottom {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .brass-btn-icon {
+    min-width: 36px;
+    height: 34px;
+  }
+
+  .level-pill {
+    min-width: 28px;
+    height: 27px;
   }
 }
