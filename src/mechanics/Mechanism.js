@@ -1,3 +1,4 @@
+import { DEFAULT_WORLD_BOUNDS } from '@/math/collision.js';
 import { clamp } from '@/math/vec2.js';
 
 /**
@@ -43,6 +44,8 @@ export function instantiateLevel(levelDef) {
     title: levelDef.title,
     subtitle: levelDef.subtitle ?? '',
     hint: levelDef.hint ?? '',
+    spawn: levelDef.spawn ? { ...levelDef.spawn } : { x: 245, y: 520 },
+    bounds: levelDef.bounds ? { ...levelDef.bounds } : { ...DEFAULT_WORLD_BOUNDS },
     emitters: levelDef.emitters.map((e) => ({ ...e })),
     mirrors: levelDef.mirrors.map((m) => ({ ...m })),
     splitters: (levelDef.splitters ?? []).map((s) => ({ ...s })),

@@ -1,6 +1,7 @@
 import { GAME_STATES } from '@/core/constants.js';
 import { EventBus } from '@/core/EventBus.js';
 import { StateMachine } from '@/core/StateMachine.js';
+import { createPlayer, updatePlayer } from '@/game/Player.js';
 import { normalizeAngle, pointToSegmentDistance, segmentEndpoints } from '@/math/geometry.js';
 import { solveGearTrain, stepGears } from '@/mechanics/GearSystem.js';
 import { instantiateLevel, updateReceivers } from '@/mechanics/Mechanism.js';
@@ -32,6 +33,8 @@ export class GameEngine {
 
     this.currentLevelDef = null;
     this.level = null;
+    this.player = null;
+    this.keysDown = new Set();
     this.beams = [];
     this.receiverHits = {};
     this.time = 0;
@@ -50,6 +53,8 @@ export class GameEngine {
     this.eventBus.on('input:pointerup', () => this.handlePointerUp());
     this.eventBus.on('input:wheel', (payload) => this.handleWheel(payload));
     this.eventBus.on('input:keydown', (payload) => this.handleKeyDown(payload));
+    this.eventBus.on('input:keyup', (payload) => this.handleKeyUp(payload));
+    this.eventBus.on('input:clear', () => this.keysDown.clear());
   }
 
   /**
@@ -60,6 +65,8 @@ export class GameEngine {
   loadLevel(levelDef, { showTitle = false } = {}) {
     this.currentLevelDef = levelDef;
     this.level = instantiateLevel(levelDef);
+    this.player = createPlayer(this.level.spawn.x, this.level.spawn.y);
+    this.keysDown.clear();
     this.moves = 0;
     this.time = 0;
     this.hoveredMirrorId = null;
@@ -100,6 +107,12 @@ export class GameEngine {
   update(dt) {
     if (!this.level) return;
     this.time += dt;
+
+    if (this.player && this.stateMachine.current === GAME_STATES.PLAYING) {
+      const moveInput = this.getMoveInput();
+      const precisionMode = this.keysDown.has('shift');
+      updatePlayer(this.player, moveInput, precisionMode, dt, this.level);
+    }
 
     this._retrace();
 
@@ -211,21 +224,40 @@ export class GameEngine {
     this.eventBus.emit('audio:tick');
   }
 
+  /**
+   * Compute raw directional movement axis (-1..1) from currently held keyboard keys.
+   * Supports both WASD and Arrow Keys.
+   */
+  getMoveInput() {
+    const left = this.keysDown.has('a') || this.keysDown.has('arrowleft');
+    const right = this.keysDown.has('d') || this.keysDown.has('arrowright');
+    const up = this.keysDown.has('w') || this.keysDown.has('arrowup');
+    const down = this.keysDown.has('s') || this.keysDown.has('arrowdown');
+    return {
+      x: (right ? 1 : 0) - (left ? 1 : 0),
+      y: (down ? 1 : 0) - (up ? 1 : 0),
+    };
+  }
+
   handleKeyDown({ key, shiftKey }) {
+    const normalizedKey = key.toLowerCase();
+    this.keysDown.add(normalizedKey);
+    if (shiftKey) this.keysDown.add('shift');
+
     if (this.stateMachine.current === GAME_STATES.TITLE) {
-      if (key === 'enter' || key === ' ') {
+      if (normalizedKey === 'enter' || normalizedKey === ' ') {
         this.startGame();
         this.eventBus.emit('audio:tick');
       }
       return;
     }
-    if (key === 'r') {
+    if (normalizedKey === 'r') {
       this.resetLevel();
       return;
     }
     if (!this.level || this.stateMachine.current !== GAME_STATES.PLAYING) return;
 
-    if (key === 'tab' && this.level.mirrors.length > 0) {
+    if (normalizedKey === 'tab' && this.level.mirrors.length > 0) {
       const idx = this.level.mirrors.findIndex((m) => m.id === this.selectedMirrorId);
       const nextIdx = (idx + 1) % this.level.mirrors.length;
       this.selectedMirrorId = this.level.mirrors[nextIdx].id;
@@ -233,17 +265,27 @@ export class GameEngine {
       return;
     }
 
-    if (this.selectedMirrorId && (key === 'q' || key === 'e' || key === 'arrowleft' || key === 'arrowright')) {
-      const step = shiftKey ? KEY_ROTATE_STEP * 0.25 : KEY_ROTATE_STEP;
-      const sign = key === 'q' || key === 'arrowleft' ? -1 : 1;
-      this.rotateMirror(this.selectedMirrorId, sign * step);
-      this.eventBus.emit('audio:tick');
+    if (normalizedKey === 'q' || normalizedKey === 'e') {
+      const targetId = this.player?.nearestMirrorId ?? this.selectedMirrorId;
+      if (targetId) {
+        this.selectedMirrorId = targetId;
+        const step = shiftKey || this.keysDown.has('shift') ? KEY_ROTATE_STEP * 0.25 : KEY_ROTATE_STEP;
+        const sign = normalizedKey === 'q' ? -1 : 1;
+        this.rotateMirror(targetId, sign * step);
+        this.eventBus.emit('audio:tick');
+      }
     }
+  }
+
+  handleKeyUp({ key }) {
+    const normalizedKey = key.toLowerCase();
+    this.keysDown.delete(normalizedKey);
   }
 
   getRenderState() {
     return {
       level: this.level,
+      player: this.player,
       beams: this.beams,
       time: this.time,
       hoveredMirrorId: this.hoveredMirrorId,

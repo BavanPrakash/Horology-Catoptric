@@ -46,6 +46,9 @@ export class InputManager {
 
     this._onKeyDown = (e) => {
       const key = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+        e.preventDefault();
+      }
       if (!this.keysDown.has(key)) {
         this.keysDown.add(key);
         this.eventBus.emit('input:keydown', { key, shiftKey: e.shiftKey, code: e.code });
@@ -57,6 +60,12 @@ export class InputManager {
       this.keysDown.delete(key);
       this.eventBus.emit('input:keyup', { key, code: e.code });
     };
+
+    this._onBlur = () => {
+      this.keysDown.clear();
+      this.pointer.down = false;
+      this.eventBus.emit('input:clear');
+    };
   }
 
   attach() {
@@ -66,6 +75,7 @@ export class InputManager {
     this.canvas.addEventListener('wheel', this._onWheel, { passive: false });
     window.addEventListener('keydown', this._onKeyDown);
     window.addEventListener('keyup', this._onKeyUp);
+    window.addEventListener('blur', this._onBlur);
   }
 
   detach() {
@@ -75,6 +85,7 @@ export class InputManager {
     this.canvas.removeEventListener('wheel', this._onWheel);
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('blur', this._onBlur);
   }
 
   /**

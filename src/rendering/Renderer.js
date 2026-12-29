@@ -1,6 +1,7 @@
 import { AtmosphericLayer } from './AtmosphericLayer.js';
 import { MechanicalRenderer } from './MechanicalRenderer.js';
 import { OpticsRenderer } from './OpticsRenderer.js';
+import { PlayerRenderer } from './PlayerRenderer.js';
 import { ProceduralTextures } from './ProceduralTextures.js';
 
 /**
@@ -10,11 +11,12 @@ import { ProceduralTextures } from './ProceduralTextures.js';
  *  1. Cached guilloché watch-case backdrop & corner brass filigree
  *  2. Distant skeleton gears, breathing mainspring, oscillating balance wheel, sunshafts
  *  3. Interactive interlocking brass gear train
- *  4. Structural riveted bulkheads / walls
+ *  4. Structural riveted bulkheads / walls & boundary feedback glow
  *  5. Solar receiver sub-dials & optional splitters / optical filters
  *  6. Volumetric multi-pass golden sunbeams & starburst contact flares
- *  7. Sun-lantern emitters & gimballed brass catoptric mirrors
- *  8. Foreground golden dust motes, bokeh orbs, sepia patina grain & optical vignette
+ *  7. Interaction tether, sun-lantern emitters & gimballed brass catoptric mirrors
+ *  8. Playable glowing clockwork automaton (player)
+ *  9. Foreground golden dust motes, bokeh orbs, sepia patina grain & optical vignette
  */
 export class Renderer {
   constructor() {
@@ -22,6 +24,7 @@ export class Renderer {
     this.atmosphere = new AtmosphericLayer();
     this.mechanics = new MechanicalRenderer();
     this.optics = new OpticsRenderer();
+    this.playerRenderer = new PlayerRenderer();
   }
 
   /**
@@ -29,7 +32,7 @@ export class Renderer {
    * @param {object} frameState
    */
   render(ctx, frameState) {
-    const { level, beams, time, hoveredMirrorId, selectedMirrorId } = frameState;
+    const { level, beams, time, hoveredMirrorId, selectedMirrorId, player } = frameState;
 
     // 1 & 2. Atmospheric antique mechanical world
     this.atmosphere.drawBackground(ctx, time, this.textures);
@@ -42,9 +45,12 @@ export class Renderer {
         this.mechanics.drawGear(ctx, gear, active, time);
       }
 
-      // 4. Structural brass walls / escapement bulkheads
+      // 4. Structural brass walls / escapement bulkheads & bezel bump highlight
       for (const wall of level.walls) {
         this.mechanics.drawWall(ctx, wall);
+      }
+      if (player) {
+        this.playerRenderer.drawBoundaryGlow(ctx, player, level.bounds);
       }
 
       // 5. Solar receiver sub-dials & auxiliary optical elements
@@ -61,7 +67,10 @@ export class Renderer {
       // 6. Volumetric golden sunbeams & contact flares
       this.optics.drawBeams(ctx, beams, time);
 
-      // 7. Sunbeam emitters & rotatable gimballed brass mirrors
+      // 7. Interaction tether, sunbeam emitters & rotatable gimballed brass mirrors
+      if (player) {
+        this.playerRenderer.drawInteractionTether(ctx, player, level.mirrors, time);
+      }
       for (const emitter of level.emitters) {
         this.optics.drawEmitter(ctx, emitter, time);
       }
@@ -73,9 +82,14 @@ export class Renderer {
           mirror.id === selectedMirrorId
         );
       }
+
+      // 8. Playable glowing brass automaton
+      if (player) {
+        this.playerRenderer.drawPlayer(ctx, player, time);
+      }
     }
 
-    // 8. Foreground dust, bokeh, patina grain & warm vignette
+    // 9. Foreground dust, bokeh, patina grain & warm vignette
     const dustIntensity = level?.receivers?.some((r) => r.lit) ? 1.25 : 1;
     this.atmosphere.drawForeground(ctx, time, this.textures, dustIntensity);
   }

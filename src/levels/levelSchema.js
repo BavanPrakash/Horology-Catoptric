@@ -69,5 +69,15 @@ export function validateLevel(level) {
     }
   }
 
+  if (level.spawn) {
+    checkBounds(level.spawn.x, level.spawn.y, 'player spawn');
+  }
+  if (level.bounds) {
+    const { minX, minY, maxX, maxY } = level.bounds;
+    if (minX >= maxX || minY >= maxY) {
+      errors.push('level bounds must satisfy minX < maxX and minY < maxY.');
+    }
+  }
+
   return { valid: errors.length === 0, errors };
 }

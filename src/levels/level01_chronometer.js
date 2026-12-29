@@ -12,7 +12,9 @@ export const level01Chronometer = {
   id: 'level-01-chronometer',
   title: 'I. The Chronometer Gate',
   subtitle: 'First Alignment',
-  hint: 'Drag a brass mirror or click & use Q / E or scroll wheel to steer the golden sunbeam into the solar dial.',
+  hint: 'Move: WASD / Arrows (Shift for precision) · Rotate nearby mirror: Q / E or drag · Reset: R',
+  spawn: { x: 245, y: 520 },
+  bounds: { minX: 40, minY: 40, maxX: 1240, maxY: 680 },
   emitters: [
     {
       id: 'sun-emitter',

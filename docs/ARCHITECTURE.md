@@ -13,16 +13,18 @@ Rendering Foundation (src/rendering/)
   ├── AtmosphericLayer.js    (cathedral gears, mainspring, balance wheel, sunshafts, dust/bokeh)
   ├── MechanicalRenderer.js  (beveled brass gear trains, ruby chatons & riveted bulkheads)
   ├── OpticsRenderer.js      (sun-lantern emitters, compass mirrors, receiver dials, photon beams)
+  ├── PlayerRenderer.js      (glowing automaton, spark trail, precision reticle, interaction tether)
   ├── CanvasManager.js       (DPR-aware 1280×720 stage scaling)
   └── Renderer.js            (multi-layer frame compositor)
         ▲  read-only render snapshot
         │
 GameEngine (src/game/GameEngine.js)
+  ├── Player (src/game/Player.js — precision 8-dir movement, Shift focus, mirror reach)
   ├── Core (GameLoop, StateMachine, EventBus, InputManager, AudioManager, SaveManager)
   ├── Optics (RayTracer, LightBeam)
   ├── Mechanics (GearSystem, Mechanism)
   ├── Levels (levelSchema, level registry)
-  └── Math (vec2, geometry)
+  └── Math (vec2, geometry, collision)
 ```
 
 ## Coordinate System

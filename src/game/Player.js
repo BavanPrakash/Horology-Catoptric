@@ -1,0 +1,180 @@
+import { DEFAULT_WORLD_BOUNDS, resolvePlayerCollisions } from '@/math/collision.js';
+import { normalize } from '@/math/vec2.js';
+
+export const PLAYER_CONFIG = Object.freeze({
+  RADIUS: 18,
+  MAX_SPEED: 295, // px/s in logical 1280×720 space
+  PRECISION_MULTIPLIER: 0.42, // fine alignment walk when holding Shift
+  ACCELERATION: 2200, // snappy start response
+  DECELERATION: 2600, // crisp stop with zero floatiness
+  TURN_ACCEL_BOOST: 1.55, // extra grip when reversing direction
+  INTERACT_RADIUS: 112, // reach radius for rotating nearby brass mirrors
+  MAX_TRAIL_POINTS: 16,
+});
+
+/**
+ * Create a new player state object (the glowing brass clockwork automaton).
+ * @param {number} x
+ * @param {number} y
+ */
+export function createPlayer(x = 240, y = 510) {
+  return {
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    radius: PLAYER_CONFIG.RADIUS,
+    facing: 0,
+    precisionMode: false,
+    moving: false,
+    bobPhase: 0,
+    bumpFlash: 0,
+    boundaryHit: false,
+    obstacleHit: false,
+    nearestMirrorId: null,
+    trail: [],
+    _trailTimer: 0,
+  };
+}
+
+/**
+ * Move a single velocity component smoothly toward target using acceleration/deceleration.
+ * Reversing direction gets extra grip for crisp precision puzzle control.
+ */
+function approachVelocity(current, target, dt) {
+  const diff = target - current;
+  const reversing = current !== 0 && target !== 0 && Math.sign(current) !== Math.sign(target);
+  const rate =
+    target === 0
+      ? PLAYER_CONFIG.DECELERATION
+      : reversing
+        ? PLAYER_CONFIG.ACCELERATION * PLAYER_CONFIG.TURN_ACCEL_BOOST
+        : PLAYER_CONFIG.ACCELERATION;
+
+  const maxDelta = rate * dt;
+  if (Math.abs(diff) <= maxDelta) return target;
+  return current + Math.sign(diff) * maxDelta;
+}
+
+/**
+ * Step player kinematics, collision resolution, boundary clamping, and spark trail.
+ *
+ * @param {object} player
+ * @param {{ x: number, y: number }} moveInput Raw axis input (-1..1 each)
+ * @param {boolean} precisionMode True when Shift is held
+ * @param {number} dt Fixed timestep in seconds
+ * @param {object} world
+ * @param {object} [world.bounds]
+ * @param {Array<object>} [world.walls]
+ * @param {Array<object>} [world.emitters]
+ * @param {Array<object>} [world.mirrors]
+ * @param {Array<object>} [world.receivers]
+ */
+export function updatePlayer(player, moveInput, precisionMode, dt, world) {
+  player.precisionMode = Boolean(precisionMode);
+
+  const hasInput = moveInput.x !== 0 || moveInput.y !== 0;
+  const dir = hasInput ? normalize(moveInput) : { x: 0, y: 0 };
+  const speedCap =
+    PLAYER_CONFIG.MAX_SPEED * (player.precisionMode ? PLAYER_CONFIG.PRECISION_MULTIPLIER : 1);
+
+  const targetVx = dir.x * speedCap;
+  const targetVy = dir.y * speedCap;
+
+  player.vx = approachVelocity(player.vx, targetVx, dt);
+  player.vy = approachVelocity(player.vy, targetVy, dt);
+
+  // Snap tiny residual drift cleanly to zero
+  if (Math.abs(player.vx) < 0.5 && targetVx === 0) player.vx = 0;
+  if (Math.abs(player.vy) < 0.5 && targetVy === 0) player.vy = 0;
+
+  const nextX = player.x + player.vx * dt;
+  const nextY = player.y + player.vy * dt;
+
+  // Build solid circular collision proxies from machinery in the level
+  const circles = [];
+  for (const e of world.emitters ?? []) {
+    circles.push({ x: e.x, y: e.y, radius: 32 });
+  }
+  for (const r of world.receivers ?? []) {
+    circles.push({ x: r.x, y: r.y, radius: r.radius + 10 });
+  }
+  for (const m of world.mirrors ?? []) {
+    // Small pivot hub keeps players from clipping into the center pin while still letting them approach closely
+    circles.push({ x: m.x, y: m.y, radius: 13 });
+  }
+
+  const col = resolvePlayerCollisions({
+    x: nextX,
+    y: nextY,
+    radius: player.radius,
+    bounds: world.bounds ?? DEFAULT_WORLD_BOUNDS,
+    walls: world.walls ?? [],
+    circles,
+  });
+
+  // Cancel velocity component pointing straight into a collided surface for butter-smooth sliding
+  if (col.collided) {
+    const vn = player.vx * col.normal.x + player.vy * col.normal.y;
+    if (vn < 0) {
+      player.vx -= vn * col.normal.x;
+      player.vy -= vn * col.normal.y;
+    }
+    player.bumpFlash = Math.min(1, player.bumpFlash + 0.38);
+  } else {
+    player.bumpFlash = Math.max(0, player.bumpFlash - dt * 3.8);
+  }
+
+  player.x = col.x;
+  player.y = col.y;
+  player.boundaryHit = col.boundaryHit;
+  player.obstacleHit = col.obstacleHit;
+
+  const speed = Math.hypot(player.vx, player.vy);
+  player.moving = speed > 6;
+
+  if (hasInput) {
+    const targetFacing = Math.atan2(dir.y, dir.x);
+    let diff = targetFacing - player.facing;
+    while (diff <= -Math.PI) diff += Math.PI * 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    player.facing += diff * Math.min(1, dt * 16);
+  }
+
+  if (player.moving) {
+    player.bobPhase += dt * (player.precisionMode ? 5 : 10);
+  } else {
+    player.bobPhase += dt * 2.2;
+  }
+
+  // Update luminous golden spark trail
+  player._trailTimer += dt;
+  if (player.moving && player._trailTimer >= 0.025) {
+    player._trailTimer = 0;
+    player.trail.push({ x: player.x, y: player.y, life: 1 });
+    if (player.trail.length > PLAYER_CONFIG.MAX_TRAIL_POINTS) {
+      player.trail.shift();
+    }
+  }
+  for (let i = player.trail.length - 1; i >= 0; i -= 1) {
+    player.trail[i].life -= dt * 2.8;
+    if (player.trail[i].life <= 0) {
+      player.trail.splice(i, 1);
+    }
+  }
+
+  // Find nearest rotatable mirror within interaction reach
+  let nearestId = null;
+  let nearestDist = PLAYER_CONFIG.INTERACT_RADIUS;
+  for (const m of world.mirrors ?? []) {
+    if (m.rotatable === false) continue;
+    const d = Math.hypot(m.x - player.x, m.y - player.y);
+    if (d < nearestDist) {
+      nearestDist = d;
+      nearestId = m.id;
+    }
+  }
+  player.nearestMirrorId = nearestId;
+
+  return col;
+}
