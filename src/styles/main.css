@@ -188,10 +188,29 @@ body {
 
 .hud-metric {
   font-family: var(--font-display);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   letter-spacing: 0.08em;
   color: var(--parchment);
   opacity: 0.92;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-sparks {
+  letter-spacing: 0.16em;
+  color: #ffe28c;
+  text-shadow: 0 0 8px rgba(255, 203, 87, 0.55);
+}
+
+.brass-btn-icon {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 0.85rem;
+  display: inline-grid;
+  place-items: center;
 }
 
 .level-pills {
@@ -506,6 +525,213 @@ body {
     0 0 28px rgba(255, 203, 87, 0.32);
 }
 
+.title-shimmer {
+  background: linear-gradient(
+    110deg,
+    #fff4d4 0%,
+    #fff4d4 35%,
+    #ffcf5c 48%,
+    #ffffff 52%,
+    #e8be66 64%,
+    #fff4d4 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gold-shimmer 7s ease-in-out infinite;
+}
+
+@keyframes gold-shimmer {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.title-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 320px;
+  margin: 0 0 20px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(18, 11, 5, 0.85);
+  border: 1px solid rgba(232, 190, 102, 0.35);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b8822e 0%, #ffdf80 65%, #fff5cc 100%);
+  transition: width 500ms ease;
+}
+
+.progress-label {
+  font-family: var(--font-display);
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(250, 224, 152, 0.82);
+}
+
+/* Chamber Entry Banner */
+.chamber-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 38px;
+  border-radius: 10px;
+  border-top: 1px solid rgba(250, 224, 152, 0.6);
+  border-bottom: 1px solid rgba(250, 224, 152, 0.6);
+  background: linear-gradient(
+    90deg,
+    rgba(15, 9, 4, 0) 0%,
+    rgba(24, 14, 6, 0.88) 20%,
+    rgba(24, 14, 6, 0.88) 80%,
+    rgba(15, 9, 4, 0) 100%
+  );
+  pointer-events: none;
+  z-index: 6;
+  animation: banner-glide 2.2s ease forwards;
+}
+
+.chamber-banner.is-hidden {
+  display: none;
+}
+
+@keyframes banner-glide {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -44%);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56%);
+  }
+}
+
+.banner-eyebrow {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--sunbeam-gold);
+}
+
+.banner-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.8vw, 2.1rem);
+  letter-spacing: 0.08em;
+  color: var(--ivory);
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.9);
+}
+
+/* Chamber Select Gallery Modal */
+.overlay-chapters {
+  width: min(92%, 860px);
+  max-height: 82%;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 24px 28px;
+}
+
+.chapters-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.chapters-header .overlay-title {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.chapters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.chapter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(232, 190, 102, 0.28);
+  background: rgba(24, 15, 7, 0.85);
+  color: var(--parchment);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+}
+
+.chapter-card:hover {
+  border-color: var(--brass-gleam);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 203, 87, 0.2);
+}
+
+.chapter-card.is-cleared {
+  border-color: rgba(250, 224, 152, 0.62);
+  background: linear-gradient(180deg, rgba(64, 42, 18, 0.88) 0%, rgba(28, 17, 7, 0.9) 100%);
+}
+
+.chapter-card.is-current {
+  box-shadow: 0 0 0 1.5px var(--sunbeam-gold), 0 0 18px rgba(255, 203, 87, 0.28);
+}
+
+.chapter-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  color: var(--brass-gleam);
+}
+
+.chapter-name {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  line-height: 1.25;
+  color: var(--ivory);
+}
+
+.chapter-meta {
+  font-size: 0.74rem;
+  font-style: italic;
+  color: rgba(243, 228, 195, 0.68);
+}
+
 .title-divider {
   width: 150px;
   height: 1px;
@@ -549,6 +775,18 @@ body {
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8), 0 0 40px rgba(255, 203, 87, 0.24);
   text-align: center;
   z-index: 10;
+  animation: overlay-enter 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes overlay-enter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
 }
 
 .overlay-card.is-hidden {

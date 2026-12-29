@@ -40,30 +40,38 @@
 
             <div class="hud-controls">
               <div id="hud-level-pills" class="level-pills" role="group" aria-label="Select puzzle mechanism"></div>
-              <span id="hud-integrity" class="hud-badge is-hidden" title="Chronometer sparks remaining">✦✦✦</span>
+              <span id="hud-integrity" class="hud-badge hud-sparks is-hidden" title="Chronometer sparks remaining">✦✦✦</span>
               <span id="hud-gravity" class="hud-badge is-hidden" title="Press G to invert gravity">Grav ↓</span>
               <span id="hud-status" class="hud-badge" aria-live="polite">Aligning</span>
-              <span id="hud-timer" class="hud-metric" title="Elapsed time">0:00</span>
-              <span id="hud-moves" class="hud-metric" title="Rotations performed">Moves: 0</span>
+              <span id="hud-timer" class="hud-metric tabular" title="Elapsed time">0:00</span>
+              <span id="hud-moves" class="hud-metric tabular" title="Rotations performed">Moves: 0</span>
               <button
                 id="btn-pause"
-                class="brass-btn"
+                class="brass-btn brass-btn-icon"
                 type="button"
                 title="Pause (Esc / P)"
+                aria-label="Pause"
               >
-                Pause
+                ⏸
               </button>
               <button
                 id="btn-mute"
-                class="brass-btn"
+                class="brass-btn brass-btn-icon"
                 type="button"
                 aria-pressed="false"
                 title="Toggle sound"
+                aria-label="Toggle sound"
               >
-                Sound: On
+                🔊
               </button>
-              <button id="btn-reset" class="brass-btn" type="button" title="Reset puzzle (R)">
-                Reset
+              <button
+                id="btn-reset"
+                class="brass-btn brass-btn-icon"
+                type="button"
+                title="Reset chamber (R)"
+                aria-label="Reset chamber"
+              >
+                ↺
               </button>
             </div>
           </header>
@@ -76,6 +84,11 @@
             <p class="objectives-heading">Objectives</p>
             <ul id="hud-objectives-list" class="objectives-list"></ul>
           </aside>
+
+          <div id="chamber-banner" class="chamber-banner is-hidden" aria-hidden="true">
+            <span id="banner-eyebrow" class="banner-eyebrow">First Alignment</span>
+            <strong id="banner-title" class="banner-title">I. The Chronometer Gate</strong>
+          </div>
 
           <footer id="hud-bottom" class="hud-bar hud-bottom is-concealed">
             <p id="hud-hint" class="hud-hint">
@@ -103,20 +116,41 @@
               </svg>
 
               <p class="title-eyebrow">An Optical &amp; Mechanical Puzzle Adventure</p>
-              <h1 class="title-heading">Horology Catoptric</h1>
+              <h1 class="title-heading title-shimmer">Horology Catoptric</h1>
               <div class="title-divider" aria-hidden="true"></div>
               <p class="title-tagline">
                 Steer golden sunbeams through antique brass optics to awaken the sleeping chronometer.
               </p>
 
+              <div class="title-progress" aria-label="Campaign progress">
+                <div class="progress-track">
+                  <div id="title-progress-fill" class="progress-fill" style="width: 0%"></div>
+                </div>
+                <span id="title-progress-label" class="progress-label">0 / 15 Chambers Restored</span>
+              </div>
+
               <div class="title-actions">
                 <button id="btn-start" class="brass-btn brass-btn-primary brass-btn-lg" type="button">
                   Begin Alignment
+                </button>
+                <button id="btn-open-chapters" class="brass-btn brass-btn-lg" type="button">
+                  Chambers
                 </button>
               </div>
               <p class="title-footnote">Press Enter or Space to begin</p>
             </div>
           </section>
+
+          <div id="overlay-chapters" class="overlay-card overlay-chapters is-hidden" role="dialog" aria-modal="true" aria-label="Select chamber">
+            <div class="chapters-header">
+              <div>
+                <p class="overlay-eyebrow">The Fifteen Hours</p>
+                <h2 class="overlay-title">Chamber Gallery</h2>
+              </div>
+              <button id="btn-close-chapters" class="brass-btn brass-btn-icon" type="button" aria-label="Close chamber gallery">✕</button>
+            </div>
+            <div id="chapters-grid" class="chapters-grid"></div>
+          </div>
 
           <div id="overlay-pause" class="overlay-card is-hidden" role="dialog" aria-modal="true">
             <p class="overlay-eyebrow">Chronometer Halted</p>
@@ -127,6 +161,9 @@
             <div class="overlay-actions">
               <button id="btn-resume" class="brass-btn brass-btn-primary" type="button">
                 Resume
+              </button>
+              <button id="btn-pause-chapters" class="brass-btn" type="button">
+                Chambers
               </button>
               <button id="btn-pause-restart" class="brass-btn" type="button">
                 Restart
@@ -154,11 +191,11 @@
               </div>
               <div class="stat-box">
                 <span class="stat-label">Moves</span>
-                <strong id="stat-moves" class="stat-value">0</strong>
+                <strong id="stat-moves" class="stat-value tabular">0</strong>
               </div>
               <div class="stat-box">
                 <span class="stat-label">Time</span>
-                <strong id="stat-time" class="stat-value">0:00</strong>
+                <strong id="stat-time" class="stat-value tabular">0:00</strong>
               </div>
             </div>
             <div class="overlay-actions">
@@ -169,7 +206,7 @@
                 Replay
               </button>
               <button id="btn-next-level" class="brass-btn brass-btn-primary" type="button">
-                Next Mechanism
+                Next Chamber
               </button>
             </div>
           </div>

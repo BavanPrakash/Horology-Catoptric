@@ -5,6 +5,7 @@ import { EndingSequence } from './EndingSequence.js';
 import { HazardRenderer } from './HazardRenderer.js';
 import { MechanicalRenderer } from './MechanicalRenderer.js';
 import { OpticsRenderer } from './OpticsRenderer.js';
+import { ParticleSystem } from './ParticleSystem.js';
 import { PlayerRenderer } from './PlayerRenderer.js';
 import { ProceduralTextures } from './ProceduralTextures.js';
 
@@ -20,10 +21,12 @@ export class Renderer {
     this.hazards = new HazardRenderer();
     this.mechanics = new MechanicalRenderer();
     this.optics = new OpticsRenderer();
+    this.particles = new ParticleSystem();
     this.playerRenderer = new PlayerRenderer();
     // Reusable scratch collections to avoid per-frame GC allocations at 60 FPS
     this._hitIdSet = new Set();
     this._opticsScratch = [];
+    this._lastTime = null;
   }
 
   /**
@@ -170,7 +173,15 @@ export class Renderer {
       }
     }
 
-    // 10. Foreground dust, bokeh, patina grain & warm vignette
+    // 10. Active particle bursts & shockwave ripples
+    if (this._lastTime !== null) {
+      const dt = Math.min(0.05, Math.max(0, time - this._lastTime));
+      this.particles.update(dt);
+    }
+    this._lastTime = time;
+    this.particles.render(ctx);
+
+    // 11. Foreground dust, bokeh, patina grain & warm vignette
     const dustIntensity = level?.receivers?.some((r) => r.lit) ? 1.25 : 1;
     this.atmosphere.drawForeground(ctx, time, this.textures, dustIntensity);
 
