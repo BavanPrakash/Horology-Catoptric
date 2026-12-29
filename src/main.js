@@ -1,0 +1,123 @@
+import './styles/theme.css';
+import './styles/main.css';
+
+import { AudioManager } from '@/core/AudioManager.js';
+import { EventBus } from '@/core/EventBus.js';
+import { GameLoop } from '@/core/GameLoop.js';
+import { InputManager } from '@/core/InputManager.js';
+import { SaveManager } from '@/core/SaveManager.js';
+import { GAME_STATES } from '@/core/constants.js';
+import { GameEngine } from '@/game/GameEngine.js';
+import { LEVELS } from '@/levels/index.js';
+import { CanvasManager } from '@/rendering/CanvasManager.js';
+import { Renderer } from '@/rendering/Renderer.js';
+
+function bootstrap() {
+  const canvas = /** @type {HTMLCanvasElement | null} */ (
+    document.getElementById('game-canvas')
+  );
+  if (!canvas) {
+    throw new Error('Could not find #game-canvas element.');
+  }
+
+  const hudTitle = document.getElementById('hud-level-title');
+  const hudStatus = document.getElementById('hud-status');
+  const hudMoves = document.getElementById('hud-moves');
+  const hudHint = document.getElementById('hud-hint');
+  const btnMute = document.getElementById('btn-mute');
+  const btnReset = document.getElementById('btn-reset');
+  const btnReplay = document.getElementById('btn-replay');
+  const overlayComplete = document.getElementById('overlay-complete');
+  const overlaySummary = document.getElementById('overlay-summary');
+
+  const eventBus = new EventBus();
+  const canvasManager = new CanvasManager(canvas);
+  const renderer = new Renderer();
+  const audio = new AudioManager();
+  const saveManager = new SaveManager();
+  const engine = new GameEngine({ eventBus });
+
+  const saved = saveManager.load();
+  audio.setMuted(saved.muted);
+
+  const updateMuteLabel = () => {
+    if (!btnMute) return;
+    btnMute.textContent = audio.muted ? 'Sound: Off' : 'Sound: On';
+    btnMute.setAttribute('aria-pressed', String(audio.muted));
+  };
+  updateMuteLabel();
+
+  const input = new InputManager(
+    canvas,
+    (x, y) => canvasManager.clientToWorld(x, y),
+    eventBus
+  );
+
+  canvasManager.attach();
+  input.attach();
+
+  eventBus.on('audio:tick', () => audio.playTick());
+
+  eventBus.on('level:loaded', (snapshot) => {
+    if (hudTitle) hudTitle.textContent = snapshot.title;
+    if (hudHint) hudHint.textContent = snapshot.hint;
+    if (overlayComplete) overlayComplete.classList.add('is-hidden');
+  });
+
+  eventBus.on('hud:update', (snapshot) => {
+    if (hudMoves) hudMoves.textContent = `Moves: ${snapshot.moves}`;
+    if (hudStatus) {
+      const solved = snapshot.state === GAME_STATES.LEVEL_COMPLETE;
+      const aligning = snapshot.litCount > 0 ? 'Charging' : 'Aligning';
+      hudStatus.textContent = solved ? 'Unlocked' : aligning;
+      hudStatus.classList.toggle('is-solved', solved);
+    }
+    canvas.style.cursor = engine.hoveredMirrorId ? 'grab' : 'default';
+  });
+
+  eventBus.on('level:complete', ({ levelId, title, moves }) => {
+    audio.playChime();
+    saveManager.recordCompletion(levelId, moves);
+    if (overlaySummary) {
+      overlaySummary.textContent = `${title} unlocked in ${moves} ${moves === 1 ? 'adjustment' : 'adjustments'}.`;
+    }
+    if (overlayComplete) overlayComplete.classList.remove('is-hidden');
+  });
+
+  btnMute?.addEventListener('click', () => {
+    const muted = audio.toggleMute();
+    const state = saveManager.load();
+    saveManager.save({ ...state, muted });
+    updateMuteLabel();
+  });
+
+  btnReset?.addEventListener('click', () => {
+    engine.resetLevel();
+    audio.playTick();
+  });
+
+  btnReplay?.addEventListener('click', () => {
+    engine.resetLevel();
+    audio.playTick();
+  });
+
+  engine.loadLevel(LEVELS[0]);
+
+  const loop = new GameLoop({
+    onUpdate: (dt) => engine.update(dt),
+    onRender: () => {
+      const ctx = canvasManager.beginFrame();
+      renderer.render(ctx, engine.getRenderState());
+    },
+  });
+
+  loop.start();
+
+  window.addEventListener('beforeunload', () => {
+    loop.stop();
+    input.detach();
+    canvasManager.detach();
+  });
+}
+
+bootstrap();

@@ -1,0 +1,28 @@
+:root {
+  /* Antique Horology Palette */
+  --obsidian: #0f0a06;
+  --mahogany: #1d120a;
+  --walnut: #2e1d10;
+  --parchment: #f3e4c3;
+  --ivory: #fff6de;
+
+  /* Brass & Gold */
+  --brass-dark: #6b4714;
+  --brass-mid: #b6832e;
+  --brass-bright: #e8be66;
+  --brass-gleam: #fae19e;
+
+  /* Optical Sunbeam Glow */
+  --sunbeam-core: #fff7d6;
+  --sunbeam-gold: #ffcb57;
+  --sunbeam-amber: #e68d21;
+  --patina-teal: #498d84;
+
+  /* Typography */
+  --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+  --font-body: 'Cormorant Garamond', Georgia, serif;
+
+  /* Elevation */
+  --shadow-case: 0 28px 80px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(250, 225, 158, 0.25);
+  --shadow-glow-gold: 0 0 18px rgba(255, 203, 87, 0.35);
+}

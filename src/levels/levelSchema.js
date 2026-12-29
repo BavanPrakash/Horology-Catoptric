@@ -1,0 +1,73 @@
+import { WORLD } from '@/core/constants.js';
+
+/**
+ * Lightweight schema validation for puzzle level definitions.
+ * @param {object} level
+ * @returns {{ valid: boolean, errors: string[] }}
+ */
+export function validateLevel(level) {
+  const errors = [];
+  if (!level || typeof level !== 'object') {
+    return { valid: false, errors: ['Level must be an object.'] };
+  }
+
+  if (typeof level.id !== 'string' || level.id.trim() === '') {
+    errors.push('Level requires a non-empty string id.');
+  }
+  if (typeof level.title !== 'string' || level.title.trim() === '') {
+    errors.push('Level requires a non-empty string title.');
+  }
+  if (!Array.isArray(level.emitters) || level.emitters.length === 0) {
+    errors.push('Level must define at least one emitter.');
+  }
+  if (!Array.isArray(level.receivers) || level.receivers.length === 0) {
+    errors.push('Level must define at least one solar receiver.');
+  }
+
+  const ids = new Set();
+  const checkUniqueId = (entity, group) => {
+    if (!entity.id) {
+      errors.push(`${group} entry is missing an id.`);
+    } else if (ids.has(entity.id)) {
+      errors.push(`Duplicate entity id "${entity.id}".`);
+    } else {
+      ids.add(entity.id);
+    }
+  };
+
+  const checkBounds = (x, y, label) => {
+    if (x < 0 || x > WORLD.WIDTH || y < 0 || y > WORLD.HEIGHT) {
+      errors.push(`${label} (${x}, ${y}) is outside world bounds ${WORLD.WIDTH}x${WORLD.HEIGHT}.`);
+    }
+  };
+
+  for (const e of level.emitters ?? []) {
+    checkUniqueId(e, 'emitter');
+    checkBounds(e.x, e.y, `emitter "${e.id}"`);
+  }
+  for (const m of level.mirrors ?? []) {
+    checkUniqueId(m, 'mirror');
+    checkBounds(m.x, m.y, `mirror "${m.id}"`);
+    if (typeof m.length !== 'number' || m.length <= 0) {
+      errors.push(`mirror "${m.id}" must have a positive length.`);
+    }
+  }
+  for (const r of level.receivers ?? []) {
+    checkUniqueId(r, 'receiver');
+    checkBounds(r.x, r.y, `receiver "${r.id}"`);
+    if (typeof r.radius !== 'number' || r.radius <= 0) {
+      errors.push(`receiver "${r.id}" must have a positive radius.`);
+    }
+  }
+  for (const g of level.gears ?? []) {
+    checkUniqueId(g, 'gear');
+    if (typeof g.teeth !== 'number' || g.teeth < 6) {
+      errors.push(`gear "${g.id}" must have at least 6 teeth.`);
+    }
+    if (typeof g.radius !== 'number' || g.radius <= 0) {
+      errors.push(`gear "${g.id}" must have a positive radius.`);
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}
