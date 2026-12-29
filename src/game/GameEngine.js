@@ -23,7 +23,12 @@ import {
   updateHazards,
 } from '@/mechanics/HazardSystem.js';
 import { updateMainspring } from '@/mechanics/MainspringTension.js';
-import { instantiateLevel, updateGates, updateReceivers } from '@/mechanics/Mechanism.js';
+import {
+  instantiateLevel,
+  updateGates,
+  updatePivotingMirrors,
+  updateReceivers,
+} from '@/mechanics/Mechanism.js';
 import { getGateSegment, RayTracer } from '@/optics/RayTracer.js';
 
 const MIRROR_HIT_RADIUS = 28;
@@ -325,6 +330,12 @@ export class GameEngine {
 
     const allCharged = updateReceivers(this.level.receivers, this.receiverHits, dt);
     updateGates(this.level.gates, this.level.receivers, dt, this.level.pressurePlates);
+    updatePivotingMirrors(
+      this.level.mirrors,
+      this.level.receivers,
+      this.level.pressurePlates,
+      dt
+    );
 
     // Power interlocking gear trains attached to illuminated solar receivers
     /** @type {Record<string, number>} */
@@ -662,6 +673,9 @@ export class GameEngine {
 
   _retrace() {
     if (!this.level) return;
+    for (const relay of this.level.relays ?? []) {
+      relay.lit = false;
+    }
     const result = this.rayTracer.trace(this.level);
     this.beams = result.segments;
     this.receiverHits = result.receiverHits;

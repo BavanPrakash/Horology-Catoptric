@@ -6,6 +6,7 @@ import { level05Mainspring } from './level05_mainspring.js';
 import { level06Polarity } from './level06_polarity.js';
 import { level07GrandChronometer } from './level07_grand_chronometer.js';
 import { level08SlippingMainspring } from './level08_slipping_mainspring.js';
+import { level09CathedralArray } from './level09_cathedral_array.js';
 
 export const LEVELS = [
   level01Chronometer,
@@ -16,6 +17,7 @@ export const LEVELS = [
   level06Polarity,
   level07GrandChronometer,
   level08SlippingMainspring,
+  level09CathedralArray,
 ];
 
 /**

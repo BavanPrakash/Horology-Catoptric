@@ -428,6 +428,69 @@ export class OpticsRenderer {
   }
 
   /**
+   * Draw an interconnected optical relay turret that re-emits a full-intensity beam
+   * when struck by light of its matching color.
+   */
+  drawRelay(ctx, relay, time) {
+    const { x, y, radius = 22, lit = false, outputAngle = 0 } = relay;
+    const tint = relay.outputColor ?? relay.requiredColor ?? '#ffcb57';
+    const pulse = lit ? 0.8 + Math.sin(time * 8) * 0.2 : 0.45;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(outputAngle);
+
+    if (lit) {
+      const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, radius + 24);
+      aura.addColorStop(0, `${this._hexToRgbaPrefix(tint)} ${0.42 * pulse})`);
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Brass emitting barrel nozzle pointing along outputAngle
+    ctx.fillStyle = createLinearBrass(ctx, 4, -8, 4, 8);
+    ctx.strokeStyle = lit ? '#fff5cc' : '#4a2d0a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(6, -8, radius, 16, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Multi-ring brass turret housing
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = createBrassGradient(ctx, 0, 0, radius);
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = lit ? '#fff8d6' : tint;
+    ctx.stroke();
+
+    // Color-coded crystal core
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
+    ctx.fillStyle = lit ? tint : '#1a120b';
+    ctx.shadowColor = tint;
+    ctx.shadowBlur = lit ? 16 : 4;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = tint;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    if (lit) {
+      ctx.beginPath();
+      ctx.arc(-2, -2, radius * 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /**
    * Draw a tinted stained-glass optical filter (for future levels).
    */
   drawFilter(ctx, filter) {

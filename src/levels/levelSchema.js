@@ -111,6 +111,13 @@ export function validateLevel(level) {
     checkUniqueId(pad, 'gravityPad');
     checkBounds(pad.x, pad.y, `gravityPad "${pad.id}"`);
   }
+  for (const relay of level.relays ?? []) {
+    checkUniqueId(relay, 'relay');
+    checkBounds(relay.x, relay.y, `relay "${relay.id}"`);
+    if (typeof relay.radius !== 'number' || relay.radius <= 0) {
+      errors.push(`relay "${relay.id}" must have a positive radius.`);
+    }
+  }
   for (const g of level.gears ?? []) {
     checkUniqueId(g, 'gear');
     if (typeof g.teeth !== 'number' || g.teeth < 6) {

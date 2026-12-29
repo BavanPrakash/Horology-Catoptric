@@ -53,7 +53,7 @@ function bootstrap() {
     return `${mins}:${String(rem).padStart(2, '0')}`;
   };
 
-  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+  const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
 
   const eventBus = new EventBus();
   const canvasManager = new CanvasManager(canvas);

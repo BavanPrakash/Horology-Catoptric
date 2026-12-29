@@ -43,6 +43,7 @@ npm run check
 | VI | **The Inverted Escapement** | Polarity inversion pad, sapphire optical filter, counterweight gate & coupled dual mirrors |
 | VII | **The Grand Catoptric** | Light-blocking sweeping mainspring braked by a solar latch dial + crystal splitter |
 | VIII | **The Slipping Mainspring** | 3-stage finale combining slipping tension surges, stabilizer brake dial, shutter gate & coupled mirrors |
+| IX | **The Cathedral Array** | Dual-color reflection lattice, counter-geared (`-1`) coupled mirrors, optical relay repeaters & twin escapement towers |
 
 ## Scripts
 

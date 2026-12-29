@@ -9,6 +9,7 @@ import { level05Mainspring } from '@/levels/level05_mainspring.js';
 import { level06Polarity } from '@/levels/level06_polarity.js';
 import { level07GrandChronometer } from '@/levels/level07_grand_chronometer.js';
 import { level08SlippingMainspring } from '@/levels/level08_slipping_mainspring.js';
+import { level09CathedralArray } from '@/levels/level09_cathedral_array.js';
 
 function alignSolutions(engine, levelDef) {
   for (const el of [...(levelDef.mirrors ?? []), ...(levelDef.splitters ?? [])]) {
@@ -184,6 +185,26 @@ describe('Integration: optical puzzle solutions across all levels', () => {
     expect(engine.level.hazards[0].braked).toBe(true);
     expect(engine.objectives.every((o) => o.done)).toBe(true);
     expect(engine.level.receivers[1].charge).toBe(1);
+    expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
+  });
+
+  it('solves Level IX: Cathedral Array via dual filters, opposite-ratio coupled mirrors & relays', () => {
+    const engine = new GameEngine();
+    engine.loadLevel(level09CathedralArray);
+
+    alignSolutions(engine, level09CathedralArray);
+    // Confirm opposite-ratio (-1) coupling rotated mirror-cat-s cleanly to +PI/4!
+    const southMirror = engine.level.mirrors.find((m) => m.id === 'mirror-cat-s');
+    expect(southMirror.angle).toBeCloseTo(Math.PI / 4);
+
+    for (let i = 0; i < 90; i += 1) engine.update(1 / 60);
+
+    expect(engine.level.relays[0].lit).toBe(true);
+    expect(engine.level.relays[1].lit).toBe(true);
+    expect(engine.level.receivers[0].charge).toBe(1);
+    expect(engine.level.receivers[1].charge).toBe(1);
+    expect(engine.level.gears[0].angularVelocity).toBeGreaterThan(0);
+    expect(engine.level.gears[2].angularVelocity).toBeGreaterThan(0);
     expect(engine.stateMachine.current).toBe(GAME_STATES.LEVEL_COMPLETE);
   });
 });

@@ -115,6 +115,9 @@ export class Renderer {
       for (const filter of level.filters ?? []) {
         this.optics.drawFilter(ctx, filter);
       }
+      for (const relay of level.relays ?? []) {
+        this.optics.drawRelay(ctx, relay, time);
+      }
 
       // 6. Volumetric golden sunbeams & contact flares
       this.optics.drawBeams(ctx, beams, time);

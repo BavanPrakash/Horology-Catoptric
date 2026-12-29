@@ -81,6 +81,9 @@ export class RayTracer {
         depth: 0,
       }));
 
+    // Track activated optical relays so chained repeaters fire once per trace (loop-safe)
+    const firedRelays = new Set();
+
     while (queue.length > 0 && segments.length < this.maxSegments) {
       const ray = queue.shift();
       if (ray.intensity < OPTICS.MIN_INTENSITY || ray.depth > this.maxBounces) {
@@ -124,6 +127,25 @@ export class RayTracer {
           !hit.element.requiredColor || hit.element.requiredColor === ray.color;
         if (matchesColor) {
           receiverHits[hit.element.id] = (receiverHits[hit.element.id] ?? 0) + ray.intensity;
+        }
+        continue;
+      }
+
+      if (hit.type === 'relay') {
+        const matchesColor =
+          !hit.element.requiredColor || hit.element.requiredColor === ray.color;
+        if (matchesColor && !firedRelays.has(hit.element.id)) {
+          firedRelays.add(hit.element.id);
+          hit.element.lit = true;
+          const outDir = normalize(fromAngle(hit.element.outputAngle ?? 0));
+          const offset = (hit.element.radius ?? 22) + OPTICS.EPSILON * 20;
+          queue.push({
+            origin: add({ x: hit.element.x, y: hit.element.y }, scale(outDir, offset)),
+            dir: outDir,
+            color: hit.element.outputColor ?? ray.color,
+            intensity: hit.element.outputIntensity ?? 1,
+            depth: ray.depth + 1,
+          });
         }
         continue;
       }
@@ -249,6 +271,14 @@ export class RayTracer {
         intersectRayCircle(origin, dir, { x: receiver.x, y: receiver.y }, receiver.radius),
         'receiver',
         receiver
+      );
+    }
+
+    for (const relay of scene.relays ?? []) {
+      consider(
+        intersectRayCircle(origin, dir, { x: relay.x, y: relay.y }, relay.radius ?? 22),
+        'relay',
+        relay
       );
     }
 

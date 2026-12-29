@@ -74,6 +74,29 @@ export function updateGates(gates, receivers, dt, pressurePlates = []) {
 }
 
 /**
+ * Smoothly pivot remote mechanical mirrors linked to a charged receiver or pressure plate.
+ * @param {Array<object>} mirrors
+ * @param {Array<object>} receivers
+ * @param {Array<object>} pressurePlates
+ * @param {number} dt
+ */
+export function updatePivotingMirrors(mirrors, receivers, pressurePlates, dt) {
+  if (!mirrors || mirrors.length === 0) return;
+  const receiverById = new Map((receivers ?? []).map((r) => [r.id, r]));
+  const plateById = new Map((pressurePlates ?? []).map((p) => [p.id, p]));
+
+  for (const m of mirrors) {
+    if (!m.pivotBy || m.activeAngle === undefined || m.restAngle === undefined) continue;
+    const r = receiverById.get(m.pivotBy);
+    const p = plateById.get(m.pivotBy);
+    const active = r ? (r.charge ?? 0) >= (m.pivotThreshold ?? 0.5) : Boolean(p?.pressed);
+    const target = active ? m.activeAngle : m.restAngle;
+    const speed = m.pivotSpeed ?? 4.5;
+    m.angle += (target - m.angle) * Math.min(1, dt * speed);
+  }
+}
+
+/**
  * Clone a level's mutable runtime entities cleanly so resets are deterministic.
  * @param {object} levelDef
  */
@@ -93,6 +116,7 @@ export function instantiateLevel(levelDef) {
     mirrors: levelDef.mirrors.map((m) => ({ ...m })),
     splitters: (levelDef.splitters ?? []).map((s) => ({ ...s })),
     filters: (levelDef.filters ?? []).map((f) => ({ ...f })),
+    relays: (levelDef.relays ?? []).map((r) => ({ ...r, lit: false })),
     walls: (levelDef.walls ?? []).map((w) => ({
       ...w,
       p1: { ...w.p1 },
