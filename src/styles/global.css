@@ -17,12 +17,182 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--gradient-shell);
   color: var(--text-primary);
   font-family: var(--font-body);
   line-height: var(--leading-normal);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Layered dark antique mahogany, golden hearth glow & brushed brass micro-texture */
+body {
+  position: relative;
+  isolation: isolate;
+  background:
+    /* Subtle brushed diagonal brass patina grain */
+    repeating-linear-gradient(
+      118deg,
+      rgba(250, 224, 152, 0.016) 0px,
+      rgba(250, 224, 152, 0.016) 1px,
+      transparent 1px,
+      transparent 7px
+    ),
+    /* Subtle opposing watchmaker cross-hatch */
+    repeating-linear-gradient(
+      -28deg,
+      rgba(0, 0, 0, 0.14) 0px,
+      rgba(0, 0, 0, 0.14) 1px,
+      transparent 1px,
+      transparent 11px
+    ),
+    /* Warm perlage stipple sheen */
+    radial-gradient(rgba(232, 190, 102, 0.045) 1px, transparent 1.6px),
+    /* Soft upper-center golden hearth halo behind the pocket-watch crown */
+    radial-gradient(ellipse 68% 54% at 50% 24%, rgba(255, 196, 84, 0.16) 0%, rgba(164, 98, 22, 0.06) 44%, transparent 72%),
+    /* Deep antique mahogany-to-obsidian case background */
+    var(--gradient-shell);
+  background-size:
+    auto,
+    auto,
+    26px 26px,
+    auto,
+    auto;
+}
+
+/* Giant slowly drifting engraved pocket-watch guilloché dial & tick ring */
+body::before {
+  content: '';
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 145vmax;
+  height: 145vmax;
+  transform: translate(-50%, -50%) rotate(0deg);
+  pointer-events: none;
+  z-index: var(--z-backdrop);
+  opacity: 0.52;
+  background:
+    /* 60-minute antique chapter tick ring (masked into a delicate outer bezel band) */
+    repeating-conic-gradient(
+      from 0deg,
+      rgba(250, 224, 152, 0.24) 0deg 0.45deg,
+      transparent 0.45deg 6deg
+    ),
+    /* 12-hour Roman major dial rays */
+    repeating-conic-gradient(
+      from -0.8deg,
+      rgba(232, 190, 102, 0.1) 0deg 1.6deg,
+      transparent 1.6deg 30deg
+    ),
+    /* Fine lathe-turned sunburst guilloché */
+    repeating-conic-gradient(
+      from 0deg,
+      var(--backdrop-gold-faint) 0deg 3deg,
+      transparent 3deg 6deg
+    );
+  -webkit-mask-image: radial-gradient(
+    circle at center,
+    transparent 20%,
+    rgba(0, 0, 0, 0.35) 31%,
+    rgba(0, 0, 0, 0.9) 46%,
+    rgba(0, 0, 0, 0.55) 58%,
+    transparent 72%
+  );
+  mask-image: radial-gradient(
+    circle at center,
+    transparent 20%,
+    rgba(0, 0, 0, 0.35) 31%,
+    rgba(0, 0, 0, 0.9) 46%,
+    rgba(0, 0, 0, 0.55) 58%,
+    transparent 72%
+  );
+  animation: horology-dial-drift 180s linear infinite;
+}
+
+/* Volumetric diagonal golden sunbeams & breathing ambient glow + dark vignette */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: var(--z-backdrop);
+  background:
+    /* Upper-left golden sunbeam shaft washing across the antique room */
+    linear-gradient(
+      126deg,
+      transparent 6%,
+      var(--backdrop-sunbeam) 20%,
+      rgba(255, 196, 82, 0.03) 34%,
+      transparent 48%
+    ),
+    /* Secondary slender sun-ray highlight */
+    linear-gradient(
+      122deg,
+      transparent 28%,
+      rgba(255, 224, 146, 0.055) 34%,
+      transparent 41%
+    ),
+    /* Breathing amber backlight halo behind the framed watch */
+    radial-gradient(
+      ellipse 56% 48% at 50% 50%,
+      var(--backdrop-amber-glow) 0%,
+      rgba(148, 86, 18, 0.06) 48%,
+      transparent 76%
+    ),
+    /* Rich warm-obsidian outer optical vignette */
+    radial-gradient(
+      ellipse 80% 78% at 50% 50%,
+      transparent 44%,
+      rgba(6, 3, 1, 0.58) 84%,
+      rgba(3, 2, 1, 0.88) 100%
+    );
+  animation: horology-glow-breathe 9s ease-in-out infinite;
+}
+
+/* Keep stage elevated above pseudo-element mechanical backdrop */
+.horology-shell {
+  position: relative;
+  z-index: var(--z-stage);
+}
+
+/* Faint concentric engraved brass watch-ring filigree framing the viewport */
+.horology-shell::before {
+  content: '';
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(116vw, 1540px);
+  height: min(116vw, 1540px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -1;
+  border: 1px solid rgba(232, 190, 102, 0.11);
+  box-shadow:
+    inset 0 0 0 42px transparent,
+    inset 0 0 0 43px rgba(250, 224, 152, 0.075),
+    inset 0 0 0 94px transparent,
+    inset 0 0 0 95px rgba(232, 190, 102, 0.055),
+    0 0 120px rgba(230, 141, 33, 0.06);
+}
+
+@keyframes horology-dial-drift {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes horology-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 h1,

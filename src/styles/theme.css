@@ -172,8 +172,16 @@
   --duration-slow: 440ms;
 
   /* ── Layering (z-index) ──────────────────────────────────────────── */
+  --z-backdrop: 0;
+  --z-stage: 1;
   --z-crown: 2;
   --z-banner: 6;
   --z-title: 8;
   --z-dialog: 10;
+
+  /* ── Antique Mechanical Backdrop Tokens ──────────────────────────── */
+  --backdrop-gold-soft: rgba(232, 190, 102, 0.085);
+  --backdrop-gold-faint: rgba(250, 224, 152, 0.045);
+  --backdrop-amber-glow: rgba(230, 141, 33, 0.16);
+  --backdrop-sunbeam: rgba(255, 214, 118, 0.09);
 }
